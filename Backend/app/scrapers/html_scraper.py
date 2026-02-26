@@ -1,8 +1,8 @@
 import httpx
 from bs4 import BeautifulSoup
 from typing import List
-from .base import BaseScraper, ScrapedArticle
 from urllib.parse import urljoin
+from .base import BaseScraper, ScrapedArticle
 
 class HTMLScraper(BaseScraper):
     async def scrape(self) -> List[ScrapedArticle]:
@@ -17,7 +17,7 @@ class HTMLScraper(BaseScraper):
         soup = BeautifulSoup(response.text, "html.parser")
         articles = []
         
-        # self.source.article_selector DB'den gelen CSS selector olmalı
+        # Haberi saran ana kutuları seçiyoruz
         elements = soup.select(self.source.article_selector)
         
         for el in elements:
@@ -25,14 +25,21 @@ class HTMLScraper(BaseScraper):
             if not link_tag:
                 continue
             
-            title = el.get_text(strip=True)
+            # Başlığı linkin içindeki metinden veya elementin başından al
+            title = link_tag.get_text(strip=True)
+            if not title:
+                title = el.get_text(strip=True)[:50] # Eğer başlık boşsa ilk 50 karakteri al
+                
             url = urljoin(self.source.url, link_tag["href"])
+            
+            # Kartın içindeki tüm okunabilir metni boşluklarla birleştirerek al
+            content = el.get_text(separator=" ", strip=True)
             
             articles.append(ScrapedArticle(
                 url=url,
                 title=title,
-                source_id=self.source.id,
-                content=None  # Gerekirse detay sayfasına gidip çekilebilir
+                source_id=str(self.source.id),
+                content=content
             ))
             
         return articles
