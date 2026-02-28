@@ -1,0 +1,606 @@
+══════════════════════════════════════════════════════════════════════
+  SignalForge — Scraper Results | 2026-02-28T18:24:33.903271
+══════════════════════════════════════════════════════════════════════
+
+
+██████████████████████████████████████████████████████████████████████
+  RSS SCRAPER TESTS
+██████████████████████████████████████████████████████████████████████
+
+
+======================================================================
+  TechCrunch | 20 articles | 0.42s
+
+────────────────────────────────────────────────────────────
+  #1
+  Title:     Xiaomi launches 17 Ultra smartphone, an AirTag clone, and an ultra slim powerbank
+  URL:       https://techcrunch.com/2026/02/28/xiaomi-launches-17-ultra-smartphone-an-airtag-clone-and-an-ultra-slim-powerbank/
+  Author:    Ivan Mehta
+  Published: 2026-02-28 15:09:03+00:00
+  Summary:   We round up everything Xiaomi announced at its Mobile World Congress event.
+  Content:   75 chars
+
+  ── Preview ──
+  We round up everything Xiaomi announced at its Mobile World Congress event....
+
+────────────────────────────────────────────────────────────
+  #2
+  Title:     Why China’s humanoid robot industry is winning the early market
+  URL:       https://techcrunch.com/2026/02/28/why-chinas-humanoid-robot-industry-is-winning-the-early-market/
+  Author:    Kate Park
+  Published: 2026-02-28 15:00:00+00:00
+  Summary:   China’s push into humanoid robots is accelerating, with domestic firms shipping more units and iterating faster than U.S. competitors in a still-nascent market.
+  Content:   160 chars
+
+  ── Preview ──
+  China’s push into humanoid robots is accelerating, with domestic firms shipping more units and iterating faster than U.S. competitors in a still-nascent market....
+
+────────────────────────────────────────────────────────────
+  #3
+  Title:     India disrupts access to popular developer platform Supabase with blocking order
+  URL:       https://techcrunch.com/2026/02/27/india-disrupts-access-to-popular-developer-platform-supabase-with-blocking-order/
+  Author:    Jagmeet Singh
+  Published: 2026-02-28 03:51:52+00:00
+  Summary:   India, one of Supabase’s biggest markets, is seeing patchy access after a government block order.
+  Content:   97 chars
+
+  ── Preview ──
+  India, one of Supabase’s biggest markets, is seeing patchy access after a government block order....
+
+
+======================================================================
+  Ars Technica | 20 articles | 0.29s
+
+────────────────────────────────────────────────────────────
+  #1
+  Title:     Google quantum-proofs HTTPS by squeezing 2.5kB of data into 64-byte space
+  URL:       https://arstechnica.com/security/2026/02/google-is-using-clever-math-to-quantum-proof-https-certificates/
+  Author:    Dan Goodin
+  Published: 2026-02-28 01:26:41+00:00
+  Summary:   Merkle Tree Certificate support is already in Chrome. Soon, it will be everywhere.
+  Content:   1713 chars
+
+  ── Preview ──
+  <p>Google on Friday unveiled its plan for its Chrome browser to secure HTTPS certificates against quantum computer attacks without breaking the Internet.</p> ↵ <p>The objective is a tall order. The quantum-resistant cryptographic data needed to transparently publish TLS certificates is roughly 40 times bigger than the classical cryptographic material used today. Today’s <a href="https://en.wikipedia.org/wiki/X.509">X.509 certificates</a> are about 64 bytes in size, and comprise six elliptic curve ...
+
+────────────────────────────────────────────────────────────
+  #2
+  Title:     The Air Force's new ICBM is nearly ready to fly, but there’s nowhere to put it
+  URL:       https://arstechnica.com/space/2026/02/the-air-forces-new-icbm-is-nearly-ready-to-fly-but-theres-nowhere-to-put-them/
+  Author:    Stephen Clark
+  Published: 2026-02-28 00:32:24+00:00
+  Summary:   "There were assumptions that were made in the strategy that obviously didn’t come to fruition."
+  Content:   1050 chars
+
+  ── Preview ──
+  <p>DENVER—The US Air Force's new Sentinel intercontinental ballistic missile is on track for its first test flight next year, military officials reaffirmed this week.</p> ↵ <p>But no one is ready to say when hundreds of new missile silos, dug from the windswept Great Plains, will be finished, how much they cost, or, for that matter, how many nuclear warheads each Sentinel missile could actually carry.</p> ↵ <p>The LGM-35A Sentinel will replace the Air Force's Minuteman III fleet, in service since 19...
+
+────────────────────────────────────────────────────────────
+  #3
+  Title:     Under a Paramount-WBD merger, two struggling media giants would unite
+  URL:       https://arstechnica.com/gadgets/2026/02/under-a-paramount-wbd-merger-two-struggling-media-giants-would-unite/
+  Author:    Scharon Harding
+  Published: 2026-02-27 22:39:00+00:00
+  Summary:   Can two declining companies form a profitable one?
+  Content:   1006 chars
+
+  ── Preview ──
+  <p>Netflix has <a href="https://arstechnica.com/gadgets/2026/02/netflix-cedes-warner-bros-discovery-to-paramount-no-longer-financially-attractive/">dropped out of the bidding war</a> for Warner Bros. Discovery (WBD), making Paramount Skydance the expected owner of WBD. A Paramount-WBD merger remains subject to regulatory approval, but it’s likely that we will see a Paramount-Skydance-Warner-Bros.-Discovery media giant.</p> ↵ <p>Such a conglomerate would unite two legacy media companies that have s...
+
+
+======================================================================
+  Hacker News | 30 articles | 0.87s
+
+────────────────────────────────────────────────────────────
+  #1
+  Title:     Addressing Antigravity Bans and Reinstating Access
+  URL:       https://github.com/google-gemini/gemini-cli/discussions/20632
+  Author:    —
+  Published: 2026-02-28 13:50:13+00:00
+  Summary:   <a href="https://news.ycombinator.com/item?id=47195371">Comments</a>
+  Content:   68 chars
+
+  ── Preview ──
+  <a href="https://news.ycombinator.com/item?id=47195371">Comments</a>...
+
+────────────────────────────────────────────────────────────
+  #2
+  Title:     What AI coding costs you
+  URL:       https://tomwojcik.com/posts/2026-02-15/finding-the-right-amount-of-ai/
+  Author:    —
+  Published: 2026-02-28 13:05:03+00:00
+  Summary:   <a href="https://news.ycombinator.com/item?id=47194847">Comments</a>
+  Content:   68 chars
+
+  ── Preview ──
+  <a href="https://news.ycombinator.com/item?id=47194847">Comments</a>...
+
+────────────────────────────────────────────────────────────
+  #3
+  Title:     Woxi: Wolfram Mathematica Reimplementation in Rust
+  URL:       https://github.com/ad-si/Woxi
+  Author:    —
+  Published: 2026-02-25 18:24:46+00:00
+  Summary:   <a href="https://news.ycombinator.com/item?id=47155526">Comments</a>
+  Content:   68 chars
+
+  ── Preview ──
+  <a href="https://news.ycombinator.com/item?id=47155526">Comments</a>...
+
+
+██████████████████████████████████████████████████████████████████████
+  HTML SCRAPER TESTS (Two-Phase)
+██████████████████████████████████████████████████████████████████████
+
+
+======================================================================
+  DEV Community | 19 articles | 0.37s
+  Full content: 0/19 | Total: 5,345 chars
+
+────────────────────────────────────────────────────────────
+  #1
+  Title:     What's a billboard?
+  URL:       https://dev.to/billboards
+  Author:    —
+  Published: —
+  Summary:   —
+  Content:   465 chars
+
+  ── Full Content ──
+DEV Community Dropdown menu What's a billboard? Manage preferences Report billboard x Happening Now! Your mandate is to build an app that serves a community you care about. Think about the communities that are part of your life: your neighborhood, a book club, a local sports league, an open source project, or any other group that’s meaningful to you. This weekend, we want you to build something for them. Join the challenge Submissions due March 2 at 7:59am UTC.
+
+────────────────────────────────────────────────────────────
+  #2
+  Title:     What was your win this week?!
+  URL:       https://dev.to/devteam/what-was-your-win-this-week-5h33
+  Author:    —
+  Published: —
+  Summary:   —
+  Content:   186 chars
+
+  ── Full Content ──
+What was your win this week?! Jess Lee Jess Lee Jess Lee Follow for The DEV Team Feb 27 What was your win this week?! # discuss # weeklyretro 35 reactions Comments 39 comments 1 min read
+
+────────────────────────────────────────────────────────────
+  #3
+  Title:     Happening Now: DEV Weekend Challenge!! Submissions due March 2 at 7:59am UTC.
+  URL:       https://dev.to/devteam/happening-now-dev-weekend-challenge-submissions-due-march-2-at-759am-utc-5fg8
+  Author:    —
+  Published: —
+  Summary:   —
+  Content:   307 chars
+
+  ── Full Content ──
+Happening Now: DEV Weekend Challenge!! Submissions due March 2 at 7:59am UTC. Jess Lee Jess Lee Jess Lee Follow for The DEV Team Feb 27 Happening Now: DEV Weekend Challenge!! Submissions due March 2 at 7:59am UTC. # devchallenge # weekendchallenge # webdev # ai 156 reactions Comments 27 comments 3 min read
+
+
+======================================================================
+  GitHub Trending | 16 articles | 1.25s
+  Full content: 0/16 | Total: 3,281 chars
+
+────────────────────────────────────────────────────────────
+  #1
+  Title:     Star
+  URL:       https://github.com/login?return_to=%2Fmoeru-ai%2Fairi
+  Author:    —
+  Published: —
+  Summary:   —
+  Content:   325 chars
+
+  ── Full Content ──
+Star moeru-ai / airi 💖🧸 Self hosted, you-owned Grok Companion, a container of souls of waifu, cyber livings to bring them into our worlds, wishing to achieve Neuro-sama's altitude. Capable of realtime voice chat, Minecraft, Factorio playing. Web / macOS / Windows supported. TypeScript 19,109 1,828 Built by 1,088 stars today
+
+────────────────────────────────────────────────────────────
+  #2
+  Title:     Star
+  URL:       https://github.com/login?return_to=%2Fanthropics%2Fclaude-code
+  Author:    —
+  Published: —
+  Summary:   —
+  Content:   314 chars
+
+  ── Full Content ──
+Star anthropics / claude-code Claude Code is an agentic coding tool that lives in your terminal, understands your codebase, and helps you code faster by executing routine tasks, explaining complex code, and handling git workflows - all through natural language commands. Shell 71,671 5,667 Built by 705 stars today
+
+────────────────────────────────────────────────────────────
+  #3
+  Title:     Star
+  URL:       https://github.com/login?return_to=%2Ftukaani-project%2Fxz
+  Author:    —
+  Published: —
+  Summary:   —
+  Content:   71 chars
+
+  ── Full Content ──
+Star tukaani-project / xz XZ Utils C 1,200 209 Built by 107 stars today
+
+
+======================================================================
+  Stack Overflow Blog | 25 articles | 0.29s
+  Full content: 0/25 | Total: 6,364 chars
+
+────────────────────────────────────────────────────────────
+  #1
+  Title:     FeaturedIntroducing Stack Internal: Powering the human intelligence layer of enterprise AIToday at Microsoft Ignite, we’re showcasing the next step in our evolution: Stack Overflow for Teams is now Stack Internal. It’s the next phase of our enterprise knowledge platform, reimagined for the AI era.
+  URL:       https://stackoverflow.blog/2025/11/18/introducing-stack-internal-powering-the-human-intelligence-layer-of-enterprise-ai/
+  Author:    —
+  Published: —
+  Summary:   —
+  Content:   300 chars
+
+  ── Full Content ──
+Featured Introducing Stack Internal: Powering the human intelligence layer of enterprise AI Today at Microsoft Ignite, we’re showcasing the next step in our evolution: Stack Overflow for Teams is now Stack Internal. It’s the next phase of our enterprise knowledge platform, reimagined for the AI era.
+
+────────────────────────────────────────────────────────────
+  #2
+  Title:     To live in an AI world, knowing is half the battle
+  URL:       https://stackoverflow.blog/2026/02/27/to-live-in-an-ai-world-knowing-is-half-the-battle/
+  Author:    —
+  Published: —
+  Summary:   —
+  Content:   339 chars
+
+  ── Full Content ──
+February 27, 2026 To live in an AI world, knowing is half the battle Ryan welcomes Marcus Fontoura, technical fellow at Microsoft and author of Human Agency in the Digital World, to discuss the intersection of technology, society, and human dignity in a digital-first world. The Stack Overflow Podcast AI microsoft social media algorithims
+
+────────────────────────────────────────────────────────────
+  #3
+  Title:     What’s new at Stack Overflow: February 2026
+  URL:       https://stackoverflow.blog/2026/02/02/what-s-new-at-stack-overflow-february-2026/
+  Author:    —
+  Published: —
+  Summary:   —
+  Content:   277 chars
+
+  ── Full Content ──
+February 2, 2026 What’s new at Stack Overflow: February 2026 This month, we’ve launched several improvements to AI Assist, opened Chat to all users on Stack Overflow, launched custom badges across the network, and launched one of the first community-authored coding challenges.
+
+
+██████████████████████████████████████████████████████████████████████
+  PLAYWRIGHT SCRAPER TESTS (Two-Phase)
+██████████████████████████████████████████████████████████████████████
+
+
+======================================================================
+  Reddit r/programming | 27 articles | 135.63s
+  Full content: 17/27 | Total: 119,468 chars
+
+────────────────────────────────────────────────────────────
+  #1
+  Title:     A Social Filesystem
+  URL:       https://www.reddit.com/r/programming/comments/1rgw211/a_social_filesystem/
+  Author:    fagnerbrack
+  Published: 2026-02-28 07:11:31.222000+00:00
+  Summary:   —
+  Content:   2311 chars
+
+  ── Full Content ──
+Why not use URIs for "namespaces"? They were created exactly for that, and they work quite well. It has been used in a previous experiment for a social filesystem.
+
+I really like this idea, reminds me of how linux also abstracts certain handles and hardware / os information through files.
+
+I'm putting some effort into developing a distributed, zero trust, mutable file system. I can only imagine how cool it would be to have these open decentralized databases for everything.
+
+You own your files, others seed them for high availability.
+
+I know it's very similar to the torrent protocol, but mutable and focused on a highly available and mutable system.
+
+Good read. Though I'm surprised the article doesn't draw parallels to relational databases when talking about normalized data structures and schemas.
+
+This basically reinvents RDF.
+
+In RDF each post would be just a set of triples: a ‘isA’ triple that identifies the post uniquely by IRI (a more general type of URL), a ‘hasContent’ triple that associates the text or other content, a ‘authoredBy’ triple that associates the author (another entity defined by triple, with a unique IRI), a triple that associates the timestamp etc.
+
+The triples can be spread across one file, or many, each is just basically a line of text. But ultimately they add up to a knowledge graph.
+
+Likes are just additional triples that identify who liked the post. Reposts are triples that identify who reposted the post, and when.
+
+It’s all additive, so if I like a post 6 months after it gets posted, it just adds to the total graph of information about that post.
+
+The actual representation of triples doesn’t matter, use JSON if you insist, but there are several file formats already.
+
+All this work was done decades ago, but few people really understood the point: it never really escaped academia.
+
+Ironically the point was to have machine readable content, with accurate reasoning, something we’re now fudging, poorly, with LLMs.
+
+As long as it has nothing to do with NTFS...
+
+How do you handle permission conflicts when the same file is being modified through both the social graph and traditional filesystem APIs simultaneously?
+
+What does permission handling look like when users can see each other's filesystem state in real time, or is that still getting figured out?
+
+────────────────────────────────────────────────────────────
+  #2
+  Title:     Anthropic: AI assisted coding doesn't show efficiency gains and impairs developers abilities.
+  URL:       https://www.reddit.com/r/programming/comments/1qqxvlw/anthropic_ai_assisted_coding_doesnt_show/
+  Author:    Gil_berth
+  Published: 2026-01-30 06:29:55.902000+00:00
+  Summary:   —
+  Content:   13416 chars
+
+  ── Full Content ──
+Anthropic: AI assisted coding doesn't show efficiency gains and impairs developers abilities.
+
+You sure have heard it, it has been repeated countless times in the last few weeks, even from some luminaries of the development world: "AI coding makes you 10x more productive and if you don't use it you will be left behind". Sounds ominous right? Well, one of the biggest promoters of AI assisted coding has just put a stop to the hype and FOMO. Anthropic has published a paper that concludes:
+
+* There is no significant speed up in development by using AI assisted coding. This is partly because composing prompts and giving context to the LLM takes a lot of time, sometimes comparable as writing the code manually.
+
+* AI assisted coding significantly lowers the comprehension of the codebase and impairs developers grow. Developers who rely more on AI perform worst at debugging, conceptual understanding and code reading.
+
+This seems to contradict the massive push that has occurred in the last weeks, were people are saying that AI speeds them up massively(some claiming a 100x boost), that there is no downsides to this. Some even claim that they don't read the generated code and that software engineering is dead. Other people advocating this type of AI assisted development says "You just have to review the generated code" but it appears that just reviewing the code gives you at best a "flimsy understanding" of the codebase, which significantly reduces your ability to debug any problem that arises in the future, and stunts your abilities as a developer and problem solver, without delivering significant efficiency gains.
+
+It's called a "perishable skill" you have to use it or you lose it.
+
+It seems even worse than that. This article did a pilot study where they told a group of developers (various experience levels) NOT to use AI to solve the task.
+
+35% of them refused to comply and used AI anyway.
+
+After they were warned again NOT to use AI in the study.
+
+25% of them still continued to use AI after being warned not to do so a second time.
+
+It almost seems like it's not even "perishable", it straight up makes some people incapable of ever learning it again. I'd say it's like using steroids to win an athletic competition, getting caught, then trying to go back to "normal" training.
+
+My subjective take: anxiety management is a big chunk of coding, it’s uncomfortable not to know, and if you make someone go from a situation where they seemingly don’t understand 5% to one where they don’t understand 95%+ it’s gonna seem insurmountable.  Manual coding takes this pain up front, asking a machine defers it until it can’t be denied.
+
+Throwing out something that looks usable to create something free from lies is a hard leap. Especially since the LLM is there gassing up anything you’re doing (“you’re right, we were dead wrong!”).
+
+I wish they'd broken those down by experience level, or gave us some other insight into who the non-compliant people are. Are they experienced people who saw their skills erode, or are they new people who never developed the skill in the first place?
+
+It is actually closer to a "cybernetic" enhancement in that its removal literally cripples you.
+
+Even not doing the work of finding your answers yourself on google and just asking the chatbot feels like it'll hurt your ability to find and process information
+
+It does. Googling an answer means you have to find sources then do the synthesis of information yourself and decide what is important or not and what to blend together to form your answer using your own judgement. An LLM obscures all that process.
+
+Another way to put it is to only use AI for peripheral tasks where you don't need to nor even even want to learn the skill. Things like random scripts, "how the fuck do I get the overly complicated build tools to do This One Thing" and such. Ie. things that you would have googled before google crippled their search.
+
+Yep, the other day I had to solve a weird bug in some frontend code (I'm a backend only guy) with ordering of stuff after removing an entry in the middle. After staring at code that on its face should have worked, I asked AI and it solved it first try. It was an obscure (to me) React issue and I have no interest in frontend work at all, so why should I delve into React oddities?
+
+Other times I've used it are to help make bash scripts in our Github Actions workflows and navigating new-to-me code bases. Otherwise I've never found it particularly good, and as many others have said in this thread, it steals the fun part of my job, actually writing code
+
+There's an important caveat here:
+
+However, some in the AI group still scored highly [on the comprehension test] while using AI assistance.
+
+However, some in the AI group still scored highly [on the comprehension test] while using AI assistance.
+
+When we looked at the ways they completed the task, we saw they asked conceptual and clarifying questions to understand the code they were working with—rather than delegating or relying on AI.
+
+When we looked at the ways they completed the task, we saw they asked conceptual and clarifying questions to understand the code they were working with—rather than delegating or relying on AI.
+
+As usual, it all depends on you. Use AI if you wish, but be mindful about it.
+
+"It depends" is the cornerstone of software development.
+
+This was my experience. Using AI like a forum/stackoverflow with instant response time gave me insane productivity gains.
+
+Using it for anything else cost me litterally days of work and frustration.
+
+That is how I use it. A lot of small, show me X snippets, and followed up by me implementing it myself. It is completely a tool and that is how I prefer to use it. I do let it vibe code things I would never implement myself.
+
+If you read the study they break groups into 6 patterns. Some are slower but gives some gains educationally. Others are significantly faster but rot skills.
+
+If I want to learn to play the piano, I won't have a robot play the piano. I'll have it teach me how to play.
+
+It’s a double bind. For experts, it’s a huge boon. But for practitioners seeking expertise, it comes at a cost. And for novices, it’ll make you an idiot. So, as ever, we gotta keep producing experts or we’ll turn into an industry of morons.
+
+We're already an industry of morons.
+
+I was on the tools for 8 years, then I took a systems/architecture/services route for a while on data integration, ESBs etc, before ending up out of software for 5 years. Went back recently enough and I was shocked at how fractured everything had become.
+
+We somehow went from clear design patterns, tool suites that drove the entire SDLC, design and test driven engineering, and integrated IT infra solution architecture to:
+
+mindless iterative development of spaghetti code,
+
+mindless iterative development of spaghetti code,
+
+confused misapplications of microservices patterns becoming monolithic vertical slices,
+
+confused misapplications of microservices patterns becoming monolithic vertical slices,
+
+a complete lack of procedural abstraction and encapsulation
+
+a complete lack of procedural abstraction and encapsulation
+
+Blurred lines between application tiers, components, functions on software that has zero capability and service modeling
+
+Blurred lines between application tiers, components, functions on software that has zero capability and service modeling
+
+Full stack developers who can't even follow a basic model view controller pattern
+
+Full stack developers who can't even follow a basic model view controller pattern
+
+A smorgasbord of defacto standard tools like JIRA and github that turned build engineering into DevOps
+
+A smorgasbord of defacto standard tools like JIRA and github that turned build engineering into DevOps
+
+A cloud rush where only new applications leverage cloud scalability capabilities, and many just repeat on-prem data centre patterns using VPCs as virtual data centres full of IaaS.
+
+A cloud rush where only new applications leverage cloud scalability capabilities, and many just repeat on-prem data centre patterns using VPCs as virtual data centres full of IaaS.
+
+I blame agile, the SaaS rush, and the rise of Product Management and Product Owners who've never been on the tools and don't have a clue what a non-functional requirement is.
+
+I'm 2 years into a repair job on a once-creaking SaaS application where product managers were feeding shit requirements straight to developers operating in silos adding strands of spaghetti release after release. I've also had to pull out 30% of the dev capacity because it wasn't making margin while we bring in basic release management, automated test, working CI/CD and other patterns.
+
+There's a massive co-hort of of engineers <35 who've never put together a big 6 month release, and it shows. I've had to bring back old-ass practices into play like formal gold candidate releases etc - the type of shit you did when you were shipping CD-ROMs - just to tighten up a monthly major release that was creating havoc with client escalations month after month. We're quietly rebuilding the entire deployment pipeline, encapsulating code and services and putting proper interfaces in, and getting ready to shift off some old technology decisions, but it's a slow process.
+
+There's far too many people in the industry who can only code to an explicit instruction from a senior, and don't have the skills to identify re-use opportunities etc. AI will just produce more of that explosion of non-talent in my view.
+
+I had a guy who worked at the same places I did twice in a row because he was charismatic to business types and he stayed a junior for like 5 consecutive years. Honest to god I don’t think he shipped a single line of code solo in that time. Kind of why I couldn’t stand him, being unwilling or unable to accidentally learn something over the span of years feels almost malicious to me. I am sickened to imagine what he would have been enabled to ship over that period time with all this.
+
+For experts, it’s a huge boon.
+
+For experts, it’s a huge boon.
+
+I've been making a living writing computer programs for over 40 years.
+
+I don't find AI is a huge boon. Debugging is harder than writing code. I rely on my ability to write code correctly the first time a lot of the time, and then to be able to debug it if there are problems, because I understand it, because I wrote it
+
+I feel it increases managers' expectations as to quickly you can do things, and decreases the quality of the resulting code.
+
+Many times in the past I have gotten good performance reviews that say something like, "He takes a little longer to get the first version done, but then it just works without bugs and is easily maintainable."
+
+This was exactly what I had intended. I think of myself as an engineer. I have read countless books on engineering failure, in many disciplines.
+
+Now I feel this is not a desirable outcome for many employers anymore. They want software that does something coherent on the happy path, and as soon as possible.
+
+Who's going to do their fscking maintenance? Not me.
+
+The actual study / Anthropic's own blog on this is a more objective summary than the clickbait headline here: https://www.anthropic.com/research/AI-assistance-coding-skills
+
+This study doesn't address productivity as a whole but the impact of AI usage on skill-formation, which as you would expect will deteriorate if there's no real cognition on the part of the learner
+
+CEO: Cool. Anyways we are doubling down on AI and doing layoffs. If anything breaks my consultant buddy will fix it.
+
+I just don't understand how this isn't common sense lol. Its like have you guys every copy pasted code you don't understand and then regretted it? or have you ever spent two super cracked out nights in an intense code and debug loop until you made something crazy work, or tracked down some obscure bug? or have you ever written an API front to back by hand?
+
+Idk how you can have all of those experiences and not understand that powerful feeling of understanding every single line of code you've written inside and out plus the nuances and pitfalls from making those mistakes and correcting them. I feel like it takes a long time to lose that understanding too. Compare that to lazily slapping stuff together and its obvious which state of being is sustainable, that much should be apparent.
+
+I don't get how you all don't realize this is meant for the c-suite repeating types who are swallowing the "magic pill" schtick.
+
+Of course most of us realize "it's just a tool, it depends on how you use it, similar to copy pasta coding."
+
+These articles and topics are push back on the people who pretend and talk like it's not. Specifically leadership of companies using AI.
+
+One big hurdle is the mode of interaction. It requires reading and writing lots of text. Kids these days are barely literate.
+
+For those who can read and are already experienced, it is a tool. As with any tool, it all depends on how you use it.
+
+Do you think people who have only ever known React could write a basically functional vanilla html/js page to save their lives? No.
+
+Do you think Ruby developers can write Assembly? Not related.
+
+The point is that everything has costs, tradeoffs, abstractions.
+
+With LLMs, I often find that I say to myself it would have been faster just to do myself. But there are some things it really excels at.
+
+────────────────────────────────────────────────────────────
+  #3
+  Title:     Software engineers should be a little bit cynical
+  URL:       https://www.reddit.com/r/programming/comments/1rgg1wr/software_engineers_should_be_a_little_bit_cynical/
+  Author:    fagnerbrack
+  Published: 2026-02-27 19:17:36.143000+00:00
+  Summary:   —
+  Content:   7186 chars
+
+  ── Full Content ──
+Software engineers should be a little bit cynical
+
+My biggest linguistic pet peeve is this usage of cynical. Stop it. skepticism, materialism, and having eyes/ears/a brain is not “cynical”. These are not pedantic distinctions.
+
+Agreed, and I would actually argue that we should be less cynical. Nothing brings the mood down like yet another engineer complaining about Jira, the product team,  their manager, or saying things like "well this code base sucks but it is what it is, tech debt amirite??".
+
+You can be critical without complaining about every little thing.
+
+No lie, I don’t need to be reminded this legacy codebase is shit, I’m being paid to fix it. So is the guy complaining.
+
+Yeah, for real, I'm cynical af and I totally recognize it as something toxic to myself and those around me. I just wish my efforts to stop would work
+
+The problem is learned helplessness, not whether someone complains or not. If someone is constantly complaining while actively improving things that's always better than a totally positive developer who does nothing to make things better.
+
+"I'm not a cynic, I'm a realist."
+
+<narrator> he's lying. He's both.
+
+That's valid, but the author here is definitely using "cynical" correctly:
+
+We live in a late-stage-capitalist hellscape, where large companies are run by aspiring robber barons who have no serious convictions beyond desiring power. All those companies want is for obedient engineering drones to churn out bad code fast, so they can goose the (largely fictional) stock price. Meanwhile, end-users are left holding the bag: paying more for worse software, being hassled by advertisements, and dealing with bugs that are unprofitable to fix. The only thing an ethical software engineer can do is to try and find some temporary niche where they can defy their bosses and do real, good engineering work, or to retire to a hobby farm and write elegant open-source software in their free time.
+
+When you write it all out, I think it’s clear to see that this is incredibly cynical.
+
+We live in a late-stage-capitalist hellscape, where large companies are run by aspiring robber barons who have no serious convictions beyond desiring power. All those companies want is for obedient engineering drones to churn out bad code fast, so they can goose the (largely fictional) stock price. Meanwhile, end-users are left holding the bag: paying more for worse software, being hassled by advertisements, and dealing with bugs that are unprofitable to fix. The only thing an ethical software engineer can do is to try and find some temporary niche where they can defy their bosses and do real, good engineering work, or to retire to a hobby farm and write elegant open-source software in their free time.
+
+When you write it all out, I think it’s clear to see that this is incredibly cynical.
+
+So reddit that the top-voted post doesn't actually discuss the post at all.
+
+Huge distinction, indeed: Cynics are people who live in barrels, Sceptics are people who reject the notion that they would know when you punch them in the face.
+
+believing that people are only interested in themselves and are not sincere:
+
+believing that people are only interested in themselves and are not sincere:
+
+used to say that someone's feelings or emotions are used to your own advantage
+
+used to say that someone's feelings or emotions are used to your own advantage
+
+not showing fairness or respect to an opposing player
+
+not showing fairness or respect to an opposing player
+
+not trusting or respecting the goodness of other people and their actions, but believing that people are interested only in themselves:
+
+not trusting or respecting the goodness of other people and their actions, but believing that people are interested only in themselves:
+
+The writer of the article seems to have no idea what the word actually means.
+
+Haha, i see what you did there
+
+aren't we all in this field naturally like this to begin with?
+
+title: Software engineers should be a little bit cynical
+
+title: Software engineers should be a little bit cynical
+
+title: Software engineers should be a little bit cynical
+
+aren't we all in this field naturally like this to begin with?
+
+aren't we all in this field naturally like this to begin with?
+
+Pessimistic people wouldn't get into doing software, they'd think it was too difficult.
+
+Only optimists say things like:
+"How hard could it be?"
+"I can do that in an hour."
+"Ok, End of day tomorrow for sure."
+"Well, there's a dependency conflict so next week."
+"We should just rewrite that legacy app, it will be easy."
+
+Well the article goes on the describe skepticism moreso than actual cynism and thats what I was referring to
+
+We do this not because it is easy, but because we thought it would be easy.
+
+When you say engineers should be cynical, are you talking about healthy skepticism toward requirements and deadlines, or cynicism about the actual craft itself?
+
+The best engineers I know have both in spades.
+
+An ideal software engineer should be a hard-nosed pessimist with the liver of Hunter Thompson.
+
+You know what they say. Write drunk, edit stoned.
+
+You know what they say. "We can't stop here. This is bat country"
+
+I think the right wording is that Software Engineers should practice critical thinking. I think the terms "logical thinking" and "critical thinking" are very useful to know and use, plus removes some of the stigma from the terms "cynical", "idealist", "wise", etc... IMO, questioning assumptions is not the same as being cynical.
+
+Critical thinking is the intellectually disciplined process of actively analyzing, synthesizing, and evaluating information to guide belief and action. It involves questioning assumptions, evaluating evidence, and considering alternative viewpoints to reach sound, logical conclusions rather than accepting information at face value.
+
+Critical thinking is the intellectually disciplined process of actively analyzing, synthesizing, and evaluating information to guide belief and action. It involves questioning assumptions, evaluating evidence, and considering alternative viewpoints to reach sound, logical conclusions rather than accepting information at face value.
+
+A healthy amount of skepticism definitely saves time, especially before committing to a shiny new stack.
+
+Yeah, this really resonated with me.
+
+I like the idea that a little cynicism is just being realistic about how big orgs actually work, not some kind of moral failure. Knowing that incentives and politics exist doesn’t mean you stop caring about good work, it just means you aim your effort where it can actually ship and matter.
+
+The super “pure” idealist take feels nice, but it kind of assumes everyone’s acting in bad faith, which is its own brand of cynicism. Personally, the more idealistic move is understanding the system you’re in and still trying to push it in a better direction instead of pretending the system shouldn’t exist at all.
+
+No, dealing with cynical people all the time is exhausting. Every great team I was on was brimming with energy and enthusiasm. Be more like that.
+
+In my experience people become cynical because the team is bad for other reasons, and not the other way around.
+
+
+======================================================================
+  a16z Blog | 0 articles | 18.8s
+  Full content: 0/0 | Total: 0 chars
+
+
+======================================================================
+  Substack Explore (Tech) | 0 articles | 16.78s
+  Full content: 0/0 | Total: 0 chars
+
+
+██████████████████████████████████████████████████████████████████████
+  DONE — 174.72s
+██████████████████████████████████████████████████████████████████████
