@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from datetime import datetime
 import time
 from typing import Optional
-from asyncio import AbstractEventLoop
 
 
 @dataclass

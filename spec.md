@@ -16,7 +16,7 @@
 4. [Phase 2 — Database & Models](#4-phase-2--database--models)
 5. [Phase 3 — Scraper Pipeline](#5-phase-3--scraper-pipeline)
 6. [Phase 4 — AI Agent Orchestra](#6-phase-4--ai-agent-orchestra)
-7. [Phase 5 — FastAPI Backend](#7-phase-5--fastapi-backend)
+   7. [Phase 5 — FastAPI Backend](#7-phase-5--fastapi-backend)
 8. [Phase 6 — Next.js Frontend](#8-phase-6--nextjs-frontend)
 9. [Phase 7 — Startup Idea Generator](#9-phase-7--startup-idea-generator)
 10. [Phase 8 — Polish & Deploy](#10-phase-8--polish--deploy)
