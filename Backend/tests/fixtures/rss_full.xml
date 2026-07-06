@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/"
+     xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Example Feed</title>
+    <link>https://example.com/</link>
+    <description>A test feed with full content</description>
+
+    <item>
+      <title>First &amp; Foremost Article</title>
+      <link>https://example.com/articles/first</link>
+      <dc:creator>Jane Doe</dc:creator>
+      <pubDate>Sat, 28 Feb 2026 15:09:03 +0000</pubDate>
+      <description><![CDATA[<p>A short <b>summary</b> of the first article.</p>]]></description>
+      <content:encoded><![CDATA[
+        <p>This is the full body of the first article, carried directly in the
+        feed so no follow-up fetch is required. It talks at length about the
+        important subject matter of the day, covering every angle a curious
+        reader could hope for.</p>
+        <p>It continues with a second paragraph that pads the body out well
+        beyond the five hundred character threshold used to decide whether the
+        feed content is a mere stub. Padding, padding, and yet more glorious
+        padding fills this sentence to guarantee we cross that line with room
+        to spare for good measure.</p>
+      ]]></content:encoded>
+    </item>
+
+    <item>
+      <title>Relative Link Article</title>
+      <link>/articles/relative</link>
+      <pubDate>Fri, 27 Feb 2026 09:30:00 +0000</pubDate>
+      <description>Summary of the relative-link article, plain text this time.</description>
+    </item>
+
+    <item>
+      <title>Duplicate Of First</title>
+      <link>https://example.com/articles/first</link>
+      <description>This entry points at the same URL as the first item.</description>
+    </item>
+
+    <item>
+      <link>https://example.com/articles/no-title</link>
+      <description>An entry with no title should be skipped.</description>
+    </item>
+
+    <item>
+      <title>Entry With No Link</title>
+      <description>An entry with no link should be skipped.</description>
+    </item>
+  </channel>
+</rss>

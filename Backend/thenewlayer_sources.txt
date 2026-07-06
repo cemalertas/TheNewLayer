@@ -1,0 +1,216 @@
+# =============================================================================
+# TheNewLayer — Source Seed List (120 sources)
+# =============================================================================
+# For seeding the `sources` table (Phase 2 / init.sql).
+#
+# Column order (pipe-delimited):
+#   name | url | category | scrape_method | feed_url | article_selector | scrape_interval_hours
+#
+# scrape_method: rss | html | playwright
+#   - rss        -> use feed_url (feedparser). article_selector is blank.
+#   - html       -> httpx + BeautifulSoup on url, using article_selector.
+#   - playwright -> headless Chromium on url, using article_selector (JS-rendered).
+#
+# category: AI/ML | Software Engineering | Embedded Systems | CS Theory | General Tech
+#
+# NOTES
+# - Feeds for the niche/embedded and AI-lab sources were verified live (2026).
+#   Others use long-stable standard feed URLs. Your `scrape_jobs` audit table
+#   will catch any that 404 on first run — flip is_active=False on 5 failures.
+# - article_selector values on html/playwright rows are best-effort starting
+#   points; confirm against the live DOM and tweak once.
+# - Lines starting with '#' are comments — skip them when parsing.
+# - Roughly 70% RSS / 20% HTML / 10% Playwright, so every strategy gets exercised.
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+# AI / ML  (34)
+# -----------------------------------------------------------------------------
+Simon Willison|https://simonwillison.net/|AI/ML|rss|https://simonwillison.net/atom/everything/||6
+Berkeley AI Research (BAIR)|https://bair.berkeley.edu/blog/|AI/ML|rss|https://bair.berkeley.edu/blog/feed.xml||12
+Google Research Blog|https://research.google/blog/|AI/ML|rss|https://research.google/blog/rss||6
+Google DeepMind Blog|https://deepmind.google/discover/blog/|AI/ML|rss|https://deepmind.google/blog/rss.xml||6
+Hugging Face Blog|https://huggingface.co/blog|AI/ML|rss|https://huggingface.co/blog/feed.xml||6
+Microsoft Research|https://www.microsoft.com/en-us/research/|AI/ML|rss|https://www.microsoft.com/en-us/research/feed/||6
+NVIDIA Developer Blog|https://developer.nvidia.com/blog/|AI/ML|rss|https://developer.nvidia.com/blog/feed||6
+Allen Institute for AI (AI2)|https://allenai.org/blog|AI/ML|rss|https://blog.allenai.org/feed||12
+Stanford AI Lab (SAIL)|https://ai.stanford.edu/blog/|AI/ML|rss|https://ai.stanford.edu/blog/feed.xml||24
+MIT News — Artificial Intelligence|https://news.mit.edu/topic/artificial-intelligence2|AI/ML|rss|https://news.mit.edu/rss/topic/artificial-intelligence2||6
+Meta AI (FAIR) Research|https://research.facebook.com/|AI/ML|rss|https://research.facebook.com/feed/||12
+The Gradient|https://thegradient.pub/|AI/ML|rss|https://thegradient.pub/rss/||24
+Ahead of AI (Sebastian Raschka)|https://magazine.sebastianraschka.com/|AI/ML|rss|https://magazine.sebastianraschka.com/feed||24
+Import AI (Jack Clark)|https://importai.substack.com/|AI/ML|rss|https://importai.substack.com/feed||24
+Interconnects (Nathan Lambert)|https://www.interconnects.ai/|AI/ML|rss|https://www.interconnects.ai/feed||12
+AI Snake Oil|https://www.aisnakeoil.com/|AI/ML|rss|https://www.aisnakeoil.com/feed||24
+Last Week in AI|https://lastweekin.ai/|AI/ML|rss|https://lastweekin.ai/feed||24
+MarkTechPost|https://www.marktechpost.com/|AI/ML|rss|https://www.marktechpost.com/feed/||6
+Machine Learning Mastery|https://machinelearningmastery.com/|AI/ML|rss|https://machinelearningmastery.com/feed/||12
+Lil'Log (Lilian Weng)|https://lilianweng.github.io/|AI/ML|rss|https://lilianweng.github.io/index.xml||24
+Andrej Karpathy|https://karpathy.github.io/|AI/ML|rss|https://karpathy.github.io/feed.xml||24
+Jay Alammar|https://jalammar.github.io/|AI/ML|rss|https://jalammar.github.io/feed.xml||24
+Chip Huyen|https://huyenchip.com/|AI/ML|rss|https://huyenchip.com/feed.xml||24
+Sebastian Ruder|https://www.ruder.io/|AI/ML|rss|https://www.ruder.io/rss/||24
+O'Reilly Radar — AI|https://www.oreilly.com/radar/topics/ai/|AI/ML|rss|https://www.oreilly.com/radar/topics/ai/feed/index.xml||12
+arXiv cs.AI (Artificial Intelligence)|https://arxiv.org/list/cs.AI/recent|AI/ML|rss|https://rss.arxiv.org/rss/cs.AI||6
+arXiv cs.LG (Machine Learning)|https://arxiv.org/list/cs.LG/recent|AI/ML|rss|https://rss.arxiv.org/rss/cs.LG||6
+arXiv cs.CL (NLP / Computation & Language)|https://arxiv.org/list/cs.CL/recent|AI/ML|rss|https://rss.arxiv.org/rss/cs.CL||6
+arXiv cs.CV (Computer Vision)|https://arxiv.org/list/cs.CV/recent|AI/ML|rss|https://rss.arxiv.org/rss/cs.CV||6
+Papers with Code — Latest|https://paperswithcode.com/|AI/ML|playwright|||div.paper-card|12
+Google AI Blog (Keyword)|https://blog.google/technology/ai/|AI/ML|html|||a.uni-blogpost__link|12
+BAIR / arXiv Sanity (arxiv-sanity-lite)|https://arxiv-sanity-lite.com/|AI/ML|playwright|||div.rel_paper|24
+
+
+# -----------------------------------------------------------------------------
+# Software Engineering  (26)
+# -----------------------------------------------------------------------------
+Martin Fowler|https://martinfowler.com/|Software Engineering|rss|https://martinfowler.com/feed.atom||24
+InfoQ|https://www.infoq.com/|Software Engineering|rss|https://feed.infoq.com/||6
+The Pragmatic Engineer|https://blog.pragmaticengineer.com/|Software Engineering|rss|https://blog.pragmaticengineer.com/rss/||12
+High Scalability|http://highscalability.com/|Software Engineering|rss|http://highscalability.com/rss.xml||24
+Julia Evans (b0rk)|https://jvns.ca/|Software Engineering|rss|https://jvns.ca/atom.xml||24
+Dan Luu|https://danluu.com/|Software Engineering|rss|https://danluu.com/atom.xml||24
+Brendan Gregg|https://www.brendangregg.com/|Software Engineering|rss|https://www.brendangregg.com/blog/rss.xml||24
+antirez (Salvatore Sanfilippo)|http://antirez.com/|Software Engineering|rss|http://antirez.com/rss||24
+ByteByteGo (Alex Xu)|https://blog.bytebytego.com/|Software Engineering|rss|https://blog.bytebytego.com/feed||12
+Cloudflare Blog|https://blog.cloudflare.com/|Software Engineering|rss|https://blog.cloudflare.com/rss/||6
+Netflix Tech Blog|https://netflixtechblog.com/|Software Engineering|rss|https://netflixtechblog.com/feed||12
+Stripe Blog|https://stripe.com/blog|Software Engineering|rss|https://stripe.com/blog/feed.rss||12
+GitHub Blog — Engineering|https://github.blog/engineering/|Software Engineering|rss|https://github.blog/engineering/feed/||12
+Stack Overflow Blog|https://stackoverflow.blog/|Software Engineering|rss|https://stackoverflow.blog/feed/||12
+AWS Architecture Blog|https://aws.amazon.com/blogs/architecture/|Software Engineering|rss|https://aws.amazon.com/blogs/architecture/feed/||12
+Google Testing Blog|https://testing.googleblog.com/|Software Engineering|rss|https://testing.googleblog.com/feeds/posts/default||24
+Thoughtworks Insights|https://www.thoughtworks.com/insights|Software Engineering|rss|https://www.thoughtworks.com/rss/insights.xml||24
+CSS-Tricks|https://css-tricks.com/|Software Engineering|rss|https://css-tricks.com/feed/||12
+Smashing Magazine|https://www.smashingmagazine.com/|Software Engineering|rss|https://www.smashingmagazine.com/feed/||12
+DEV Community|https://dev.to/|Software Engineering|rss|https://dev.to/feed||6
+Lobsters|https://lobste.rs/|Software Engineering|rss|https://lobste.rs/rss||6
+The Changelog|https://changelog.com/|Software Engineering|rss|https://changelog.com/feed||12
+LWN.net|https://lwn.net/|Software Engineering|rss|https://lwn.net/headlines/rss||12
+Uber Engineering|https://www.uber.com/blog/engineering/|Software Engineering|html|||a.link[href*="/blog/"]|12
+The Pragmatic Programmer / Refactoring.Guru|https://refactoring.guru/|Software Engineering|playwright|||div.article-item|48
+
+
+# -----------------------------------------------------------------------------
+# Embedded Systems / Hardware  (32)  — TheNewLayer's differentiator
+# -----------------------------------------------------------------------------
+Interrupt (Memfault)|https://interrupt.memfault.com/|Embedded Systems|rss|https://interrupt.memfault.com/feed.xml||12
+IEEE Spectrum|https://spectrum.ieee.org/|Embedded Systems|rss|https://spectrum.ieee.org/feeds/feed.rss||6
+Hackaday|https://hackaday.com/|Embedded Systems|rss|https://hackaday.com/blog/feed/||6
+CNX Software|https://www.cnx-software.com/|Embedded Systems|rss|https://www.cnx-software.com/feed/||6
+Arduino Blog|https://blog.arduino.cc/|Embedded Systems|rss|https://blog.arduino.cc/feed/||12
+Adafruit Blog|https://blog.adafruit.com/|Embedded Systems|rss|https://blog.adafruit.com/feed/||6
+SparkFun Tutorials|https://learn.sparkfun.com/|Embedded Systems|rss|https://learn.sparkfun.com/feeds/tutorials||24
+Raspberry Pi News|https://www.raspberrypi.com/news/|Embedded Systems|rss|https://www.raspberrypi.com/news/feed/||12
+Bootlin Blog|https://bootlin.com/blog/|Embedded Systems|rss|https://bootlin.com/blog/feed/||24
+Embedded Artistry|https://embeddedartistry.com/|Embedded Systems|rss|https://embeddedartistry.com/feed/||24
+Circuit Cellar|https://circuitcellar.com/|Embedded Systems|rss|https://circuitcellar.com/feed/||12
+Beningo Embedded Group|https://www.beningo.com/|Embedded Systems|rss|https://www.beningo.com/feed/||24
+Embedded.fm|https://embedded.fm/|Embedded Systems|rss|https://embedded.fm/episodes?format=rss||48
+LinuxGizmos|https://linuxgizmos.com/|Embedded Systems|rss|https://linuxgizmos.com/feed/||12
+MCU on Eclipse|https://mcuoneclipse.com/|Embedded Systems|rss|https://mcuoneclipse.com/feed/||24
+EEJournal|https://www.eejournal.com/|Embedded Systems|rss|https://www.eejournal.com/feed/||12
+Electronics Weekly|https://www.electronicsweekly.com/|Embedded Systems|rss|https://www.electronicsweekly.com/feed/||12
+Microcontroller Tips|https://www.microcontrollertips.com/|Embedded Systems|rss|https://www.microcontrollertips.com/feed/||24
+Electronics-Lab|https://www.electronics-lab.com/|Embedded Systems|rss|https://www.electronics-lab.com/feed/||12
+All About Circuits — News|https://www.allaboutcircuits.com/|Embedded Systems|rss|https://www.allaboutcircuits.com/rss/news/||12
+EDN Network|https://www.edn.com/|Embedded Systems|rss|https://www.edn.com/feed/||12
+Phoronix|https://www.phoronix.com/|Embedded Systems|rss|https://www.phoronix.com/rss.php||6
+Tom's Hardware|https://www.tomshardware.com/|Embedded Systems|rss|https://www.tomshardware.com/feeds/all||6
+ServeTheHome|https://www.servethehome.com/|Embedded Systems|rss|https://www.servethehome.com/feed/||12
+bunnie's blog (Andrew Huang)|https://www.bunniestudios.com/blog/|Embedded Systems|rss|https://www.bunniestudios.com/blog/?feed=rss2||48
+Zephyr Project Blog|https://zephyrproject.org/|Embedded Systems|rss|https://zephyrproject.org/feed/||24
+Golioth Blog|https://blog.golioth.io/|Embedded Systems|rss|https://blog.golioth.io/rss/||24
+Espressif News|https://www.espressif.com/en/news|Embedded Systems|playwright|||a.news-list-item|24
+Nordic Semiconductor Blog|https://www.nordicsemi.com/Blog|Embedded Systems|playwright|||article.blog-card|24
+SEGGER Blog|https://www.segger.com/news/blog/|Embedded Systems|html|||a.blog-teaser__link|24
+Embedded Computing Design|https://embeddedcomputing.com/|Embedded Systems|html|||h3.node-title a|12
+Elektor Magazine|https://www.elektormagazine.com/news|Embedded Systems|html|||a.article-teaser__title-link|24
+
+
+# -----------------------------------------------------------------------------
+# CS Theory / Academic  (14)
+# -----------------------------------------------------------------------------
+Quanta Magazine|https://www.quantamagazine.org/|CS Theory|rss|https://api.quantamagazine.org/feed/||12
+arXiv cs (all Computer Science)|https://arxiv.org/list/cs/recent|CS Theory|rss|https://arxiv.org/rss/cs||6
+arXiv cs.DS (Algorithms & Data Structures)|https://arxiv.org/list/cs.DS/recent|CS Theory|rss|https://rss.arxiv.org/rss/cs.DS||12
+arXiv cs.CR (Cryptography & Security)|https://arxiv.org/list/cs.CR/recent|CS Theory|rss|https://rss.arxiv.org/rss/cs.CR||12
+arXiv cs.DC (Distributed & Parallel Computing)|https://arxiv.org/list/cs.DC/recent|CS Theory|rss|https://rss.arxiv.org/rss/cs.DC||12
+Computational Complexity (Fortnow & Gasarch)|https://blog.computationalcomplexity.org/|CS Theory|rss|https://blog.computationalcomplexity.org/feeds/posts/default||24
+Gödel's Lost Letter (R.J. Lipton)|https://rjlipton.com/|CS Theory|rss|https://rjlipton.wordpress.com/feed/||24
+What's new (Terence Tao)|https://terrytao.wordpress.com/|CS Theory|rss|https://terrytao.wordpress.com/feed/||24
+Shtetl-Optimized (Scott Aaronson)|https://scottaaronson.blog/|CS Theory|rss|https://scottaaronson.blog/?feed=rss2||24
+argmin (Ben Recht)|https://www.argmin.net/|CS Theory|rss|https://www.argmin.net/feed||24
+Windows On Theory|https://windowsontheory.org/|CS Theory|rss|https://windowsontheory.org/feed/||48
+Combinatorics and more (Gil Kalai)|https://gilkalai.wordpress.com/|CS Theory|rss|https://gilkalai.wordpress.com/feed/||48
+Communications of the ACM|https://cacm.acm.org/|CS Theory|rss|https://cacm.acm.org/feed/||12
+The Morning Paper (archive)|https://blog.acolyer.org/|CS Theory|html|||h2.entry-title a|168
+
+
+# -----------------------------------------------------------------------------
+# General Tech News  (14)
+# -----------------------------------------------------------------------------
+Hacker News (front page)|https://news.ycombinator.com/|General Tech|rss|https://news.ycombinator.com/rss||3
+Ars Technica|https://arstechnica.com/|General Tech|rss|https://feeds.arstechnica.com/arstechnica/index||6
+The Verge|https://www.theverge.com/|General Tech|rss|https://www.theverge.com/rss/index.xml||6
+TechCrunch|https://techcrunch.com/|General Tech|rss|https://techcrunch.com/feed/||6
+WIRED|https://www.wired.com/|General Tech|rss|https://www.wired.com/feed/rss||6
+The Register|https://www.theregister.com/|General Tech|rss|https://www.theregister.com/headlines.atom||6
+MIT Technology Review|https://www.technologyreview.com/|General Tech|rss|https://www.technologyreview.com/feed/||6
+Engadget|https://www.engadget.com/|General Tech|rss|https://www.engadget.com/rss.xml||6
+VentureBeat|https://venturebeat.com/|General Tech|rss|https://venturebeat.com/feed/||6
+Slashdot|https://slashdot.org/|General Tech|rss|http://rss.slashdot.org/Slashdot/slashdotMain||6
+Rest of World|https://restofworld.org/|General Tech|rss|https://restofworld.org/feed/latest/||12
+404 Media|https://www.404media.co/|General Tech|rss|https://www.404media.co/rss/||12
+Platformer (Casey Newton)|https://www.platformer.news/|General Tech|rss|https://www.platformer.news/rss/||24
+TLDR Tech Newsletter|https://tldr.tech/|General Tech|rss|https://tldr.tech/api/rss/tech||24
+
+# -----------------------------------------------------------------------------
+# Embedded Systems — additions  (4)   [embedded / defense-electronics crossover]
+# -----------------------------------------------------------------------------
+Embedded.com|https://www.embedded.com/|Embedded Systems|rss|https://www.embedded.com/feed/||12
+COTS Journal Online|https://www.cotsjournalonline.com/|Embedded Systems|rss|https://www.cotsjournalonline.com/feed/||24
+Military Embedded Systems|https://militaryembedded.com/|Embedded Systems|rss|https://militaryembedded.com/rss||24
+EE Times|https://www.eetimes.com/|Embedded Systems|html|||article h3 a, h3.title a|12
+
+
+# -----------------------------------------------------------------------------
+# IoT  (8)
+# NOTE: `category=IoT` is a source-dashboard tag only. The per-article classifier
+#       still assigns one of the 5 domains (these will usually land Embedded/General).
+# -----------------------------------------------------------------------------
+IoT For All|https://www.iotforall.com/|IoT|rss|https://www.iotforall.com/feed||12
+IoT World Today|https://www.iotworldtoday.com/|IoT|rss|https://www.iotworldtoday.com/feed||12
+IoT Tech News|https://www.iottechnews.com/|IoT|rss|https://www.iottechnews.com/feed/||12
+IoT Analytics|https://iot-analytics.com/|IoT|rss|https://iot-analytics.com/feed/||24
+RCR Wireless News|https://www.rcrwireless.com/|IoT|rss|https://www.rcrwireless.com/feed||12
+Hackster.io News|https://www.hackster.io/news|IoT|rss|https://www.hackster.io/news/feed||12
+Particle Blog|https://blog.particle.io/|IoT|rss|https://blog.particle.io/feed/||24
+balena Blog|https://blog.balena.io/|IoT|rss|https://blog.balena.io/rss/||24
+The Robot Report|https://www.therobotreport.com/|IoT|rss|https://www.therobotreport.com/feed/||12
+
+
+# -----------------------------------------------------------------------------
+# Defense Tech  (5)   [BUILDABLE dual-use device tech: drones/UAS, sensors,
+#       maker-scale hardware — NOT big-platform contractor news. Fighter-jet /
+#       warship / missile procurement press was removed 2026-07-05: the goal
+#       is tech a solo developer could realistically prototype.]
+# -----------------------------------------------------------------------------
+DroneLife|https://dronelife.com/|Defense Tech|rss|https://dronelife.com/feed/||12
+sUAS News|https://www.suasnews.com/|Defense Tech|rss|https://www.suasnews.com/feed/||12
+DroneDJ|https://dronedj.com/|Defense Tech|rss|https://dronedj.com/feed/||12
+IEEE Spectrum Aerospace|https://spectrum.ieee.org/topic/aerospace/|Defense Tech|rss|https://spectrum.ieee.org/feeds/topic/aerospace.rss||24
+DARPA News|https://www.darpa.mil/news|Defense Tech|html|||div.related-news-item a, article a|24
+
+# =============================================================================
+# END — 135 sources
+#   AI/ML: 32 | Software Engineering: 25 | Embedded Systems: 36
+#   CS Theory: 14 | General Tech: 14 | IoT: 9 | Defense Tech: 5
+#   By method: rss ~127 | html ~12 | playwright ~10
+#
+# CATEGORY NOTE: source.category is a free-form dashboard/filter tag. The
+# classifier's domain enum is AI/ML, Software Engineering, Embedded Systems,
+# CS Theory, Defense Tech, General Tech ("Defense Tech" added 2026-07-05 —
+# technology only; ops/policy pieces are folded into General Tech with low
+# scores). Sources removed from this file are auto-deactivated at startup.
+# =============================================================================

@@ -1,0 +1,20 @@
+<html>
+<head>
+  <title>Second Article In Its Long Form - Example Blog</title>
+</head>
+<body>
+<h1>Second Article In Its Long Form</h1>
+<div class="byline">Written by John Roe</div>
+<time datetime="2026-02-27T09:30:00Z">February 27, 2026</time>
+<main>
+  <p>The second article has no OpenGraph metadata at all, so the scraper must
+  fall back to the h1 heading, the byline element, and the time element to
+  fill in the title, author, and publication date fields respectively.</p>
+  <p>Its body lives inside a plain main element rather than a conventional
+  post-content container, exercising the auto-detection fallback chain that
+  walks through the list of common selectors until something matches.</p>
+  <p>A third paragraph guarantees the extracted text is long enough to be
+  treated as full content rather than being discarded as a fragment.</p>
+</main>
+</body>
+</html>

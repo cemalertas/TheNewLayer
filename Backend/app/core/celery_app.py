@@ -21,6 +21,14 @@ celery_app = Celery(
     "theNewLayer",
     broker=broker_url,
     backend=result_backend,
+    # Explicit includes: autodiscover_tasks() only finds modules literally
+    # named "tasks", so our *_tasks modules must be listed here.
+    include=[
+        "app.agents.scraper_tasks",
+        "app.agents.classifier_tasks",
+        "app.agents.trend_tasks",
+        "app.agents.idea_tasks",
+    ],
 )
 
 # ── Serialisation & general settings ───────────
@@ -48,11 +56,6 @@ celery_app.conf.update(
     worker_concurrency=4,                 # max parallel tasks per worker
 )
 
-# ── Auto-discover tasks in the agents package ──
-celery_app.autodiscover_tasks([
-    "app.agents",
-])
-
 # ── Beat schedule ──────────────────────────────
 celery_app.conf.beat_schedule = {
     # Scrape all active sources every N hours (default 6)
@@ -60,6 +63,14 @@ celery_app.conf.beat_schedule = {
         "task": "app.agents.scraper_tasks.scrape_all_sources",
         "schedule": 60 * 60 * settings.scrape_interval_hours,  # seconds
         "options": {"queue": "scraping"},
+    },
+
+    # Backfill classification hourly (catches articles scraped while the
+    # LLM key was missing, plus any classify tasks that were dropped)
+    "classify-backfill-hourly": {
+        "task": "app.agents.classifier_tasks.classify_pending_articles",
+        "schedule": crontab(minute=15),
+        "options": {"queue": "ai"},
     },
 
     # Detect trends once per day at 00:30 UTC

@@ -1,4 +1,4 @@
-# SignalForge — Project Specification
+# TheNewLayer — Project Specification
 
 > Tech intelligence platform that scrapes 100+ sources, classifies content with AI agents, and generates actionable startup ideas.
 
@@ -29,7 +29,7 @@
 ## 1. Project Overview
 
 ### What it does
-SignalForge continuously monitors 100+ tech sources (blogs, newsletters, papers, forums), uses AI agents to classify and score each article, detects emerging trends, and surfaces startup ideas a solo developer could realistically build and monetize.
+TheNewLayer continuously monitors 100+ tech sources (blogs, newsletters, papers, forums), uses AI agents to classify and score each article, detects emerging trends, and surfaces startup ideas a solo developer could realistically build and monetize.
 
 ### Core user flows
 1. **Discovery** — User opens the site and sees a feed of today's most important tech developments, classified by domain and ranked by novelty
@@ -501,7 +501,7 @@ All list endpoints return:
 ### Pages to build
 
 #### `/` — Home / Feed
-- Header with SignalForge logo + search bar
+- Header with TheNewLayer logo + search bar
 - Sidebar: filter by domain (All / AI/ML / Embedded / SWE / CS Theory)
 - Main feed: article cards sorted by scraped_at desc
 - Each card shows: title, source name, domain tag, novelty score badge, published date
@@ -661,7 +661,7 @@ Every Monday, generate a "Top 5 Ideas of the Week" summary. Store as a special `
 ## 11. File Structure
 
 ```
-signalforge/
+TheNewLayer/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py                    # FastAPI app entry point
@@ -723,9 +723,9 @@ signalforge/
 
 ```bash
 # Database
-POSTGRES_USER=signalforge
+POSTGRES_USER=TheNewLayer
 POSTGRES_PASSWORD=strong_password_here
-POSTGRES_DB=signalforge_db
+POSTGRES_DB=TheNewLayer_db
 
 # Redis
 REDIS_PASSWORD=strong_redis_password
@@ -749,7 +749,7 @@ PLAYWRIGHT_HEADLESS=true
 
 # Frontend
 NEXT_PUBLIC_API_URL=http://localhost:8000
-NEXT_PUBLIC_APP_NAME=SignalForge
+NEXT_PUBLIC_APP_NAME=TheNewLayer
 ```
 
 ---

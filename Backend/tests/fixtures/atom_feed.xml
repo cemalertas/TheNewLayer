@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom Example</title>
+  <link href="https://example.org/"/>
+  <updated>2026-02-27T10:00:00Z</updated>
+  <id>urn:uuid:60a76c80-d399-11d9-b93C-0003939e0af6</id>
+
+  <entry>
+    <title>Atom Entry One</title>
+    <link href="https://example.org/entries/one"/>
+    <id>urn:uuid:1225c695-cfb8-4ebb-aaaa-80da344efa6a</id>
+    <author><name>Alice Smith</name></author>
+    <updated>2026-02-27T10:00:00Z</updated>
+    <summary>Short atom summary text for entry one.</summary>
+    <content type="html">
+      &lt;p&gt;Full Atom body content with &lt;em&gt;markup&lt;/em&gt; that must be
+      stripped down to plain readable text by the scraper before storage.&lt;/p&gt;
+      &lt;p&gt;Another paragraph continues the body of this Atom entry, adding a
+      little extra length so the content field is clearly richer than the
+      summary and comfortably identifiable in assertions. And to be safe we
+      keep going: more words, more sentences, more paragraphs, until the total
+      body of this entry sails past the five hundred character stub threshold
+      used by the enrichment phase, ensuring no network fetch is attempted for
+      this particular entry during the offline unit tests.&lt;/p&gt;
+    </content>
+  </entry>
+</feed>

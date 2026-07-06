@@ -1,5 +1,6 @@
 """articles table — every scraped article."""
 
+import uuid
 from datetime import datetime
 from typing import Optional
 
@@ -14,6 +15,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.config import settings
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 
@@ -21,7 +24,7 @@ class Article(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "articles"
 
     # ── Core fields ────────────────────────────
-    source_id: Mapped[Optional["uuid.UUID"]] = mapped_column(
+    source_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("sources.id", ondelete="SET NULL"),
         nullable=True,
@@ -32,6 +35,13 @@ class Article(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     content: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     author: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    image_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Figure gallery (papers, illustrated articles) — filled on demand by
+    # the fetch-content endpoint
+    images: Mapped[Optional[list[str]]] = mapped_column(
+        ARRAY(Text), nullable=True,
+    )
     published_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True,
     )
@@ -56,15 +66,13 @@ class Article(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         Boolean, default=False, nullable=False, index=True,
     )
 
-    # ── Vector embedding (1536-dim for ada-002) ─
-    embedding = mapped_column(Vector(1536), nullable=True)
+    # ── Vector embedding ────────────────────────
+    # Dimension comes from EMBEDDING_DIM (384 local MiniLM default,
+    # 1536 for full-size OpenAI) — fixed at first DB init.
+    embedding = mapped_column(Vector(settings.embedding_dim), nullable=True)
 
     # ── Relationships ──────────────────────────
     source = relationship("Source", back_populates="articles")
 
     def __repr__(self) -> str:
         return f"<Article {self.title[:60]!r}>"
-
-
-# We need uuid imported for the type annotation in source_id
-import uuid  # noqa: E402

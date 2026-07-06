@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Truncated Feed</title>
+    <link>https://example.com/</link>
+
+    <item>
+      <title>Survivor Article</title>
+      <link>https://example.com/articles/survivor</link>
+      <description>This entry parses fine even though the feed is cut off below.</description>
+    </item>
+
+    <item>
+      <title>Half An Entry

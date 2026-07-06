@@ -23,6 +23,7 @@ from playwright.async_api import (
 )
 
 from .base import BaseScraper, ScrapedArticle
+from . import extraction
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,12 @@ class PlaywrightScraper(BaseScraper):
         - source.content_selector : (optional) CSS selector for article body on detail pages
     """
 
+    def __init__(self, source, transport=None):
+        super().__init__(source, transport)
+        # Instance attributes so tests (and per-source tuning) can override
+        self.request_delay = REQUEST_DELAY_SECONDS
+        self.max_articles = MAX_ARTICLES_PER_RUN
+
     async def scrape(self) -> List[ScrapedArticle]:
         articles: List[ScrapedArticle] = []
 
@@ -106,7 +113,7 @@ class PlaywrightScraper(BaseScraper):
                 if not stubs:
                     return []
 
-                stubs = stubs[:MAX_ARTICLES_PER_RUN]
+                stubs = stubs[: self.max_articles]
 
                 # ── Phase 2: fetch full content for each article ───────
                 base_domain = urlparse(self.source.url).netloc
@@ -123,11 +130,12 @@ class PlaywrightScraper(BaseScraper):
                         articles.append(stub)
 
                     # Rate-limit
-                    target_domain = urlparse(stub.url).netloc
-                    if target_domain == base_domain:
-                        await asyncio.sleep(REQUEST_DELAY_SECONDS)
-                    else:
-                        await asyncio.sleep(REQUEST_DELAY_SECONDS * 0.5)
+                    if self.request_delay > 0:
+                        target_domain = urlparse(stub.url).netloc
+                        if target_domain == base_domain:
+                            await asyncio.sleep(self.request_delay)
+                        else:
+                            await asyncio.sleep(self.request_delay * 0.5)
 
             finally:
                 await context.close()
@@ -384,7 +392,9 @@ class PlaywrightScraper(BaseScraper):
                 if (h1 && h1.innerText) return h1.innerText.trim();
 
                 if (document.title) {
-                    return document.title.split(/[|\\-–—]/)[0].trim();
+                    // Split only on space-surrounded separators so hyphenated
+                    // titles like "Sci-Fi Rundown" survive intact
+                    return document.title.split(/\\s+[|\\-–—]\\s+/)[0].trim();
                 }
                 return null;
             }
@@ -513,25 +523,6 @@ class PlaywrightScraper(BaseScraper):
     # Utility
     # ──────────────────────────────────────────────────────────────────
     @staticmethod
-    def _parse_date(date_str: str) -> Optional[datetime]:
-        """Best-effort date parsing from various formats."""
-        if not date_str:
-            return None
-        date_str = date_str.strip()
-        formats = [
-            "%Y-%m-%dT%H:%M:%S%z",
-            "%Y-%m-%dT%H:%M:%SZ",
-            "%Y-%m-%dT%H:%M:%S.%f%z",
-            "%Y-%m-%d %H:%M:%S",
-            "%Y-%m-%d",
-            "%B %d, %Y",
-            "%b %d, %Y",
-            "%d %B %Y",
-            "%d %b %Y",
-        ]
-        for fmt in formats:
-            try:
-                return datetime.strptime(date_str, fmt)
-            except ValueError:
-                continue
-        return None
+    def _parse_date(date_str: Optional[str]) -> Optional[datetime]:
+        """Best-effort date parsing (shared with the other scrapers)."""
+        return extraction.parse_date(date_str)
