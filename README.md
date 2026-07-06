@@ -130,3 +130,7 @@ your LLM quota), put nginx + HTTPS in front, and **show summaries + links
 instead of full article text for news content** — republishing scraped
 articles verbatim is a copyright problem. arXiv content is fine to display
 with attribution.
+<img width="2559" height="1269" alt="image" src="https://github.com/user-attachments/assets/b08d106a-01a4-417e-a51d-2fc89d1b4a53" />
+<img width="2556" height="1258" alt="image" src="https://github.com/user-attachments/assets/472535fb-270a-457a-ab15-bab471345179" />
+
+
