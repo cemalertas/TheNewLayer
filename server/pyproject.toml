@@ -1,0 +1,52 @@
+[project]
+name = "tnl"
+version = "0.1.0"
+description = "TheNewLayer v2: personal technology-opportunity discovery system"
+requires-python = ">=3.13"
+dependencies = [
+    "httpx>=0.28",
+    "jsonschema>=4.23",
+    "numpy>=2.1",
+    "sqlite-vec>=0.1.6",
+    "fastembed>=0.5",
+]
+
+[project.scripts]
+tnl = "tnl.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "types-jsonschema>=4.23",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tnl"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["src/tnl"]
+
+[[tool.mypy.overrides]]
+module = ["fastembed.*", "sqlite_vec.*"]
+ignore_missing_imports = true
