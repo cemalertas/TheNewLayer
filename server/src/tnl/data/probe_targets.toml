@@ -1,0 +1,326 @@
+# Source endpoints probed by `tnl probe`. Requests are best guesses; a real run shows which work.
+# needs = "key" or "contact" targets are never called.
+
+[[target]]
+key = "arxiv_api"
+kind = "technology"
+url = "http://export.arxiv.org/api/query?search_query=cat:cs.AR&max_results=3"
+expect = "atom"
+min_items = 1
+
+[[target]]
+key = "arxiv_oai"
+kind = "technology"
+url = "https://oaipmh.arxiv.org/oai?verb=Identify"
+expect = "xml"
+
+[[target]]
+key = "biorxiv"
+kind = "technology"
+url = "https://api.biorxiv.org/details/biorxiv/2026-11-24/2026-11-25/0"
+expect = "json"
+items_field = "collection"
+min_items = 1
+
+[[target]]
+key = "medrxiv"
+kind = "technology"
+url = "https://api.biorxiv.org/details/medrxiv/2026-11-24/2026-11-25/0"
+expect = "json"
+items_field = "collection"
+min_items = 1
+
+[[target]]
+key = "hf_daily_papers"
+kind = "technology"
+url = "https://huggingface.co/api/daily_papers"
+expect = "json"
+min_items = 1
+
+[[target]]
+key = "openreview"
+kind = "technology"
+url = "https://api2.openreview.net/notes?invitation=ICLR.cc/2026/Conference/-/Submission&limit=3"
+expect = "json"
+
+[[target]]
+key = "gharchive"
+kind = "technology"
+url = "https://data.gharchive.org/2026-11-28-12.json.gz"
+method = "HEAD"
+expect = "gzip"
+
+[[target]]
+key = "github_releases"
+kind = "technology"
+url = "https://api.github.com/repos/espressif/esp-idf/releases?per_page=3"
+expect = "json"
+note = "Unauthenticated limit is 60 requests per hour."
+min_items = 1
+
+[[target]]
+key = "github_authenticated"
+kind = "technology"
+url = ""
+expect = "json"
+needs = "key"
+note = "GitHub REST with a token; not called."
+
+[[target]]
+key = "ietf_drafts"
+kind = "technology"
+url = "https://datatracker.ietf.org/api/v1/doc/document/?type=draft&limit=3&format=json"
+expect = "json"
+items_field = "objects"
+min_items = 1
+
+[[target]]
+key = "nsf_awards"
+kind = "technology"
+url = "http://api.nsf.gov/services/v1/awards.json?rpp=3"
+expect = "json"
+items_field = "response.award"
+min_items = 1
+
+[[target]]
+key = "nih_reporter"
+kind = "technology"
+url = "https://api.reporter.nih.gov/v2/projects/search"
+method = "POST"
+expect = "json"
+json_body = "{\"criteria\":{},\"limit\":3,\"offset\":0}"
+items_field = "results"
+min_items = 1
+
+[[target]]
+key = "sbir_awards"
+kind = "technology"
+url = "https://api.www.sbir.gov/public/api/awards?rows=3"
+expect = "json"
+min_items = 1
+
+[[target]]
+key = "uspto_odp"
+kind = "technology"
+url = ""
+expect = "json"
+needs = "key"
+note = "USPTO Open Data Portal needs an API key; not called."
+
+[[target]]
+key = "epo_ops"
+kind = "technology"
+url = ""
+expect = "json"
+needs = "key"
+note = "EPO Open Patent Services needs OAuth client credentials; not called."
+
+[[target]]
+key = "fcc_eas"
+kind = "technology"
+url = "https://apps.fcc.gov/oetcf/eas/reports/GenericSearch.cfm"
+expect = "html"
+note = "Search form page; may need scraping rather than an API."
+
+[[target]]
+key = "nasa_t2"
+kind = "technology"
+url = "https://technology.nasa.gov/api/api/patent/sensor"
+expect = "json"
+items_field = "results"
+min_items = 1
+
+[[target]]
+key = "clinicaltrials"
+kind = "technology"
+url = "https://clinicaltrials.gov/api/v2/studies?pageSize=3"
+expect = "json"
+items_field = "studies"
+min_items = 1
+
+[[target]]
+key = "openalex_anon"
+kind = "linking"
+url = "https://api.openalex.org/works?per_page=3"
+expect = "json"
+items_field = "results"
+min_items = 1
+
+[[target]]
+key = "openalex_keyed"
+kind = "linking"
+url = ""
+expect = "json"
+needs = "key"
+note = "OpenAlex paging beyond the anonymous allowance needs a key; not called."
+
+[[target]]
+key = "semantic_scholar"
+kind = "linking"
+url = "https://api.semanticscholar.org/graph/v1/paper/search?query=tinyml&limit=3"
+expect = "json"
+items_field = "data"
+min_items = 1
+
+[[target]]
+key = "crossref_anon"
+kind = "linking"
+url = "https://api.crossref.org/works?rows=3"
+expect = "json"
+items_field = "message.items"
+min_items = 1
+
+[[target]]
+key = "crossref_polite"
+kind = "linking"
+url = ""
+expect = "json"
+needs = "contact"
+note = "Crossref polite pool needs a contact address; not called."
+
+[[target]]
+key = "dblp"
+kind = "linking"
+url = "https://dblp.org/search/publ/api?q=tinyml&format=json&h=3"
+expect = "json"
+items_field = "result.hits.hit"
+min_items = 1
+
+[[target]]
+key = "pypi_new"
+kind = "linking"
+url = "https://pypi.org/rss/packages.xml"
+expect = "xml"
+min_items = 1
+
+[[target]]
+key = "crates_io"
+kind = "linking"
+url = "https://crates.io/api/v1/crates?per_page=3"
+expect = "json"
+items_field = "crates"
+min_items = 1
+
+[[target]]
+key = "zenodo"
+kind = "linking"
+url = "https://zenodo.org/api/records?size=3"
+expect = "json"
+items_field = "hits.hits"
+min_items = 1
+
+[[target]]
+key = "sec_edgar"
+kind = "linking"
+url = ""
+expect = "json"
+needs = "contact"
+note = "SEC EDGAR requires a contact address in the User-Agent; not called."
+
+[[target]]
+key = "openfda_510k"
+kind = "linking"
+url = "https://api.fda.gov/device/510k.json?limit=3"
+expect = "json"
+items_field = "results"
+min_items = 1
+
+[[target]]
+key = "hn_top"
+kind = "attention"
+url = "https://hacker-news.firebaseio.com/v0/topstories.json"
+expect = "json"
+min_items = 1
+
+[[target]]
+key = "sbir_solicitations"
+kind = "problem"
+url = "https://api.www.sbir.gov/public/api/solicitations?rows=3&open=1"
+expect = "json"
+min_items = 1
+
+[[target]]
+key = "sam_gov"
+kind = "problem"
+url = ""
+expect = "json"
+needs = "key"
+note = "SAM.gov opportunities API needs a key; not called."
+
+[[target]]
+key = "regulations_gov"
+kind = "problem"
+url = ""
+expect = "json"
+needs = "key"
+note = "regulations.gov API needs a key; not called."
+
+[[target]]
+key = "grants_gov"
+kind = "problem"
+url = ""
+expect = "json"
+needs = "key"
+note = "Grants.gov needs a key or account for the applicant API; not called."
+
+[[target]]
+key = "eu_funding"
+kind = "problem"
+url = "https://api.tech.ec.europa.eu/search-api/prod/rest/search?apiKey=SEDIA&text=***&pageSize=3"
+method = "POST"
+expect = "json"
+note = "POST with no body; query parameters only. Best guess from research."
+
+[[target]]
+key = "federal_register"
+kind = "problem"
+url = "https://www.federalregister.gov/api/v1/documents.json?per_page=3"
+expect = "json"
+items_field = "results"
+min_items = 1
+
+[[target]]
+key = "eur_lex_cra"
+kind = "problem"
+url = "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32024R2847"
+expect = "html"
+note = "Cyber Resilience Act text page; may block automated clients."
+
+[[target]]
+key = "stackexchange_electronics"
+kind = "problem"
+url = "https://api.stackexchange.com/2.3/questions?site=electronics&pagesize=3&order=desc&sort=creation"
+expect = "json"
+items_field = "items"
+min_items = 1
+
+[[target]]
+key = "github_issues"
+kind = "problem"
+url = "https://api.github.com/repos/zephyrproject-rtos/zephyr/issues?per_page=3"
+expect = "json"
+note = "Unauthenticated limit is 60 requests per hour, shared with github_releases."
+min_items = 1
+
+[[target]]
+key = "cpsc_recalls"
+kind = "problem"
+url = "https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallDateStart=2026-11-01"
+expect = "json"
+min_items = 1
+
+[[target]]
+key = "fda_maude"
+kind = "problem"
+url = "https://api.fda.gov/device/event.json?limit=3"
+expect = "json"
+items_field = "results"
+min_items = 1
+
+[[target]]
+key = "nexar"
+kind = "problem"
+url = ""
+expect = "json"
+needs = "key"
+note = "Nexar (Octopart) GraphQL API needs a token; not called."
