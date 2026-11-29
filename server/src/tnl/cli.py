@@ -28,9 +28,7 @@ class _Command:
 _commands: dict[str, _Command] = {}
 
 
-def register(
-    name: str, help: str, handler: Handler, configure: Configure | None = None
-) -> None:
+def register(name: str, help: str, handler: Handler, configure: Configure | None = None) -> None:
     """Add a subcommand. ``configure`` may add arguments to its parser."""
     _commands[name] = _Command(help=help, handler=handler, configure=configure)
 
