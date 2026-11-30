@@ -8,7 +8,7 @@ argv: `claude -p --output-format json --json-schema <schema json> --tools "" --n
 
 - Output: one JSON object on stdout. Fields seen: `is_error`, `result` (text), `usage.input_tokens`, `usage.output_tokens`, `total_cost_usd`, `terminal_reason`.
 - `claude_auth_expired.json`: exit code 1, `is_error: true`, `result: "Failed to authenticate: OAuth session expired and could not be refreshed"`. The standalone CLI was not signed in when captured.
-- **No successful capture exists yet.** Where the schema-constrained result sits in a successful response is NOT verified. The adapter reads `structured_output` if present, else parses `result`; confirm against a real success once the CLI is signed in.
+- `claude_ok.json`: real success, exit code 0, captured after sign-in. The schema-constrained object is in `structured_output`; `result` holds the same object as text. `usage` splits input into `input_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens`. `--model sonnet` was passed, but `modelUsage` lists `claude-opus-5-5` and `claude-fable-5-2`, and `total_cost_usd` was 0.084 for this ten-word prompt. Whether that figure is charged or only reported is NOT verified.
 
 ## codex (codex-cli 0.172.0)
 
@@ -16,7 +16,8 @@ argv: `codex exec --json --output-schema <schema file> --sandbox read-only --eph
 
 - Output: JSONL events on stdout; the final message is written to the `-o` file.
 - `codex_limit.jsonl`: exit code 1, stderr empty, `-o` file not written. Events `error` and `turn.failed` carry `You’ve hit your usage limit. … try again at 3:38 AM.` Note the curly apostrophe and the time with no date. An earlier run the same night printed `try again at Nov 30th, 2026 3:38 AM.`
-- **No successful capture exists yet** (limit reached). Token usage fields on success are NOT verified; earlier tool logs showed a `turn.completed` event with a `usage` object holding `input_tokens`, `cached_input_tokens`, `output_tokens`, `reasoning_output_tokens`.
+- `codex_ok.jsonl`: real success, exit code 0, stderr empty, thread id blanked. Events: `thread.started`, `turn.started`, `item.completed` (an `agent_message` whose `text` is the answer), `turn.completed` with `usage` holding `input_tokens`, `cached_input_tokens`, `cache_write_input_tokens`, `output_tokens`, `reasoning_output_tokens`. The `-o` file held `{"ok":true}`.
+- Fixed overhead observed: 19,442 input tokens for a ten-word prompt.
 
 ## agy (Antigravity CLI)
 

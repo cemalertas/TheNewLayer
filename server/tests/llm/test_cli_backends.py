@@ -19,8 +19,8 @@ LIMIT_TEXT = "You’ve hit your usage limit. Upgrade to Pro or try again at 3:38
 
 
 # ── output builders ────────────────────────────────────────────────────────────
-# Claude and Codex have no real success capture yet (see fixtures/README.md), so
-# their success envelopes are built from the field names seen in the real captures.
+# These success envelopes are built from the field names seen in the real captures.
+# The real success captures (claude_ok.json, codex_ok.jsonl) have their own tests below.
 
 
 def claude_envelope(**overrides) -> str:
@@ -258,3 +258,12 @@ async def test_claude_real_success_capture_parses_structured_output_and_usage():
     r = await ClaudeCLIBackend(runner=fake).complete_json(system="s", prompt="p", schema=SCHEMA)
     assert r.data == {"ok": True}
     assert r.input_tokens == 4203 and r.output_tokens == 100
+
+
+async def test_codex_real_success_capture_parses_last_message_and_usage():
+    fake = FakeRunner(
+        ProcResult(0, fixture_text("codex_ok.jsonl"), ""), write_last_message('{"ok":true}')
+    )
+    r = await CodexCLIBackend(runner=fake).complete_json(system="s", prompt="p", schema=SCHEMA)
+    assert r.data == {"ok": True}
+    assert r.input_tokens == 19442 and r.output_tokens == 39

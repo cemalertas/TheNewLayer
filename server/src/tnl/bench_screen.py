@@ -367,10 +367,13 @@ def _parse_think(value: str) -> bool | str | None:
     return {"off": False, "on": True, "default": None}.get(value, value)
 
 
-def run_to_json(run: RunResult, items: list[dict[str, Any]], wall_s: float) -> dict[str, Any]:
+def run_to_json(
+    run: RunResult, items: list[dict[str, Any]], wall_s: float, seed: int | None = None
+) -> dict[str, Any]:
     n = len(run.outcomes) or 1
     return {
         "config": asdict(run.config),
+        "seed": seed,
         "calls": run.calls,
         "failed_calls": run.failed_calls,
         "model_seconds": round(run.seconds, 2),
@@ -432,7 +435,7 @@ def _handle(namespace: argparse.Namespace) -> int:
         wall = time.perf_counter() - started
         run.vram_peak_mib = sampler.peak
         run.gpu_fraction = _ollama_gpu_fraction(OLLAMA_URL, model)
-        payload = run_to_json(run, items, wall)
+        payload = run_to_json(run, items, wall, namespace.seed)
         payload["error"] = error
         safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", model)
         out = _VAR_DIR / f"{stamp}_{safe}_b{namespace.batch}_{namespace.schema}{namespace.tag}.json"

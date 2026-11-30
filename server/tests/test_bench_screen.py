@@ -281,3 +281,14 @@ def test_cascade_cost_adds_first_pass_on_all_and_reviewer_on_the_reviewed_share(
     assert result.cost(first_s_per_item=1.0, reviewer_s_per_item=4.0) == pytest.approx(
         4 * 1.0 + 3 * 4.0
     )
+
+
+# ── run file ───────────────────────────────────────────────────────────────────
+
+
+def test_run_file_records_the_seed_that_ordered_the_batches():
+    from tnl.bench_screen import RunResult, run_to_json
+
+    run = RunResult(cfg())
+    run.outcomes = outcomes(a="yes")
+    assert run_to_json(run, [item("a", "pos")], wall_s=1.0, seed=7)["seed"] == 7
