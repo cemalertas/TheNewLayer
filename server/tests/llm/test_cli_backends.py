@@ -251,3 +251,10 @@ async def test_agy_output_without_result_event_raises_output_error():
     fake = FakeRunner(ProcResult(0, "\n".join(lines) + "\n", ""))
     with pytest.raises(LLMOutputError):
         await AgyCLIBackend(runner=fake).complete_json(system="s", prompt="p", schema=SCHEMA)
+
+
+async def test_claude_real_success_capture_parses_structured_output_and_usage():
+    fake = FakeRunner(ProcResult(0, fixture_text("claude_ok.json"), ""))
+    r = await ClaudeCLIBackend(runner=fake).complete_json(system="s", prompt="p", schema=SCHEMA)
+    assert r.data == {"ok": True}
+    assert r.input_tokens == 4203 and r.output_tokens == 100
