@@ -6,7 +6,9 @@ Never uses ``--bare`` (it cannot use the subscription login) and never passes an
 from __future__ import annotations
 
 import json
+import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
 from tnl.llm.base import (
@@ -14,6 +16,7 @@ from tnl.llm.base import (
     LLMResult,
     extract_json,
     raise_for_failure,
+    raise_for_no_result,
     validate,
 )
 from tnl.llm.proc import Runner, run_cli
@@ -39,6 +42,20 @@ def _total_input_tokens(usage: dict[str, Any]) -> int | None:
     return sum(numbers) if numbers else None
 
 
+def _models_used(envelope: dict[str, Any], requested: str) -> str:
+    """Every model the call ran on, most output first. The CLI may not honour ``--model``."""
+    usage = envelope.get("modelUsage")
+    if not isinstance(usage, dict) or not usage:
+        return requested
+
+    def output_tokens(name: str) -> int:
+        entry = usage[name]
+        tokens = entry.get("outputTokens") if isinstance(entry, dict) else None
+        return tokens if isinstance(tokens, int) else 0
+
+    return "+".join(sorted(usage, key=output_tokens, reverse=True))
+
+
 class ClaudeCLIBackend:
     name = "claude"
 
@@ -55,26 +72,32 @@ class ClaudeCLIBackend:
         timeout_s: float = 300.0,
     ) -> LLMResult:
         requested = model or DEFAULT_MODEL
-        argv = [
-            "claude",
-            "-p",
-            "--output-format",
-            "json",
-            "--json-schema",
-            json.dumps(schema),
-            "--tools",
-            "",
-            "--no-session-persistence",
-            "--strict-mcp-config",
-            "--disable-slash-commands",
-            "--system-prompt",
-            system,
-            "--model",
-            requested,
-        ]
-        started = time.perf_counter()
-        proc = await self._runner(argv, prompt, timeout_s)
-        latency = time.perf_counter() - started
+        # An empty folder of its own: the CLI then finds no project instructions or
+        # memory to add to the request, and the system prompt stays off the command line.
+        with tempfile.TemporaryDirectory(prefix="tnl-claude-") as tmp:
+            workdir = Path(tmp)
+            system_file = workdir / "system.txt"
+            system_file.write_text(system, encoding="utf-8")
+            argv = [
+                "claude",
+                "-p",
+                "--output-format",
+                "json",
+                "--json-schema",
+                json.dumps(schema),
+                "--tools",
+                "",
+                "--no-session-persistence",
+                "--strict-mcp-config",
+                "--disable-slash-commands",
+                "--system-prompt-file",
+                str(system_file),
+                "--model",
+                requested,
+            ]
+            started = time.perf_counter()
+            proc = await self._runner(argv, prompt, timeout_s, workdir)
+            latency = time.perf_counter() - started
 
         envelope = _envelope(proc.stdout)
         failed = proc.returncode != 0 or bool(envelope and envelope.get("is_error"))
@@ -82,7 +105,7 @@ class ClaudeCLIBackend:
             said = str(envelope.get("result", "")) if envelope else proc.stdout
             raise_for_failure(self.name, f"{said}\n{proc.stderr}")
         if envelope is None:
-            raise LLMOutputError(f"claude: unreadable output: {proc.stdout[:200]!r}")
+            raise_for_no_result(self.name, "unreadable output", f"{proc.stdout}\n{proc.stderr}")
 
         data = envelope.get("structured_output")
         if data is None:
@@ -91,8 +114,7 @@ class ClaudeCLIBackend:
 
         raw_usage = envelope.get("usage")
         usage: dict[str, Any] = raw_usage if isinstance(raw_usage, dict) else {}
-        models = envelope.get("modelUsage")
-        used = next(iter(models), requested) if isinstance(models, dict) and models else requested
+        used = _models_used(envelope, requested)
         output_tokens = usage.get("output_tokens")
         return LLMResult(
             data=data,

@@ -12,23 +12,34 @@ import time
 from pathlib import Path
 from typing import Any
 
-from tnl.llm.base import LLMOutputError, LLMResult, extract_json, raise_for_failure, validate
+from tnl.llm.base import (
+    LLMResult,
+    extract_json,
+    raise_for_failure,
+    raise_for_no_result,
+    strip_ansi,
+    validate,
+)
 from tnl.llm.proc import Runner, run_cli
 
 
-def _events(stdout: str) -> list[dict[str, Any]]:
+def _split(stdout: str) -> tuple[list[dict[str, Any]], str]:
+    """The JSON events in the stream, and whatever else was printed beside them."""
     events: list[dict[str, Any]] = []
-    for line in stdout.splitlines():
+    other: list[str] = []
+    for line in strip_ansi(stdout).splitlines():
         line = line.strip()
-        if not line.startswith("{"):
-            continue
-        try:
-            parsed = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+        parsed: Any = None
+        if line.startswith("{"):
+            try:
+                parsed = json.loads(line)
+            except json.JSONDecodeError:
+                parsed = None
         if isinstance(parsed, dict):
             events.append(parsed)
-    return events
+        elif line:
+            other.append(line)
+    return events, "\n".join(other)
 
 
 def _error_text(events: list[dict[str, Any]]) -> str:
@@ -99,11 +110,12 @@ class CodexCLIBackend:
             latency = time.perf_counter() - started
             answer = last_message.read_text(encoding="utf-8") if last_message.exists() else ""
 
-        events = _events(proc.stdout)
+        events, other = _split(proc.stdout)
+        said = f"{_error_text(events)}\n{other}\n{proc.stderr}"
         if proc.returncode != 0:
-            raise_for_failure(self.name, f"{_error_text(events)}\n{proc.stderr}")
+            raise_for_failure(self.name, said)
         if not answer.strip():
-            raise LLMOutputError("codex: finished without a final message")
+            raise_for_no_result(self.name, "finished without a final message", said)
 
         data = extract_json(answer)
         validate(data, schema)

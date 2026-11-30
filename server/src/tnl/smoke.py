@@ -83,9 +83,8 @@ def fts_probe(db_path: Path, docs: list[tuple[str, str]], query: str) -> list[st
     """Index ``(id, text)`` docs in FTS5 and return matching ids, best first."""
     conn = _connect(db_path)
     try:
-        conn.execute(
-            "CREATE VIRTUAL TABLE IF NOT EXISTS fts_probe USING fts5(doc_id UNINDEXED, body)"
-        )
+        conn.execute("DROP TABLE IF EXISTS fts_probe")  # a rerun starts from nothing
+        conn.execute("CREATE VIRTUAL TABLE fts_probe USING fts5(doc_id UNINDEXED, body)")
         conn.executemany("INSERT INTO fts_probe(doc_id, body) VALUES (?, ?)", docs)
         conn.commit()
         rows = conn.execute(
@@ -114,7 +113,8 @@ def _vec_knn(
 
     ids = list(vectors)
     dim = len(query)
-    conn.execute(f"CREATE VIRTUAL TABLE IF NOT EXISTS vec_probe USING vec0(embedding float[{dim}])")
+    conn.execute("DROP TABLE IF EXISTS vec_probe")  # a rerun starts from nothing
+    conn.execute(f"CREATE VIRTUAL TABLE vec_probe USING vec0(embedding float[{dim}])")
     conn.executemany(
         "INSERT INTO vec_probe(rowid, embedding) VALUES (?, ?)",
         [(n, sqlite_vec.serialize_float32(vectors[i])) for n, i in enumerate(ids, start=1)],

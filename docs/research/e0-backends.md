@@ -41,9 +41,9 @@ Nobody has labelled these ten items, so the table shows disagreement, not correc
 
 ## Claude CLI: works, but two things block scheduling it
 
-A real success was captured after sign-in (`tests/llm/fixtures/claude_ok.json`); the adapter parsed it without changes.
+A real success was captured after sign-in (`tests/llm/fixtures/claude_ok.json`); the adapter parsed it without changes. After the branch review the adapter changed in three ways that have **not** been run against the real Claude CLI since (the same changes to the Codex and Antigravity adapters were re-run with one small real call each and work): the system prompt goes in a file (`--system-prompt-file`, confirmed to exist) instead of on the command line, the call runs in an empty temporary folder, and variables that select API billing (such as `ANTHROPIC_API_KEY`) are removed from the child's environment.
 
-1. **The model flag was not honoured.** The call passed `--model sonnet`. The response's `modelUsage` lists `claude-fable-5-2` (2,491 output tokens) and `claude-opus-5-5` (215 output tokens), and no Sonnet. Why is NOT verified; the session default may override the flag.
+1. **The model flag was not honoured.** The call passed `--model sonnet`. The response's `modelUsage` lists `claude-fable-5-2` (2,491 output tokens) and `claude-opus-5-5` (215 output tokens), and no Sonnet. Why is NOT verified. A likely cause: both test calls were started from inside a Claude desktop session and inherited about twenty of its `CLAUDE_CODE_*` environment variables. A call from a plain terminal has not been made.
 2. **The response reports a cost.** `total_cost_usd` was 0.084 for a ten-word prompt and **0.278 for one 10-item screen**. Whether that figure is charged against a credit pool, or only reported for information on a subscription, is NOT verified.
 
 At 0.278 per ten items, 50 second looks a day would report about 1.39 a day. **No Claude call is scheduled until both points are settled.** The owner can settle point 2 by checking the usage page after these two calls.

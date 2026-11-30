@@ -269,7 +269,7 @@ kind = "problem"
 url = "https://api.tech.ec.europa.eu/search-api/prod/rest/search?apiKey=SEDIA&text=***&pageSize=3"
 method = "POST"
 expect = "json"
-note = "POST with no body; query parameters only. Best guess from research."
+note = "POST with no body; query parameters only. Best guess from research. apiKey=SEDIA is the value the public portal page itself sends, per the research notes; it is not a personal key. Unverified."
 
 [[target]]
 key = "federal_register"

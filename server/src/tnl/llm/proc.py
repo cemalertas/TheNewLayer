@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,27 @@ class ProcResult:
 
 
 Runner = Callable[..., Awaitable[ProcResult]]
+
+# Variables that make a CLI bill an API account instead of using its subscription sign-in.
+API_BILLING_ENV = frozenset(
+    {
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX",
+        "OPENAI_API_KEY",
+        "CODEX_API_KEY",
+        "AZURE_OPENAI_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "GOOGLE_GENAI_API_KEY",
+    }
+)
+
+
+def child_env(environ: dict[str, str]) -> dict[str, str]:
+    """The environment a CLI child gets: ours, without anything that selects API billing."""
+    return {k: v for k, v in environ.items() if k.upper() not in API_BILLING_ENV}
 
 
 def resolve_argv(argv: list[str]) -> list[str]:
@@ -70,6 +92,7 @@ async def run_cli(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             cwd=str(cwd) if cwd is not None else None,
+            env=child_env(dict(os.environ)),
         )
     except OSError as exc:
         raise LLMUnavailableError(f"could not start {argv[0]}: {exc}") from exc

@@ -8,10 +8,18 @@ are never auto-approved: a tool the model reaches for is soft-denied by the CLI.
 from __future__ import annotations
 
 import json
+import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
-from tnl.llm.base import LLMOutputError, LLMResult, extract_json, raise_for_failure, validate
+from tnl.llm.base import (
+    LLMResult,
+    extract_json,
+    raise_for_failure,
+    raise_for_no_result,
+    validate,
+)
 from tnl.llm.proc import Runner, run_cli
 
 
@@ -62,16 +70,18 @@ class AgyCLIBackend:
 
         started = time.perf_counter()
         # The CLI's own timeout fires first; ours is the backstop if it hangs.
-        proc = await self._runner(argv, json.dumps(message) + "\n", timeout_s + 15)
+        # It runs in an empty folder so no project instructions join the request.
+        with tempfile.TemporaryDirectory(prefix="tnl-agy-") as tmp:
+            proc = await self._runner(argv, json.dumps(message) + "\n", timeout_s + 15, Path(tmp))
         latency = time.perf_counter() - started
 
         result = _final_result(proc.stdout)
         status = str(result.get("status", "")) if result else ""
         if proc.returncode != 0 or (result is not None and status != "SUCCESS"):
-            said = str(result.get("error", "")) if result else ""
+            said = str(result.get("error", "")) if result else proc.stdout
             raise_for_failure(self.name, f"{said}\n{proc.stderr}")
         if result is None:
-            raise LLMOutputError("agy: no result event in output")
+            raise_for_no_result(self.name, "no result event", f"{proc.stdout}\n{proc.stderr}")
 
         data = result.get("structured_output")
         if data is None:

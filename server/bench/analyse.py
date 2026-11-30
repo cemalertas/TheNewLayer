@@ -34,6 +34,9 @@ SHORT = {
     "hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:QAD-Q4_0": "LFM2.5-24B",
 }
 TINY = {"LFM3-1.7B", "Nemotron3-Nano-4B", "MiniCPM5-2B"}
+# Models tried as the first pass of a rescue design: the small ones, and the two best
+# mid-size ones (where the second model is a different reader, not a stronger one).
+FIRST_PASS = TINY | {"Gemma4-12B", "Qwen3.5-9B"}
 NO_ANSWER = ItemOutcome(None, None, 0, False)
 
 
@@ -50,6 +53,8 @@ def variant(config: dict[str, Any], seed: int | None = None) -> str:
         parts.append(str(config["schema_mode"]))
     if config.get("think") is True:
         parts.append("think")
+    if config.get("num_ctx", 16384) != 16384:
+        parts.append(f"ctx{config['num_ctx']}")
     if seed:
         parts.append(f"seed{seed}")
     return " ".join(parts)
@@ -57,14 +62,25 @@ def variant(config: dict[str, Any], seed: int | None = None) -> str:
 
 def load(paths: list[str]) -> dict[str, dict[str, Any]]:
     runs: dict[str, dict[str, Any]] = {}
+    source: dict[str, str] = {}
     for path in sorted(paths):
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         model = SHORT.get(data["config"]["model"], data["config"]["model"])
         suffix = variant(data["config"], data.get("seed"))
         data["_model"], data["_variant"] = model, suffix
         data["_outcomes"] = {k: ItemOutcome(**v) for k, v in data["outcomes"].items()}
-        # A later file with the same model and configuration replaces an earlier one.
-        runs[f"{model} {suffix}".strip()] = data
+        if data.get("failed_calls") and data["_outcomes"] and data.get("wall_seconds"):
+            # Run files written before failed calls were timed left their time out of
+            # seconds_per_item. Wall time is the honest figure for those runs.
+            wall = data["wall_seconds"] / len(data["_outcomes"])
+            data["seconds_per_item"] = round(max(data["seconds_per_item"], wall), 3)
+        name = f"{model} {suffix}".strip()
+        if name in runs:
+            raise SystemExit(
+                f"{source[name]} and {path} have the same configuration ({name}); "
+                "pass only one of them"
+            )
+        runs[name], source[name] = data, path
     return runs
 
 
@@ -113,7 +129,7 @@ def sensitivity(
 ) -> None:
     print("\n## Configuration sensitivity (same model; batch size, schema or reasoning varied)\n")
     print(
-        "Agreement is the share of the 266 items given the same keep/reject decision as that "
+        "Agreement is the share of all items given the same keep/reject decision as that "
         "model's baseline run.\n"
     )
     print(
@@ -134,7 +150,8 @@ def sensitivity(
                 agreement = "–"
             else:
                 ref = reference["_outcomes"]
-                agreement = pct(sum(kept(out, i["id"]) == kept(ref, i["id"]) for i in items) / 266)
+                same = sum(kept(out, i["id"]) == kept(ref, i["id"]) for i in items)
+                agreement = pct(same / len(items))
             print(
                 f"| {model} | {run['_variant'] or 'baseline (b10, per-id)'} "
                 f"| {s['pos_retained']}/{s['pos']} "
@@ -205,10 +222,10 @@ def faithfulness(items: list[dict[str, Any]], runs: dict[str, dict[str, Any]]) -
     print("|---|---|---|---|")
     for name, run in runs.items():
         s = score(items, run["_outcomes"])
-        d = s["deltas"] or 1
+        d = s["deltas"]
         print(
-            f"| {name} | {s['deltas']} | {pct(s['deltas_verbatim'] / d)} "
-            f"| {pct(s['deltas_with_invented_number'] / d)} |"
+            f"| {name} | {d} | {pct(s['deltas_verbatim'] / d if d else None)} "
+            f"| {pct(s['deltas_with_invented_number'] / d if d else None)} |"
         )
 
 
@@ -231,13 +248,14 @@ def two_model_designs(items: list[dict[str, Any]], runs: dict[str, dict[str, Any
             if first_name == rev_name or set(f_out) != ids or set(r_out) != ids:
                 continue
             designs: dict[str, tuple[dict[str, ItemOutcome], float]] = {}
-            if first_name in TINY:  # a rescue cascade only makes sense with a cheap first pass
+            if first_name in FIRST_PASS:
                 for label, review in (
                     ("rescue (review every not-yes)", ("maybe", "no")),
                     ("rescue (review only no)", ("no",)),
                 ):
                     result = cascade(f_out, r_out, review=review)
                     designs[label] = (result.as_outcomes(), result.reviewed_fraction)
+            if first_name in TINY:  # a filter only pays when the first pass is cheap
                 both = {i: kept(f_out, i) and kept(r_out, i) for i in ids}
                 designs["filter (review only yes/maybe)"] = (
                     {i: ItemOutcome("yes" if k else "no", None, 1, True) for i, k in both.items()},

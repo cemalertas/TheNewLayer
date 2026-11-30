@@ -4,7 +4,7 @@ Real output from the installed CLIs, with ids and local paths blanked. Parsers a
 
 ## claude (Claude Code 2.1.216)
 
-argv: `claude -p --output-format json --json-schema <schema json> --tools "" --no-session-persistence --system-prompt <system> --strict-mcp-config --disable-slash-commands --model <model>`; prompt on stdin.
+argv at capture time: `claude -p --output-format json --json-schema <schema json> --tools "" --no-session-persistence --system-prompt <system> --strict-mcp-config --disable-slash-commands --model <model>`; prompt on stdin. The adapter now passes `--system-prompt-file <file>` instead of `--system-prompt` and runs in an empty temporary folder. That form has not been run against the real CLI; only the flag's existence was checked.
 
 - Output: one JSON object on stdout. Fields seen: `is_error`, `result` (text), `usage.input_tokens`, `usage.output_tokens`, `total_cost_usd`, `terminal_reason`.
 - `claude_auth_expired.json`: exit code 1, `is_error: true`, `result: "Failed to authenticate: OAuth session expired and could not be refreshed"`. The standalone CLI was not signed in when captured.

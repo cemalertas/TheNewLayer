@@ -9,7 +9,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import random
+import sys
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -211,6 +213,26 @@ async def run_e0(
 
 # ── command line ───────────────────────────────────────────────────────────────
 
+METERED = ("claude", "codex", "agy")
+
+
+def plan_metered(names: list[str], items: int, batch: int, max_calls: int = 1) -> list[str]:
+    """The subscription CLIs to call, each once. Raises ``ValueError`` when the batch
+    size would need more than ``max_calls`` calls per CLI: those calls are metered."""
+    metered = [name for name in dict.fromkeys(names) if name in METERED]
+    if not metered:
+        return []
+    if batch < 1:
+        raise ValueError(f"batch size must be at least 1, got {batch}")
+    calls = math.ceil(items / batch)
+    if calls > max_calls:
+        raise ValueError(
+            f"batch {batch} needs {calls} calls per subscription CLI for {items} items; "
+            f"the limit is {max_calls}. Use --batch {items}, or leave out {', '.join(metered)}."
+        )
+    return metered
+
+
 _DEFAULT_ITEMS = Path(__file__).resolve().parents[2] / "tests" / "data" / "e0_items.json"
 _VAR_DIR = Path(__file__).resolve().parents[2] / "var" / "e0"
 
@@ -247,6 +269,11 @@ def _handle(namespace: argparse.Namespace) -> int:
     items = json.loads(namespace.items.read_text(encoding="utf-8"))
     wanted = [b.strip() for b in namespace.backends.split(",") if b.strip()]
     models = [m.strip() for m in namespace.ollama_models.split(",") if m.strip()]
+    try:
+        metered_names = plan_metered(wanted, len(items), namespace.batch)
+    except ValueError as exc:
+        print(f"tnl e0: {exc}", file=sys.stderr)
+        return 2
     cli_backends: dict[str, LLMBackend] = {
         "claude": ClaudeCLIBackend(),
         "codex": CodexCLIBackend(),
@@ -261,7 +288,7 @@ def _handle(namespace: argparse.Namespace) -> int:
             rows += await run_e0(
                 local, items, [1, namespace.batch], namespace.seed, namespace.timeout
             )
-        metered = [cli_backends[name] for name in wanted if name in cli_backends]
+        metered = [cli_backends[name] for name in metered_names]
         # Subscription CLIs are metered: one batched call each.
         rows += await run_e0(metered, items, [namespace.batch], namespace.seed, namespace.timeout)
         return rows

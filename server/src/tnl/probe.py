@@ -217,6 +217,10 @@ async def _fetch(
         if problem is not None:
             return result("wrong_type", code, ctype, total, None, problem)
         count = _sample_count(target, body)
+        if count is None and target.min_items > 0 and target.expect == "json":
+            # Valid JSON with no list in it, where records were expected: an error document.
+            detail = f"no record list found, expected at least {target.min_items}"
+            return result("too_few", code, ctype, total, None, detail)
         if count is not None and count < target.min_items:
             detail = f"{count} records, expected at least {target.min_items}"
             return result("too_few", code, ctype, total, count, detail)

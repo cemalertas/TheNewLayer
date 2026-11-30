@@ -6,7 +6,7 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Protocol
+from typing import Any, NoReturn, Protocol
 
 import jsonschema
 
@@ -74,19 +74,35 @@ def extract_json(text: str) -> Any:
     if not cleaned:
         raise LLMOutputError("empty output")
 
-    candidates = [cleaned]
-    candidates += [m.group(1) for m in _FENCE.finditer(cleaned)]
-    for opener, closer in (("{", "}"), ("[", "]")):
-        start, end = cleaned.find(opener), cleaned.rfind(closer)
-        if start != -1 and end > start:
-            candidates.append(cleaned[start : end + 1])
-
-    for candidate in candidates:
+    for candidate in [cleaned, *(m.group(1) for m in _FENCE.finditer(cleaned))]:
         try:
             return json.loads(candidate)
         except json.JSONDecodeError:
             continue
+
+    # JSON with text around it: take the value that starts first. A value that starts
+    # inside one that failed to parse is a fragment of it and is never returned.
+    spans = [
+        (cleaned.find(opener), cleaned.rfind(closer))
+        for opener, closer in (("{", "}"), ("[", "]"))
+        if opener in cleaned
+    ]
+    failed_until = -1
+    for start, end in sorted(spans):
+        if start < failed_until:
+            continue
+        if end <= start:
+            failed_until = len(cleaned)
+            continue
+        try:
+            return json.loads(cleaned[start : end + 1])
+        except json.JSONDecodeError:
+            failed_until = end + 1
     raise LLMOutputError(f"no JSON found in output: {cleaned[:200]!r}")
+
+
+def strip_ansi(text: str) -> str:
+    return _ANSI.sub("", text or "")
 
 
 def validate(data: Any, schema: dict[str, Any]) -> None:
@@ -96,7 +112,13 @@ def validate(data: Any, schema: dict[str, Any]) -> None:
         raise LLMOutputError(f"output does not match the schema: {exc.message}") from exc
 
 
-_LIMIT = re.compile(r"usage limit|rate limit|quota|too many requests", re.IGNORECASE)
+_LIMIT = re.compile(
+    r"(?:usage|rate|session|weekly|daily|message|request)[ -]?limit"
+    r"|limit (?:reached|exceeded)"
+    r"|(?:hit|reached|exceeded) your (?:\w+ ){0,3}limit"
+    r"|quota|too many requests|resource[_ ]exhausted|\b429\b",
+    re.IGNORECASE,
+)
 
 
 def looks_like_limit(text: str) -> bool:
@@ -127,7 +149,16 @@ def _to_24h(hour: int, meridiem: str) -> int:
 
 
 def parse_reset_time(text: str, now: datetime) -> datetime | None:
-    """Read the reset time out of a limit message. ``None`` when the wording is unknown."""
+    """Read the reset time out of a limit message.
+
+    ``None`` when the wording is unknown or the time it names does not exist."""
+    try:
+        return _reset_time(text, now)
+    except ValueError:
+        return None
+
+
+def _reset_time(text: str, now: datetime) -> datetime | None:
     dated = _DATED.search(text or "")
     if dated:
         month = _MONTHS.get(dated.group(1).lower())
@@ -159,3 +190,16 @@ def raise_for_failure(backend: str, text: str, now: datetime | None = None) -> N
             f"{backend}: {detail[:300]}", parse_reset_time(detail, now or datetime.now())
         )
     raise LLMUnavailableError(f"{backend}: {detail[:300]}")
+
+
+def raise_for_no_result(
+    backend: str, what: str, text: str, now: datetime | None = None
+) -> NoReturn:
+    """A call that ended without a usable result. Always raises: a limit error when the
+    output says so (a CLI can report a limit and still exit 0), otherwise an output error."""
+    detail = _ANSI.sub("", text or "").strip()
+    if looks_like_limit(detail):
+        raise LLMLimitError(
+            f"{backend}: {detail[:300]}", parse_reset_time(detail, now or datetime.now())
+        )
+    raise LLMOutputError(f"{backend}: {what}: {detail[:200]!r}")

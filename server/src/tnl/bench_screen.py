@@ -125,6 +125,7 @@ async def screen_items(
             system, schema = SCREEN_SYSTEM, SCREEN_SCHEMA
         run.calls += 1
         answered: dict[str, dict[str, Any]] = {}
+        started = time.perf_counter()
         try:
             result = await backend.complete_json(
                 system=system,
@@ -135,6 +136,7 @@ async def screen_items(
             )
         except (LLMOutputError, LLMTimeoutError):
             run.failed_calls += 1
+            run.seconds += time.perf_counter() - started  # a failed call still cost its time
         else:
             run.seconds += result.latency_s
             run.input_tokens += result.input_tokens or 0
@@ -228,10 +230,12 @@ def score(
         delta = _squash(outcome.claimed_delta)
         if delta in text:
             verbatim += 1
-        if any(number not in text for number in _NUMBER.findall(delta)):
+        source_numbers = set(_NUMBER.findall(text))
+        if any(number not in source_numbers for number in _NUMBER.findall(delta)):
             invented += 1
 
-    seen = [outcomes[str(i["id"])] for i in items if str(i["id"]) in outcomes]
+    # Every item asked for, answered or not: a missing outcome is an unresolved item.
+    seen = [outcomes.get(str(i["id"])) for i in items]
     return {
         "items": len(items),
         "pos": len(pos),
@@ -244,8 +248,10 @@ def score(
         "neg_pass_rate": _ratio(retained(neg), len(neg)),
         "unlabelled": len(unlabelled),
         "unlabelled_pass_rate": _ratio(retained(unlabelled), len(unlabelled)),
-        "unresolved": sum(o.verdict is None for o in seen),
-        "first_try_completeness": _ratio(sum(o.first_try for o in seen), len(seen)),
+        "unresolved": sum(o is None or o.verdict is None for o in seen),
+        "first_try_completeness": _ratio(
+            sum(o is not None and o.first_try for o in seen), len(seen)
+        ),
         "deltas": deltas,
         "deltas_verbatim": verbatim,
         "deltas_with_invented_number": invented,
@@ -258,7 +264,7 @@ def score(
 
 @dataclass(frozen=True)
 class CascadeResult:
-    retained: dict[str, bool]
+    retained: dict[str, bool | None]  # None: the reviewer gave no answer
     reviewed: int
     reviewed_fraction: float
 
@@ -267,8 +273,9 @@ class CascadeResult:
         return len(self.retained) * first_s_per_item + self.reviewed * reviewer_s_per_item
 
     def as_outcomes(self) -> dict[str, ItemOutcome]:
+        verdicts = {True: "yes", False: "no", None: None}
         return {
-            i: ItemOutcome("yes" if kept else "no", None, 1, True)
+            i: ItemOutcome(verdicts[kept], None, 1, kept is not None)
             for i, kept in self.retained.items()
         }
 
@@ -280,14 +287,16 @@ def cascade(
 ) -> CascadeResult:
     """Combine two finished runs. The first pass keeps its "yes"; verdicts listed in
     ``review`` (and anything unresolved) go to the reviewer, which keeps what it rates
-    "yes" or "maybe". A first-pass verdict not sent for review stands as it is."""
-    retained: dict[str, bool] = {}
+    "yes" or "maybe". A first-pass verdict not sent for review stands as it is. An item
+    the reviewer has no answer for stays unresolved; it is never counted as rejected."""
+    retained: dict[str, bool | None] = {}
     reviewed = 0
     for item_id, outcome in first.items():
         if outcome.verdict is None or outcome.verdict in review:
             reviewed += 1
             second = reviewer.get(item_id)
-            retained[item_id] = second is not None and second.verdict in RETAINED
+            answered = second is not None and second.verdict is not None
+            retained[item_id] = second.verdict in RETAINED if second and answered else None
         else:
             retained[item_id] = outcome.verdict in RETAINED
     fraction = reviewed / len(first) if first else 0.0

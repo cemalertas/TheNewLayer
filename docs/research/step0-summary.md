@@ -10,11 +10,11 @@ Date: 2026-11-30. Branch `v2`. This page lists what step 0 measured, what each m
 | 2. Storage and embedding smoke test | Passed on this PC | [step0-smoke.md](step0-smoke.md) |
 | 3. AI backend adapters | Done for Ollama, Claude CLI, Codex CLI, Antigravity. Each tested against its real captured output | `server/tests/llm/fixtures/README.md` |
 | 4. Backend measurements and local model benchmark | Done. 31 benchmark runs, 10 local models | [e0-backends.md](e0-backends.md), [local-model-benchmark.md](local-model-benchmark.md) |
-| 5. Source endpoint probes | Done. 26 of 32 sources answer | [source-probes.md](source-probes.md) |
+| 5. Source endpoint probes | Done. 25 of 32 sources usable, 1 answers with no records, 6 blocked | [source-probes.md](source-probes.md) |
 | 6. Old database forensics | Done, read-only. Nothing in the old volume was changed | [old-system-forensics.md](old-system-forensics.md) |
 | 7. Visual spike | Built and checked in the browser. **Your verdict is pending** | `spikes/edition-cover/README.md` |
 
-Test suite at the end of step 0: 119 passed. Lint and type check clean.
+Test suite at the end of step 0: 157 passed. Lint and type check clean. An independent review of the whole branch by Codex found 5 critical and 12 important issues; the fixes and the calls I made on the rest are listed in the hand-over message.
 
 ## Decisions the measurements forced
 
@@ -27,7 +27,7 @@ Test suite at the end of step 0: 119 passed. Lint and type check clean.
 ### AI backends
 - **Local models carry all bulk work.** Gemma 4 12B screens at 0.6–0.9 s per item; 5,000 items take 50–72 minutes.
 - **Codex** works but is slow: 244 s for one 10-item call. Starting cap: 50 items a day.
-- **Claude CLI** works, but ran Fable when Sonnet was requested, and reports a cost per call (0.278 for one 10-item screen). **No Claude call is scheduled** until the model can be pinned and it is clear whether that cost is charged.
+- **Claude CLI** works, but ran Fable when Sonnet was requested, and reports a cost per call (0.278 for one 10-item screen). **No Claude call is scheduled** until the model can be pinned and it is clear whether that cost is charged. One possible cause, not verified: both test calls were started from inside a Claude desktop session and inherited its environment variables.
 - **Antigravity** stays on-demand. 113 s per call, and long reports were lost twice.
 - **The deep pass (30–60 items a day) has no confirmed carrier.** Options: Claude once unblocked, Codex at lower volume, a larger local model, or pull mode from an interactive session.
 
@@ -39,8 +39,9 @@ Test suite at the end of step 0: 119 passed. Lint and type check clean.
 - **The screen keeps 31–40% of recent papers.** It is a coarse cut. It cannot produce the daily shortlist by itself.
 
 ### Sources
-- **Working (26):** see the probe report for the list and response sizes.
-- **Blocked or empty (6):** OpenReview (403), SBIR awards and solicitations (403), FCC equipment filings (403), DBLP (202, no data), EUR-Lex (202, no data), EU funding calls (0 records).
+- **Usable (25):** see the probe report for the list and response sizes.
+- **Answers, but with no records (1):** EU funding calls. The request format was guessed and needs reading from its documentation.
+- **Blocked (6):** OpenReview (403), SBIR awards and SBIR solicitations (403), FCC equipment filings (403), DBLP (202, no data), EUR-Lex (202, no data).
 - **bioRxiv** needs a date range in the request; the short form returns an error message with HTTP 200.
 - **SBIR being blocked removes two things from the design:** a problem source, and the retrospective test set for the matcher. Step 4 needs another test set. Candidates to check in step 1: the SBIR bulk download files, NIH RePORTER, NSF awards.
 
@@ -58,7 +59,7 @@ Test suite at the end of step 0: 119 passed. Lint and type check clean.
 
 | Check | Status |
 |---|---|
-| Smoke script output | Done |
+| Smoke script output | Done. A second run on the same file now gives the same result (fixed after review) |
 | A saved result per AI backend with schema-valid JSON, time and usage | Done for all four |
 | Probe table of sources | Done |
 | Prototype judged by the owner | **Open** |
@@ -83,7 +84,7 @@ Test suite at the end of step 0: 119 passed. Lint and type check clean.
 
 **Step 1 (spine and intake)**
 - First: Python build with a fixed SQLite, and the start-up version guard.
-- Connectors start from the 26 working sources. Each connector's test uses the probe's saved response shape.
+- Connectors start from the 25 usable sources. Each connector's test uses the probe's saved response shape.
 - The work queue stores batch membership for every screen call.
 - Problem connectors: SBIR is out until another route is found; start with SAM.gov, regulations.gov, Federal Register, Stack Exchange, GitHub issues, CPSC, openFDA.
 - The governor implements the caps above and stops on any limit error.

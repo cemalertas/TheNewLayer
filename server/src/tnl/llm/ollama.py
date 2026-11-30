@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 
 from tnl.llm.base import (
+    LLMOutputError,
     LLMResult,
     LLMTimeoutError,
     LLMUnavailableError,
@@ -17,6 +18,7 @@ from tnl.llm.base import (
 )
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
+USER_AGENT = "tnl/0.1"
 
 
 class OllamaBackend:
@@ -64,7 +66,9 @@ class OllamaBackend:
         url = f"{self._base_url}/api/chat"
         started = time.perf_counter()
         try:
-            async with httpx.AsyncClient(transport=self._transport, timeout=timeout_s) as client:
+            async with httpx.AsyncClient(
+                transport=self._transport, timeout=timeout_s, headers={"User-Agent": USER_AGENT}
+            ) as client:
                 response = await client.post(url, json=body)
                 if response.status_code == 400 and "think" in body and "think" in response.text:
                     # This model has no reasoning switch; ask again without the option.
@@ -81,8 +85,14 @@ class OllamaBackend:
                 f"ollama: HTTP {response.status_code} for model {used!r}: {response.text[:200]}"
             )
 
-        payload = response.json()
-        content = str(payload.get("message", {}).get("content", ""))
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise LLMOutputError(f"ollama: answer is not JSON: {response.text[:200]!r}") from exc
+        message = payload.get("message") if isinstance(payload, dict) else None
+        if not isinstance(message, dict):
+            raise LLMOutputError(f"ollama: answer has no message: {response.text[:200]!r}")
+        content = str(message.get("content", ""))
         data = extract_json(_THINK.sub("", content))
         validate(data, schema)
 

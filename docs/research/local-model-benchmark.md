@@ -100,17 +100,17 @@ Share of extracted "claimed improvement" strings that appear word for word in th
 
 | Model | Word for word | With a number not in the text |
 |---|---|---|
-| Gemma 4 12B (6 runs) | 89–94% | 0% |
-| Qwen 3.5 9B (6 runs) | 77–88% | 0% |
+| Gemma 4 12B (6 runs) | 89–94% | 0 of 1,109 claims |
+| Qwen 3.5 9B (6 runs) | 77–88% | 0 of 670 claims |
 | Granite 4.2 8B | 82% (only 17 extracted) | 0% |
 | Nemotron 3 Nano 4B | 78% | 2% |
 | LFM2.5 24B | 73% | 2% |
 | MiniCPM5 2B (6 runs) | 20–85% | 0–1% |
-| gpt-oss 20B | 45% | 0% |
-| Ministral 3 8B | 9% | 3% |
-| LFM3 1.7B (6 runs) | 3–12% | 3–6% |
+| gpt-oss 20B | 45% | 1% |
+| Ministral 3 8B | 9% | 5% |
+| LFM3 1.7B (6 runs) | 3–12% | 4–8% |
 
-This checks copying, not correctness. A copied string can still be the wrong sentence. Whether the extracted claim is the right one is experiment E5 and needs a person.
+A number counts as "not in the text" when that exact number does not appear in the title or abstract. This checks copying, not correctness. A copied string can still be the wrong sentence. Whether the extracted claim is the right one is experiment E5 and needs a person.
 
 ## LFM3-1.7B as a first pass
 
@@ -123,13 +123,15 @@ You asked whether LFM3 could screen first, with a stronger model reviewing uncer
 | LFM3, then Gemma on every "maybe" and "no" | 79 | 30 | 63% | 51% | 0.92 | 1.27× |
 | LFM3, then Gemma on every "no" | 79 | 30 | 69% | 44% | 0.87 | 1.21× |
 | LFM3 keeps, Gemma must confirm (filter) | 56 | 18 | 35% | 56% | 0.95 | 1.33× |
-| LFM3 with reasoning on | 80 | 30 | 52% | 0% | 6.40 | 8.9× |
+| LFM3 with reasoning on | 80 | 30 | 52% | 0% | 10.68 | 14.8× |
 | LFM3, three orderings, keep if any kept | 73 | — | 82% | 0% | 1.82 | 2.5× |
+
+Every two-model row here and below is composed from the single-model runs: no cascade was actually executed. A reviewer's speed on a selected subset may differ from its speed on the full set, so the cost column is an estimate.
 
 - **It loses on every axis.** LFM3 is not much faster than Gemma per item (0.55 against 0.72), because it writes more output (34,000 tokens against 21,000) and both are bound by the batch, not the model size. A first pass only pays when it is much cheaper than the reviewer. Here it is not.
 - **Its misses are the ones that matter.** In the baseline run, 12 of its 24 misses were quiet positives and 7 were known papers. Across three runs it missed 38 different positives at least once, and 7 in all three.
 - **It is not selective either.** It passes more recent papers than Gemma while keeping fewer positives.
-- **Reasoning on** recovers recall but 22 of 71 calls failed and had to be split, it wrote 446,000 tokens, and it took 47 minutes for 266 items.
+- **Reasoning on** recovers recall but 22 of 71 calls failed and had to be split, it wrote 446,000 tokens, and it took 47 minutes for 266 items (10.68 s per item by the clock, failed calls included).
 - **What was not tested:** other quantisations, a prompt written for LFM3, or fine-tuning. A model this small is cheap to fine-tune once labelled screens exist. That is a possible later experiment, not a reason to use it now.
 
 Other small models as a first pass, with Gemma reviewing every "no":
@@ -169,7 +171,7 @@ And the opposite rule, where both models read everything and an item is kept onl
 | Rule | Outcome |
 |---|---|
 | E2: largest batch within 3 points of single-item recall | Met by batch 30. Batch 10 recommended; see above. |
-| E3: cheapest configuration with recall ≥ 0.90 at a pass rate ≤ 15% | **Not met by anything.** The lowest pass rates with recall ≥ 0.90 were 18% (kept only if Gemma and gpt-oss both keep, 73 of 80), 21% (Qwen, one item per call, 75 of 80) and 22% (gpt-oss, 73 of 80). The rule's fallback applies: accept the volume. |
+| E3: cheapest configuration with recall ≥ 0.90 at a pass rate ≤ 15% | **Not met by anything tested, all with the inclusion-biased prompt.** The lowest pass rates with recall ≥ 0.90 were 18% (kept only if Gemma and gpt-oss both keep, 73 of 80), 21% (Qwen, one item per call, 75 of 80) and 22% (gpt-oss, 73 of 80). The rule's fallback applies: accept the volume. |
 | E3: strict prompt against inclusion-biased prompt | **Not run.** Only the inclusion-biased prompt was tested. |
 | E3: 2–3 local models | Run with 9. |
 
