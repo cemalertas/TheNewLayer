@@ -6,6 +6,10 @@ exception fails it (backoff, then ``dead``). Every running job is heartbeaten ev
 ``lease_s / 3`` and its id is passed as ``exclude`` to ``claim``, so the worker never takes
 back a job it is still running, even when the wall clock jumped past the lease (sleep).
 
+Each lease is held from its claim until its outcome or its release commits. A job whose
+outcome write failed is given back (counting nothing) at the next pass or at the stop, so a
+clean stop leaves no job leased to this worker.
+
 The worker never calls ``release_stale``: only ``Runtime.recover()`` does, under the
 instance lock. An outcome that finds the lease taken over is logged and dropped.
 """
@@ -86,6 +90,15 @@ class Worker:
     ) -> None:
         if concurrency < 1:
             raise ValueError(f"concurrency must be at least 1, not {concurrency}")
+        if not poll_s > 0:
+            raise ValueError(f"poll_s must be positive, not {poll_s}")
+        if not lease_s > 0:
+            raise ValueError(f"lease_s must be positive, not {lease_s}")
+        limits = dict(kind_limits or {})
+        for kind, limit in limits.items():
+            if limit < 1:
+                # A kind that may never run would stay due for ever: run_until_idle would spin.
+                raise ValueError(f"kind limit of {kind} must be at least 1, not {limit}")
         self.db = db
         self.handlers = handlers  # not copied: handlers added to the mapping later are seen
         self.owner = owner or _default_owner()
@@ -93,9 +106,11 @@ class Worker:
         self.concurrency = concurrency
         self.poll_s = poll_s
         self.lease_s = lease_s
-        self.kind_limits = dict(kind_limits or {})
+        self.kind_limits = limits
+        # Every lease this worker holds, from its claim until its outcome or its release
+        # commits. A held job with no task (its outcome write failed) is given back.
+        self._held: dict[int, Job] = {}
         self._tasks: dict[int, asyncio.Task[None]] = {}
-        self._kinds: dict[int, str] = {}
         self._finished = 0
 
     async def run(self, stop: asyncio.Event, *, grace_s: float = 10.0) -> None:
@@ -107,7 +122,7 @@ class Worker:
         try:
             while not stop.is_set():
                 try:
-                    await self._fill()
+                    await self._fill(stop)
                 except Exception:
                     log.exception("claiming jobs failed; trying again in %s s", self.poll_s)
                 await self._wait(stop)
@@ -123,31 +138,55 @@ class Worker:
         before = self._finished
         try:
             while True:
-                started = await self._fill()
-                if not self._tasks:
-                    # A claim can bury a poison job and return nothing while others wait.
-                    if started == 0 and not await run_db(self._has_claimable):
-                        break
+                started = await self._fill(None)
+                if self._tasks:
+                    await self._wait(None)
                     continue
-                await self._wait(None)
+                if started or self._orphans():
+                    continue
+                # A claim can bury a poison job and return nothing while others wait.
+                if not await run_db(self._has_claimable):
+                    break
         finally:
             await self._shutdown(0.0)
         return self._finished - before
 
-    async def _fill(self) -> int:
-        """Claim jobs for the free slots and start them; returns how many were started."""
+    def _orphans(self) -> list[int]:
+        """Held leases with no running task: their outcome could not be written."""
+        return [job_id for job_id in self._held if job_id not in self._tasks]
+
+    async def _fill(self, stop: asyncio.Event | None) -> int:
+        """Give back orphaned leases, claim jobs for the free slots and start them.
+
+        Returns how many jobs were started. A batch claimed while ``stop`` was being set is
+        given back without starting a handler.
+        """
         free = self.concurrency - len(self._tasks)
-        if free <= 0:
+        orphans = self._orphans()
+        if free <= 0 and not orphans:
             return 0
-        running = dict(self._kinds)
-        jobs = await run_db(lambda: self._claim(free, running))
+        # A task whose outcome has committed is no longer held, and needs no excluding.
+        running = {i: job.kind for i, job in self._held.items() if i in self._tasks}
+        jobs = await run_db(lambda: self._claim(max(free, 0), running, orphans))
+        for job_id in orphans:
+            self._held.pop(job_id, None)
+        for job in jobs:
+            self._held[job.id] = job
+        if stop is not None and stop.is_set():
+            await self._give_back([job.id for job in jobs])
+            return 0
         for job in jobs:
             self._start(job)
         return len(jobs)
 
-    def _claim(self, free: int, running: dict[int, str]) -> list[Job]:
+    def _claim(self, free: int, running: dict[int, str], orphans: list[int]) -> list[Job]:
         now = self.clock()
         with self.db.write() as s:
+            for job_id in orphans:
+                if queue.release(s, job_id, owner=self.owner, now=now):
+                    log.info("job %s given back: its outcome could not be recorded", job_id)
+            if free <= 0:
+                return []
             if not self.kind_limits:
                 return queue.claim(
                     s, owner=self.owner, now=now, lease_s=self.lease_s, limit=free, exclude=running
@@ -192,16 +231,12 @@ class Worker:
     def _start(self, job: Job) -> None:
         task = asyncio.create_task(self._execute(job), name=f"job-{job.id}")
         self._tasks[job.id] = task
-        self._kinds[job.id] = job.kind
         task.add_done_callback(lambda t: self._forget(job.id, t))
 
     def _forget(self, job_id: int, task: asyncio.Task[None]) -> None:
         self._tasks.pop(job_id, None)
-        self._kinds.pop(job_id, None)
         if not task.cancelled() and task.exception() is not None:
-            log.error(
-                "job %s: the worker could not record its outcome", job_id, exc_info=task.exception()
-            )
+            log.error("job %s: the worker task failed", job_id, exc_info=task.exception())
 
     async def _wait(self, stop: asyncio.Event | None) -> None:
         """Wait until a job ends, ``stop`` is set or ``poll_s`` has passed."""
@@ -224,7 +259,7 @@ class Worker:
         handler = self.handlers.get(job.kind)
         if handler is None:
             reason = f"no handler for kind {job.kind}"
-            self._recorded(job, "dead", await run_db(lambda: self._bury(job, reason)))
+            await self._record(job, "dead", lambda: self._bury(job, reason))
             return
         beat = asyncio.create_task(self._beat(job), name=f"heartbeat-{job.id}")
         error: Exception | None = None
@@ -237,18 +272,45 @@ class Worker:
             beat.cancel()
         if isinstance(error, RetryLater):
             retry = error
-            outcome = await run_db(lambda: self._defer(job, retry))
-            self._recorded(job, "deferred", outcome != "lost")
+            await self._record(job, "deferred", lambda: self._defer(job, retry) != "lost")
         elif error is not None:
             message = f"{type(error).__name__}: {error}"
             log.warning("job %s (%s) failed: %s", job.id, job.kind, message)
-            outcome = await run_db(lambda: self._fail(job, message))
-            self._recorded(job, f"failed ({outcome})", outcome != "lost")
+            await self._record(job, "failed", lambda: self._fail(job, message) != "lost")
         else:
-            self._recorded(job, "done", await run_db(lambda: self._complete(job)))
+            await self._record(job, "done", lambda: self._complete(job))
 
-    def _recorded(self, job: Job, outcome: str, held: bool) -> None:
-        if held:
+    async def _record(self, job: Job, outcome: str, write: Callable[[], bool]) -> None:
+        """Write the job's outcome; ``write`` returns false when the lease is no longer ours.
+
+        A write in progress finishes even when the task is cancelled meanwhile, so that
+        ``_shutdown`` never gives back a job whose outcome is being committed.
+        """
+        written = asyncio.ensure_future(run_db(write))
+        try:
+            await asyncio.shield(written)
+        except asyncio.CancelledError:
+            await asyncio.wait([written])
+            self._settle(job, outcome, written)
+            raise
+        except Exception:
+            pass  # the failed write is handled by _settle
+        self._settle(job, outcome, written)
+
+    def _settle(self, job: Job, outcome: str, written: asyncio.Future[bool]) -> None:
+        error = written.exception()
+        if error is not None:
+            # Still held: the next pass of the loop, or the shutdown, gives it back.
+            log.error(
+                "job %s (%s): recording it as %s failed; it will be given back",
+                job.id,
+                job.kind,
+                outcome,
+                exc_info=error,
+            )
+            return
+        self._held.pop(job.id, None)
+        if written.result():
             self._finished += 1
         else:
             log.warning(
@@ -296,27 +358,33 @@ class Worker:
             log.warning("job %s (%s): heartbeat found the lease taken over", job.id, job.kind)
 
     async def _shutdown(self, grace_s: float) -> None:
-        """Wait up to ``grace_s`` for running jobs, cancel the rest and give their jobs back.
+        """Wait up to ``grace_s`` for running jobs, cancel the rest, then give back every
+        lease still held: the cancelled jobs and any job whose outcome could not be written.
 
         After it no job is leased to this worker.
         """
-        tasks = dict(self._tasks)
-        if not tasks:
+        tasks = list(self._tasks.values())
+        if tasks:
+            _, pending = await asyncio.wait(tasks, timeout=grace_s)
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+        await self._give_back(list(self._held))
+
+    async def _give_back(self, job_ids: list[int]) -> None:
+        """Release ``job_ids`` (counting nothing); they stop being held once that commits."""
+        if not job_ids:
             return
-        _, pending = await asyncio.wait(tasks.values(), timeout=grace_s)
-        for task in pending:
-            task.cancel()
-        await asyncio.gather(*pending, return_exceptions=True)
-        given_back = [job_id for job_id, task in tasks.items() if task in pending]
-        if given_back:
-            await run_db(lambda: self._release(given_back))
+        await run_db(lambda: self._release(job_ids))
+        for job_id in job_ids:
+            self._held.pop(job_id, None)
 
     def _release(self, job_ids: list[int]) -> None:
         now = self.clock()
         with self.db.write() as s:
             for job_id in job_ids:
                 if queue.release(s, job_id, owner=self.owner, now=now):
-                    log.info("job %s given back at shutdown", job_id)
+                    log.info("job %s given back", job_id)
 
 
 def _active_kinds(s: Session) -> list[str]:

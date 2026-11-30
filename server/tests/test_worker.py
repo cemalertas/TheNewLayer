@@ -5,6 +5,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
+import pytest
 from sqlalchemy import select
 
 from tests.conftest import NOW
@@ -323,3 +324,97 @@ async def test_run_goes_on_after_a_failed_claim(db: Database, monkeypatch: Any) 
     stop.set()
     await asyncio.wait_for(task, timeout=5)
     assert failures == []
+
+
+def _counters(row: WorkJob) -> tuple[int, int, int]:
+    return (row.attempts, row.interrupts, row.deferrals)
+
+
+async def test_failed_outcome_write_then_stop_leaves_no_lease(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job_id = _enqueue(db, "ok")
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    writes: list[int] = []
+
+    def failing_complete(*args: Any, **kwargs: Any) -> bool:
+        writes.append(1)
+        loop.call_soon_threadsafe(stop.set)  # the server shuts down right after the failure
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(queue, "complete", failing_complete)
+    worker = _worker(db, {"ok": _ok()}, poll_s=10.0)
+    await asyncio.wait_for(worker.run(stop), timeout=5)
+    assert writes == [1]
+    row = _row(db, job_id)
+    assert row.state == "queued"
+    assert row.lease_owner is None
+    assert _counters(row) == (0, 0, 0)
+
+
+async def test_failed_outcome_write_is_given_back_and_run_again(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job_id = _enqueue(db, "ok")
+    real_complete = queue.complete
+    failures = [RuntimeError("database is locked")]
+    runs: list[int] = []
+
+    def flaky_complete(*args: Any, **kwargs: Any) -> bool:
+        if failures:
+            raise failures.pop()
+        return real_complete(*args, **kwargs)
+
+    async def handler(job: queue.Job, control: JobControl) -> None:
+        runs.append(job.id)
+
+    monkeypatch.setattr(queue, "complete", flaky_complete)
+    assert await _worker(db, {"ok": handler}).run_until_idle() == 1
+    assert runs == [job_id, job_id]  # given back with nothing counted, then run again
+    row = _row(db, job_id)
+    assert row.state == "done"
+    assert _counters(row) == (0, 0, 0)
+
+
+async def test_stop_during_a_claim_starts_no_handler(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job_id = _enqueue(db, "ok")
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    real_claim = queue.claim
+    started: list[int] = []
+
+    def claim_then_stop(*args: Any, **kwargs: Any) -> list[queue.Job]:
+        got = real_claim(*args, **kwargs)
+        loop.call_soon_threadsafe(stop.set)  # stop arrives while the claim is in flight
+        return got
+
+    async def handler(job: queue.Job, control: JobControl) -> None:
+        started.append(job.id)
+
+    monkeypatch.setattr(queue, "claim", claim_then_stop)
+    await asyncio.wait_for(_worker(db, {"ok": handler}).run(stop, grace_s=5.0), timeout=5)
+    assert started == []
+    row = _row(db, job_id)
+    assert row.state == "queued"
+    assert row.lease_owner is None
+    assert _counters(row) == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"kind_limits": {"k": 0}},
+        {"kind_limits": {"k": -1}},
+        {"poll_s": 0.0},
+        {"poll_s": -1.0},
+        {"lease_s": 0.0},
+        {"lease_s": -5.0},
+        {"concurrency": 0},
+    ],
+)
+def test_nonpositive_limits_and_intervals_are_refused(db: Database, bad: dict[str, Any]) -> None:
+    with pytest.raises(ValueError):
+        Worker(db, {}, **bad)

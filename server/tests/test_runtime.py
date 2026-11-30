@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
@@ -212,3 +215,56 @@ def test_read_only_commands_take_no_lock(
             }
     finally:
         db.dispose()
+
+
+def _tnl_command(args: list[str]) -> list[str]:
+    return [sys.executable, "-c", f"from tnl.cli import main; raise SystemExit(main({args!r}))"]
+
+
+def test_instance_lock_holds_between_real_processes(tmp_path: Path) -> None:
+    path = tmp_path / "tnl.db"
+    env = {**os.environ, "TNL_DATA_DIR": str(tmp_path)}
+    holder_code = "\n".join(
+        [
+            "import sys",
+            "from pathlib import Path",
+            "from tnl.runtime import instance_lock",
+            f"with instance_lock(Path({str(path)!r})):",
+            "    print('locked', flush=True)",
+            "    sys.stdin.read()",  # holds the lock until the test closes its stdin
+        ]
+    )
+    holder = subprocess.Popen(
+        [sys.executable, "-c", holder_code],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        env=env,
+    )
+    try:
+        assert holder.stdout is not None and holder.stdin is not None
+        assert holder.stdout.readline().strip() == b"locked"
+        second = subprocess.run(
+            _tnl_command(["queue", "run", "--db", str(path)]),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env=env,
+        )
+        assert second.returncode == 3, second.stdout + second.stderr
+        assert f"{path.resolve()}.lock" in second.stderr
+        assert not path.exists()  # refused before it touched the database
+        holder.stdin.close()
+        assert holder.wait(timeout=30) == 0
+    finally:
+        if holder.poll() is None:
+            holder.kill()
+            holder.wait(timeout=30)
+    third = subprocess.run(
+        _tnl_command(["queue", "run", "--db", str(path)]),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=env,
+    )
+    assert third.returncode == 0, third.stdout + third.stderr
+    assert "0 jobs finished" in third.stdout
