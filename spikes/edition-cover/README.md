@@ -56,6 +56,16 @@ Viewport 1024×768 (the pane's limit; 1440×900 was requested) and 375×812.
 - Typeface is whatever heavy system face is installed (Segoe UI Black on Windows). The reference uses a tighter, heavier grotesque.
 - The seal character depends on an installed CJK font.
 
-## Owner verdict
+## Owner verdict (2026-11-30): direction kept, this execution rejected
 
-Pending.
+Kept: monochrome, editorial typography, ink-inspired identity, dark mode.
+
+Rejected, in the owner's words summarised:
+
+- It reads like an old Japanese newspaper, not a modern technology platform. The paper is too warm and aged.
+- The headline is too large and uses too much of the screen.
+- The motion is mechanical: two diagonal strokes that get longer. It should be organic, fluid and choreographed, with ink revealing elements, transforming shapes and making transitions.
+- The composition is static while scrolling, with no visual storytelling.
+- Density, readability and navigation for daily research use need more thought. No decorative animation in dense research screens.
+
+This prototype is kept as the record of that attempt. The next round is three different concepts, each established by reference images before any code.

@@ -1,5 +1,53 @@
 # TheNewLayer
 
+A personal technology-opportunity discovery system. It watches primary sources (papers, repositories, parts, filings, funding calls) for technical advances before they are widely noticed, judges them, and turns the promising ones into staged, testable product opportunities. It is a single local application: one Python process, one SQLite file, no Docker.
+
+This is a rebuild. The first version was a news aggregator; it is kept below as legacy.
+
+## Status
+
+| Step | State |
+|---|---|
+| 0. Proving ground: storage, AI backends, source probes, local model benchmark | Done. See [docs/research/step0-summary.md](docs/research/step0-summary.md) |
+| 1. Spine and intake | Next |
+| 2. Discovery Lab: the benchmark gate that discovery must pass before anything is built on it | After step 1 |
+
+Nothing downstream of discovery (matching, opportunity cards) is built until discovery passes acceptance criteria fixed in advance.
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `server/` | The new application, Python package `tnl`. See [server/README.md](server/README.md) |
+| `docs/superpowers/specs/` | The approved design |
+| `docs/superpowers/plans/` | Implementation plans |
+| `docs/research/` | Measurements and reports: what was tested, what it showed, what was decided |
+| `spikes/` | Throwaway visual prototypes |
+| `Backend/`, `Frontend/`, `docker-compose.yaml` | The first version (legacy) |
+
+## Quick start
+
+```
+cd server
+uv sync
+uv run pytest
+uv run tnl --help
+```
+
+Requirements and every command are in [server/README.md](server/README.md).
+
+## Rules this project keeps
+
+- No pay-per-token API billing. AI work runs on local models through Ollama, and on the `claude`, `codex` and `agy` command-line tools with their own subscription sign-in.
+- Claims in `docs/research/` are measured, or marked as not verified.
+- Local models, databases, logs, credentials and scratch output never enter the repository (see `.gitignore`).
+
+---
+
+# Legacy system (v1)
+
+Everything below describes the first version: `Backend/`, `Frontend/` and `docker-compose.yaml`. It stays in the repository until its reusable parts (scrapers, text extraction, the source list parser, the clustering and heat functions used as the old-system baseline) are ported to `server/`. It is not being developed further.
+
 **Self-hosted tech-intelligence platform.** Scrapes 130+ curated sources
 (tech news, embedded/IoT trade press, maker-scale defense tech, and arXiv),
 classifies every article with an LLM, detects emerging trends by clustering

@@ -8,6 +8,7 @@ Raw outputs of the step 0 measurements, kept so the reports can be checked and t
 | `screen_v0/bench-stage*.log` | The console log of each stage, in run order. |
 | `e0/*.json` | The ten-item backend measurements (Ollama, Antigravity, Codex). |
 | `probes/*.json` | The last source-endpoint probe run. |
+| `screen_v0_arxiv_source.json` | The arXiv records the 30 known papers and the 136 recent papers were taken from. |
 | `models.json` | Every local model as installed on 2026-11-30: name, digest, size, parameter count, quantisation, capabilities, chat template, default parameters, context length. |
 
 ## How the runs were made

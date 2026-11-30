@@ -62,7 +62,7 @@ Limits:
 - 60 labels. Expect the true values to differ from the estimates by ten points or more.
 - One labeller. The labels encode one person's judgement on one day.
 - Three days of arXiv in whitelisted categories. Not parts, patents, repositories or filings.
-- If no relevant paper turns up among the 24 sampled stable rejects, that still allows up to about 7 misses among the 64 (95% bound).
+- If no relevant paper turns up among the 24 sampled stable rejects, that still allows up to 6 misses among the 64 (95% bound).
 
 ## Files
 

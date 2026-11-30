@@ -1,32 +1,73 @@
-# Secrets — never commit
+# Secrets and credentials: never commit
 .env
-.env.local
-.env.production
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
 
-# IDE
+# Agent and tool state that is local to one machine
+.claude/settings.local.json
+.superpowers/
+
+# IDE and OS
 .idea/
 .vscode/
+.vs/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
 
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 .venv/
 venv/
+*.egg-info/
+dist/
+build/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
 
-# Node / Next.js
+# Node / Next.js (legacy Frontend)
 node_modules/
 .next/
 out/
 next-env.d.ts
 *.tsbuildinfo
 
-# OS
-.DS_Store
-Thumbs.db
-
-# Local data / logs
-*.log
+# Local databases
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
 postgres_data/
+
+# Model files and caches: models stay in Ollama or ~/.cache, never in the repository
+*.gguf
+*.safetensors
+*.onnx
+*.bin
+*.pt
+*.ckpt
+.cache/
+
+# Logs, scratch output, generated state
+*.log
+*.tmp
+server/var/
 celerybeat-schedule*
+celerybeat.pid
+scraper_results_*.txt
+codex-out/
