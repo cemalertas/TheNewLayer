@@ -9,7 +9,7 @@ They answer the verdict on the first prototype (`../edition-cover/`): too much o
 - **Motion ends where work begins.** The landing sequence has a definite exit. Working screens (Radar, Problems, Matches, Lab) have no decorative animation; each concept shows its own quiet version.
 - **Nothing Japanese-themed.** No paper fibres, seals, brush calligraphy.
 
-The research behind this is in [`docs/research/visual-direction-research.md`](../../docs/research/visual-direction-research.md): 12 reference sites, 9 dense editorial and tool references, 9 techniques with their costs, and the pitfalls designers themselves report.
+The research behind this is in [`docs/research/visual-direction-research.md`](../../docs/research/visual-direction-research.md): 12 reference sites, 9 dense editorial and tool references, 9 techniques with their costs, and the pitfalls designers themselves report. That report proposed three directions; A keeps its name, and B and C here are reworked versions of its "Trace Diagram" and "Development Plate".
 
 ## A. Signal Field
 

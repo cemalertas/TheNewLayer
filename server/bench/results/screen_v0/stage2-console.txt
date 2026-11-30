@@ -1,0 +1,45 @@
+=== 11:38:30 pull gpt-oss:20b
+pull exit=0
+=== 11:41:52 gpt-oss:20b batch=10 schema=keyed think=low tag=_s2
+gpt-oss:20b                                  recall=0.9125 neg_pass=0.06 bg_pass=0.2206 first_try=1.0 unresolved=0 s/item=0.611 vram=15194 gpu=1.0 
+exit=0
+=== 11:44:36 lfm3:1.7b-q8_0 batch=10 schema=keyed think=on tag=_s2_thinkon
+lfm3:1.7b-q8_0                               recall=1.0 neg_pass=0.2 bg_pass=0.5221 first_try=0.1729 unresolved=0 s/item=6.402 vram=6678 gpu=1.0 
+exit=0
+=== 12:31:58 gemma4:12b-it-q4_K_M batch=30 schema=keyed think=off tag=_s2
+gemma4:12b-it-q4_K_M                         recall=0.95 neg_pass=0.06 bg_pass=0.3015 first_try=1.0 unresolved=0 s/item=0.535 vram=13110 gpu=1.0 
+exit=0
+=== 12:34:23 gemma4:12b-it-q4_K_M batch=10 schema=array think=off tag=_s2
+gemma4:12b-it-q4_K_M                         recall=0.9875 neg_pass=0.06 bg_pass=0.4265 first_try=1.0 unresolved=0 s/item=0.637 vram=13344 gpu=1.0 
+exit=0
+=== 12:37:14 gemma4:12b-it-q4_K_M batch=1 schema=keyed think=off tag=_s2
+gemma4:12b-it-q4_K_M                         recall=0.975 neg_pass=0.04 bg_pass=0.3897 first_try=1.0 unresolved=0 s/item=1.164 vram=13740 gpu=1.0 
+exit=0
+=== 12:42:26 qwen3.5:9b-q4_K_M batch=30 schema=keyed think=off tag=_s2
+qwen3.5:9b-q4_K_M                            recall=0.9625 neg_pass=0.04 bg_pass=0.4044 first_try=1.0 unresolved=0 s/item=0.942 vram=10775 gpu=1.0 
+exit=0
+=== 12:46:39 qwen3.5:9b-q4_K_M batch=10 schema=array think=off tag=_s2
+qwen3.5:9b-q4_K_M                            recall=0.975 neg_pass=0.04 bg_pass=0.3971 first_try=1.0 unresolved=0 s/item=0.912 vram=10825 gpu=1.0 
+exit=0
+=== 12:50:44 qwen3.5:9b-q4_K_M batch=1 schema=keyed think=off tag=_s2
+qwen3.5:9b-q4_K_M                            recall=0.9375 neg_pass=0.0 bg_pass=0.2132 first_try=1.0 unresolved=0 s/item=1.386 vram=10799 gpu=1.0 
+exit=0
+=== 12:56:55 hf.co/openbmb/MiniCPM5-2B-GGUF:Q8_0 batch=30 schema=keyed think=off tag=_s2
+hf.co/openbmb/MiniCPM5-2B-GGUF:Q8_0          recall=0.95 neg_pass=0.46 bg_pass=0.7426 first_try=1.0 unresolved=0 s/item=0.426 vram=7084 gpu=1.0 
+exit=0
+=== 12:58:51 hf.co/openbmb/MiniCPM5-2B-GGUF:Q8_0 batch=10 schema=array think=off tag=_s2
+hf.co/openbmb/MiniCPM5-2B-GGUF:Q8_0          recall=0.95 neg_pass=0.3 bg_pass=0.6029 first_try=0.9699 unresolved=0 s/item=0.483 vram=7134 gpu=1.0 
+exit=0
+=== 13:01:02 hf.co/openbmb/MiniCPM5-2B-GGUF:Q8_0 batch=1 schema=keyed think=off tag=_s2
+hf.co/openbmb/MiniCPM5-2B-GGUF:Q8_0          recall=0.9625 neg_pass=0.28 bg_pass=0.6029 first_try=1.0 unresolved=0 s/item=0.58 vram=4939 gpu=1.0 
+exit=0
+=== 13:03:38 lfm3:1.7b-q8_0 batch=30 schema=keyed think=off tag=_s2
+lfm3:1.7b-q8_0                               recall=0.625 neg_pass=0.1 bg_pass=0.5441 first_try=1.0 unresolved=0 s/item=0.571 vram=3977 gpu=1.0 
+exit=0
+=== 13:06:11 lfm3:1.7b-q8_0 batch=10 schema=array think=off tag=_s2
+lfm3:1.7b-q8_0                               recall=0.7875 neg_pass=0.16 bg_pass=0.6176 first_try=0.9962 unresolved=0 s/item=0.555 vram=3541 gpu=1.0 
+exit=0
+=== 13:08:40 lfm3:1.7b-q8_0 batch=1 schema=keyed think=off tag=_s2
+lfm3:1.7b-q8_0                               recall=1.0 neg_pass=0.48 bg_pass=0.9559 first_try=1.0 unresolved=0 s/item=0.767 vram=4013 gpu=1.0 
+exit=0
+=== 13:12:06 STAGE2 DONE

@@ -164,7 +164,7 @@ textarea { width: 100%; max-width: 72ch; min-height: 64px; padding: 8px 10px; bo
       </fieldset>
       <fieldset>
         <legend><label for="note">Note</label> <span class="hint">optional</span></legend>
-        <textarea id="note" placeholder="Anything you want to remember about this paper"></textarea>
+        <textarea id="note" maxlength="4000" placeholder="Anything you want to remember about this paper"></textarea>
       </fieldset>
       <div class="pager">
         <button class="btn" id="prev" type="button">← Back</button>
@@ -195,32 +195,40 @@ textarea { width: 100%; max-width: 72ch; min-height: 64px; padding: 8px 10px; bo
   let index = 0;
   let pending = 0;
   let noteTimer = null;
+  let failed = false;
 
   const label = (id) => state.labels[id] || { decision: null, top_pick: false, facets: {}, reasons: [], note: "" };
   const current = () => state.papers[index];
   const undecided = () => state.papers.filter((p) => !label(p.id).decision).length;
   const text = (tag, value, cls) => { const el = document.createElement(tag); el.textContent = value; if (cls) el.className = cls; return el; };
   const pct = (v) => (v === null || v === undefined ? "–" : Math.round(v * 100) + "%");
+  const range = (a, b) => (a === null || b === null || a === undefined || b === undefined ? `${pct(a)} – ${pct(b)}` : `${pct(Math.min(a, b))} – ${pct(Math.max(a, b))}`);
   const num = (v) => (v === null || v === undefined ? "–" : (Math.round(v * 10) / 10).toString());
 
   // ── saving ──
   const setSaved = (message, bad) => { $("saved").textContent = message; $("saved").classList.toggle("bad", !!bad); };
   async function save(id, change) {
+    const before = state.labels[id];
     Object.assign((state.labels[id] = { ...label(id) }), change, change.facets ? { facets: { ...label(id).facets, ...change.facets } } : {});
     pending += 1;
     setSaved("Saving…");
     render();
     try {
-      const response = await fetch("/api/label", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, ...change }) });
+      const response = await fetch("/api/label", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, ...change }), keepalive: true });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || response.statusText);
       state.labels[id] = body.label;
       pending -= 1;
+      failed = false;
       if (pending === 0) setSaved("Saved " + new Date().toLocaleTimeString());
       renderHeader();
     } catch (error) {
       pending -= 1;
+      // Put the screen back to what is really stored, so nothing looks decided that is not.
+      if (before === undefined) delete state.labels[id]; else state.labels[id] = before;
+      failed = true;
       setSaved("NOT SAVED: " + error.message + ". Is the program still running?", true);
+      render();
     }
   }
 
@@ -298,22 +306,23 @@ textarea { width: 100%; max-width: 72ch; min-height: 64px; padding: 8px 10px; bo
     const box = $("results");
     box.hidden = !state.locked;
     if (!state.locked) return;
-    box.replaceChildren(text("h3", "Your labels are locked. Estimates for all " + Object.values(state.estimates)[0].population + " recent papers"));
+    const first = Object.values(state.estimates || {})[0];
+    box.replaceChildren(text("h3", first ? `Your labels are locked. Estimates for all ${first.population} recent papers` : "Your labels are locked. No model runs were found to compare with."));
     const counts = { relevant: 0, not_relevant: 0, uncertain: 0, top: 0 };
     state.papers.forEach((p) => { counts[label(p.id).decision] += 1; if (label(p.id).top_pick) counts.top += 1; });
     box.append(text("p", `You marked ${counts.relevant} relevant (${counts.top} top picks), ${counts.not_relevant} not relevant, ${counts.uncertain} uncertain.`));
     const table = document.createElement("table");
     const head = document.createElement("tr");
-    ["Model, first run", "Kept", "Precision", "Recall", "Relevant papers missed", "Relevant in all papers"].forEach((h) => head.append(text("th", h)));
+    ["Model, first run", "Kept (estimate)", "Precision", "Recall", "Relevant papers missed", "Relevant in all papers"].forEach((h) => head.append(text("th", h)));
     table.append(head);
     for (const [name, e] of Object.entries(state.estimates)) {
       const alt = e.if_uncertain_is_relevant, row = document.createElement("tr");
-      row.append(text("td", name), text("td", num(e.kept_in_population)), text("td", `${pct(e.precision)} – ${pct(alt.precision)}`), text("td", `${pct(alt.recall)} – ${pct(e.recall)}`),
+      row.append(text("td", name), text("td", num(e.kept_in_population)), text("td", range(e.precision, alt.precision)), text("td", range(e.recall, alt.recall)),
         text("td", `${num(e.missed_in_population)} – ${num(alt.missed_in_population)}`), text("td", `${num(e.relevant_in_population)} – ${num(alt.relevant_in_population)}`));
       table.append(row);
     }
     box.append(table, text("p", "Each range runs from counting your \"uncertain\" labels as not relevant to counting them as relevant. These are estimates from 60 labelled papers, weighted by sampling group; with so few papers the true values can differ by ten points or more.", "hint"),
-      text("p", "The labels are in server/bench/labels/recent_v0.labels.json.", "hint"));
+      text("p", "Your labels are in the file the program named when it started.", "hint"));
   }
 
   function render() { renderHeader(); renderList(); renderPaper(); renderResults(); }
@@ -326,7 +335,7 @@ textarea { width: 100%; max-width: 72ch; min-height: 64px; padding: 8px 10px; bo
   const setFacet = (name, value) => { if (!state.locked) save(current().id, { facets: { [name]: (label(current().id).facets || {})[name] === value ? null : value } }); };
   const cycleFacet = (name) => { const order = [undefined, "yes", "no", "unsure"]; const now = (label(current().id).facets || {})[name]; const next = order[(order.indexOf(now) + 1) % order.length]; if (!state.locked) save(current().id, { facets: { [name]: next || null } }); };
   const toggleReason = (value) => { if (state.locked) return; const have = new Set(label(current().id).reasons || []); have.has(value) ? have.delete(value) : have.add(value); save(current().id, { reasons: [...have] }); };
-  function flushNote() { if (noteTimer === null) return; clearTimeout(noteTimer); noteTimer = null; if (state && !state.locked) save(current().id, { note: $("note").value }); }
+  function flushNote() { if (noteTimer === null) return Promise.resolve(); clearTimeout(noteTimer); noteTimer = null; return state && !state.locked ? save(current().id, { note: $("note").value }) : Promise.resolve(); }
 
   function build() {
     for (const [value, name, key] of DECISIONS) { const b = text("button", `${name}  `, "choice " + value); b.type = "button"; b.dataset.value = value; b.append(text("kbd", key)); b.addEventListener("click", () => decide(value)); $("decisions").append(b); }
@@ -350,7 +359,8 @@ textarea { width: 100%; max-width: 72ch; min-height: 64px; padding: 8px 10px; bo
     $("lock").addEventListener("click", () => { $("lock-confirm").hidden = false; $("lock-confirm").scrollIntoView({ block: "center" }); $("lock-no").focus(); });
     $("lock-no").addEventListener("click", () => { $("lock-confirm").hidden = true; });
     $("lock-yes").addEventListener("click", async () => {
-      flushNote();
+      await flushNote();
+      if (failed || pending > 0) { setSaved("Not locked: a change is not saved yet. Try again.", true); return; }
       const response = await fetch("/api/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       const body = await response.json();
       if (!response.ok) { setSaved("Not locked: " + body.error, true); return; }

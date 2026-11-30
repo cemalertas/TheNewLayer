@@ -1,0 +1,28 @@
+=== 10:46:43 lfm3:1.7b-q8_0 think=off
+lfm3:1.7b-q8_0                               recall=0.7 neg_pass=0.12 bg_pass=0.6397 first_try=1.0 unresolved=0 s/item=0.551 vram=4959 gpu=1.0 
+exit=0
+=== 10:49:11 qwen3.5:9b-q4_K_M think=off
+qwen3.5:9b-q4_K_M                            recall=0.975 neg_pass=0.04 bg_pass=0.3603 first_try=1.0 unresolved=0 s/item=0.91 vram=9482 gpu=1.0 
+exit=0
+=== 10:53:15 gemma4:12b-it-q4_K_M think=off
+gemma4:12b-it-q4_K_M                         recall=0.9875 neg_pass=0.06 bg_pass=0.4044 first_try=1.0 unresolved=0 s/item=0.72 vram=11906 gpu=1.0 
+exit=0
+=== 10:56:28 granite4.2:8b think=off
+granite4.2:8b                                recall=0.9125 neg_pass=0.14 bg_pass=0.4338 first_try=1.0 unresolved=0 s/item=0.893 vram=10125 gpu=1.0 
+exit=0
+=== 11:00:27 ministral-3:8b-instruct-2512-q4_K_M think=default
+ministral-3:8b-instruct-2512-q4_K_M          recall=0.9625 neg_pass=0.16 bg_pass=0.4926 first_try=1.0 unresolved=0 s/item=0.854 vram=10744 gpu=1.0 
+exit=0
+=== 11:04:16 hf.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF:Q4_K_M think=off
+hf.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF: recall=0.9375 neg_pass=0.42 bg_pass=0.6985 first_try=1.0 unresolved=0 s/item=0.532 vram=5901 gpu=1.0 
+exit=0
+=== 11:06:39 hf.co/openbmb/MiniCPM5-2B-GGUF:Q8_0 think=off
+hf.co/openbmb/MiniCPM5-2B-GGUF:Q8_0          recall=0.975 neg_pass=0.3 bg_pass=0.6176 first_try=1.0 unresolved=0 s/item=0.433 vram=5906 gpu=1.0 
+exit=0
+=== 11:08:36 hf.co/ggml-org/gpt-oss-20b-GGUF:MXFP4 think=low
+hf.co/ggml-org/gpt-oss-20b-GGUF:MXFP4        recall=0.0 neg_pass=0.0 bg_pass=0.0 first_try=0.0 unresolved=266 s/item=0.0 vram=14266 gpu=1.0 
+exit=0
+=== 11:19:34 hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:QAD-Q4_0 think=default
+hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:QAD-Q4_0  recall=0.9875 neg_pass=0.12 bg_pass=0.3897 first_try=1.0 unresolved=0 s/item=3.971 vram=15753 gpu=1.0 
+exit=0
+=== 11:37:12 STAGE1 DONE

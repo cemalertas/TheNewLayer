@@ -1,0 +1,25 @@
+=== 16:20:17 gemma4:12b-it-q4_K_M seed=1
+gemma4:12b-it-q4_K_M                         recall=0.9875 neg_pass=0.06 bg_pass=0.3529 first_try=1.0 unresolved=0 s/item=0.858 vram=13764 gpu=1.0 
+exit=0
+=== 16:24:07 qwen3.5:9b-q4_K_M seed=1
+qwen3.5:9b-q4_K_M                            recall=0.9625 neg_pass=0.02 bg_pass=0.3088 first_try=1.0 unresolved=0 s/item=0.981 vram=11271 gpu=1.0 
+exit=0
+=== 16:28:30 lfm3:1.7b-q8_0 seed=1
+lfm3:1.7b-q8_0                               recall=0.7625 neg_pass=0.12 bg_pass=0.5294 first_try=1.0 unresolved=0 s/item=0.571 vram=4963 gpu=1.0 
+exit=0
+=== 16:31:04 hf.co/openbmb/MiniCPM5-2B-GGUF:Q8_0 seed=1
+hf.co/openbmb/MiniCPM5-2B-GGUF:Q8_0          recall=0.975 neg_pass=0.36 bg_pass=0.6912 first_try=1.0 unresolved=0 s/item=0.421 vram=5882 gpu=1.0 
+exit=0
+=== 16:32:58 gemma4:12b-it-q4_K_M seed=2
+gemma4:12b-it-q4_K_M                         recall=0.975 neg_pass=0.08 bg_pass=0.3971 first_try=1.0 unresolved=0 s/item=0.598 vram=12393 gpu=1.0 
+exit=0
+=== 16:35:38 qwen3.5:9b-q4_K_M seed=2
+qwen3.5:9b-q4_K_M                            recall=0.9875 neg_pass=0.02 bg_pass=0.3824 first_try=1.0 unresolved=0 s/item=0.998 vram=10695 gpu=1.0 
+exit=0
+=== 16:40:06 lfm3:1.7b-q8_0 seed=2
+lfm3:1.7b-q8_0                               recall=0.6875 neg_pass=0.04 bg_pass=0.4779 first_try=1.0 unresolved=0 s/item=0.702 vram=6737 gpu=1.0 
+exit=0
+=== 16:43:15 hf.co/openbmb/MiniCPM5-2B-GGUF:Q8_0 seed=2
+hf.co/openbmb/MiniCPM5-2B-GGUF:Q8_0          recall=0.975 neg_pass=0.32 bg_pass=0.6691 first_try=1.0 unresolved=0 s/item=0.563 vram=7621 gpu=1.0 
+exit=0
+=== 16:45:46 STAGE3 DONE

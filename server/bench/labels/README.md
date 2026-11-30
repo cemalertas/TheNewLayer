@@ -36,6 +36,8 @@ Keys: `1` `2` `3` decide, `S` top pick, `T` `P` `I` the three questions, `J`/`K`
 
 Before you lock, the page receives the papers and your own labels and nothing else. The models' verdicts, the sampling group of each paper and the extracted claims stay in the program (`public_state` in `src/tnl/labelling.py`; a test checks that none of those fields is sent). The papers are in random order.
 
+**Do not open `recent_v0.sample.json` before you lock.** It holds each paper's sampling group, which tells you how the models treated it.
+
 **Submit and lock** is possible once all 60 have a decision. After it, labels cannot be changed, and the page shows the models' verdicts and the estimates.
 
 ## The sample
@@ -69,6 +71,6 @@ Limits:
 | File | Tracked | Content |
 |---|---|---|
 | `recent_v0.sample.json` | yes | The 60 papers with title, abstract, field, date, link, group, weight |
-| `recent_v0.labels.json` | yes, once it exists | Your labels: decision, top pick, the three answers, reasons, note, time of last change, lock time |
+| `recent_v0.labels.json` | yes, once it exists | Your labels: decision, top pick, the three answers, reasons, note, time of last change, lock time, and a fingerprint of the sample they belong to |
 
 The labels file is benchmark data. Commit it when you have locked it.

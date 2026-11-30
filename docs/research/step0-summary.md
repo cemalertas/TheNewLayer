@@ -14,13 +14,13 @@ Date: 2026-11-30. Branch `v2`. This page lists what step 0 measured, what each m
 | 6. Old database forensics | Done, read-only. Nothing in the old volume was changed | [old-system-forensics.md](old-system-forensics.md) |
 | 7. Visual spike | Built and checked in the browser. **Your verdict is pending** | `spikes/edition-cover/README.md` |
 
-Test suite at the end of step 0: 157 passed. Lint and type check clean. An independent review of the whole branch by Codex found 5 critical and 12 important issues; the fixes and the calls I made on the rest are listed in the hand-over message.
+Test suite at the end of step 0: 157 passed (208 after the follow-up work of the same day: SQLite guard, Claude fix, labelling page). Lint and type check clean. An independent review of the whole branch by Codex found 5 critical and 12 important issues; the fixes and the calls I made on the rest are listed in the hand-over message.
 
 ## Decisions the measurements forced
 
 ### Storage
 - **SQLite with WAL, FTS5 and `sqlite-vec`** all work here. Embedding with `bge-small-en-v1.5` took 2.67 ms per text.
-- **SQLite WAL-reset bug: resolved.** The first Python used (3.13.5) linked SQLite 3.49.1, which has a documented corruption bug in WAL mode with several connections (versions 3.7.0 to 3.51.2; checked on sqlite.org/wal.html, section 11). The project is now pinned to CPython 3.13.18 with SQLite 3.53.1, and start-up code refuses an affected version. Details: [step0-smoke.md](step0-smoke.md).
+- **SQLite WAL-reset bug: resolved.** The first Python used (3.13.5) linked SQLite 3.49.1, which has a documented corruption bug in WAL mode with several connections (versions 3.7.0 to 3.51.2; checked on sqlite.org/wal.html, section 11). The project is now pinned to CPython 3.13.18 with SQLite 3.53.1. `tnl smoke` and a test fail on an affected version, and `tnl.sqlite_guard.require_wal_safe()` exists for the storage layer to call; nothing calls it yet, because there is no storage layer yet. Details: [step0-smoke.md](step0-smoke.md).
 
 ### AI backends
 - **Local models carry all bulk work.** Gemma 4 12B screens at 0.6–0.9 s per item; 5,000 items take 50–72 minutes.
@@ -66,17 +66,17 @@ Test suite at the end of step 0: 157 passed. Lint and type check clean. An indep
 ## What step 0 did not settle
 
 1. **Does discovery work?** Not answered, by design. The benchmark removed bad options on an easy set. The real test is step 2: a point-in-time benchmark with real low-attention positives, then four weeks of shadow mode with your labels.
-2. **Precision and misses on real new papers.** No labels exist. Labelling 60 recent papers (30 kept, 30 rejected by Gemma) takes about 30 minutes and gives the first estimate.
+2. **Precision and misses on real new papers.** No labels exist yet. A labelling page is ready (`uv run tnl label` in `server/`): 60 of the 136 recent papers, 32 that Gemma kept at least once and 28 it never kept, labelled blind to the models. See `server/bench/labels/README.md`.
 3. **A stricter prompt.** Only the inclusion-biased prompt was tested.
 4. **Whether the extracted claim is the right one** (experiment E5). Only word-for-word copying was checked.
 5. **The Claude billing question.** The model question is solved.
 
 ## Needed from you
 
-- **A verdict on the visual direction.** Open `spikes/edition-cover/index.html`, scroll it, and compare with the three images in `spikes/edition-cover/ref/`.
-- **The Claude usage page:** did the two test calls (reported 0.084 and 0.278) draw from a paid balance?
+- **A choice among the three visual concepts** in `spikes/visual-concepts/` (the first prototype was rejected on 2026-11-30).
+- **The Claude usage page:** are the costs the CLI reports charged against a paid balance? No Claude call is scheduled until this is known.
 - **Optional free keys** that would unblock or widen sources: GitHub token, OpenAlex, SAM.gov, regulations.gov, USPTO ODP, EPO OPS, Nexar. A contact address is needed before OpenAlex, Crossref and SEC are called.
-- **Which downloaded models to delete.** They take about 72 GB; only Gemma, Qwen and `qwen3:0.6b` are needed.
+- **The 60 paper labels**, when you have half an hour.
 
 ## Inputs to the next plans
 
@@ -91,4 +91,7 @@ Test suite at the end of step 0: 157 passed. Lint and type check clean. An indep
 - Screen-all on Gemma 4 12B; audit and second read on Qwen 3.5 9B.
 - The benchmark needs real low-attention positives. Constructed items do not separate models.
 - Add a strict-prompt arm and an "all orderings agree" arm as ranking signals.
+- **Judge by Recall@K at the daily budget, not by screening recall.** A screen that keeps 98% of positives and a third of everything has not discovered anything yet. The headline number is how many of the owner's relevant papers and top picks are inside the first 10 and the first 50 candidates of a day.
+- **Investigate batch-context sensitivity.** One decision in ten changed with the neighbours in the batch. Measure: how often a relevant paper is lost to an unlucky batch; whether keeping an item when any of several orderings keeps it, or scoring it by the share of orderings that keep it, improves Recall@K; whether fixed anchor items in every batch stabilise verdicts; and what one item per call costs and gains.
+- The owner's labels in `server/bench/labels/` are the first ground truth for both.
 - The acceptance criteria in the design stand unchanged. The E3 pass-rate target of 15% was not met by any configuration, so the 50-a-day shortlist depends on ranking, which is still untested.

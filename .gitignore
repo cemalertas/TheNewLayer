@@ -58,7 +58,6 @@ postgres_data/
 *.gguf
 *.safetensors
 *.onnx
-*.bin
 *.pt
 *.ckpt
 .cache/

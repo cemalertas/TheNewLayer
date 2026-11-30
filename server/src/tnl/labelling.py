@@ -12,11 +12,13 @@ Each sampled paper carries a weight: the number of papers in the full set it sta
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
 import random
 import sys
+import threading
 import webbrowser
 from datetime import UTC, datetime
 from http import HTTPStatus
@@ -39,6 +41,7 @@ REASONS = (
     "other",
 )
 RETAINED = ("yes", "maybe")
+NOTE_LIMIT = 4000
 
 # ── sample ─────────────────────────────────────────────────────────────────────
 
@@ -118,17 +121,40 @@ def build_sample(
 # ── labels ─────────────────────────────────────────────────────────────────────
 
 
+class LockedError(PermissionError):
+    """The labels have been locked and can no longer be changed."""
+
+
+def sample_key(ids: list[str]) -> str:
+    """A short fingerprint of a sample, so a labels file cannot be mixed up with another."""
+    return hashlib.sha256("\n".join(sorted(ids)).encode("utf-8")).hexdigest()[:16]
+
+
 class LabelStore:
-    """Labels in one JSON file, rewritten whole on every change."""
+    """Labels in one JSON file, rewritten whole on every change.
+
+    One change at a time: the page can send several saves at once. A change reaches
+    memory only after it is safely in the file, so the two can never disagree.
+    """
 
     def __init__(self, path: Path, ids: list[str]) -> None:
         self.path = path
         self.ids = list(ids)
+        self.sample = sample_key(self.ids)
         self.labels: dict[str, dict[str, Any]] = {}
         self.locked_at: str | None = None
+        self._mutex = threading.RLock()
         if path.exists():
             saved = json.loads(path.read_text(encoding="utf-8"))
-            self.labels = {k: v for k, v in saved.get("labels", {}).items() if k in set(ids)}
+            labels = saved.get("labels", {})
+            known = set(self.ids)
+            if saved.get("sample") not in (None, self.sample) or any(
+                k not in known for k in labels
+            ):
+                raise ValueError(
+                    f"{path} holds labels for another sample; name a different labels file"
+                )
+            self.labels = dict(labels)
             self.locked_at = saved.get("locked_at")
 
     @property
@@ -145,58 +171,70 @@ class LabelStore:
         note: str | None = None,
     ) -> dict[str, Any]:
         """Change the label of one paper. Only the fields given are changed."""
-        if self.locked:
-            raise PermissionError("the labels are locked and can no longer be changed")
-        if item_id not in self.ids:
-            raise KeyError(item_id)
-        label = dict(
-            self.labels.get(item_id)
-            or {"decision": None, "top_pick": False, "facets": {}, "reasons": [], "note": ""}
-        )
-        if decision is not None:
-            if decision not in DECISIONS:
-                raise ValueError(
-                    f"unknown decision {decision!r}; use one of {', '.join(DECISIONS)}"
-                )
-            label["decision"] = decision
-        if top_pick is not None:
-            label["top_pick"] = bool(top_pick)
-        if facets is not None:
-            for name, value in facets.items():
-                if name not in FACETS or (value is not None and value not in FACET_VALUES):
-                    raise ValueError(f"unknown facet value {name}={value!r}")
-            label["facets"] = {k: v for k, v in {**label["facets"], **facets}.items() if v}
-        if reasons is not None:
-            unknown = [r for r in reasons if r not in REASONS]
-            if unknown:
-                raise ValueError(f"unknown reason {unknown[0]!r}")
-            label["reasons"] = [r for r in REASONS if r in reasons]
-        if note is not None:
-            label["note"] = str(note)[:4000]
-        label["updated_at"] = datetime.now(UTC).isoformat(timespec="seconds")
-        self.labels[item_id] = label
-        self._save()
-        return label
+        with self._mutex:
+            if self.locked:
+                raise LockedError("the labels are locked and can no longer be changed")
+            if item_id not in self.ids:
+                raise KeyError(item_id)
+            label = dict(
+                self.labels.get(item_id)
+                or {"decision": None, "top_pick": False, "facets": {}, "reasons": [], "note": ""}
+            )
+            if decision is not None:
+                if decision not in DECISIONS:
+                    raise ValueError(
+                        f"unknown decision {decision!r}; use one of {', '.join(DECISIONS)}"
+                    )
+                label["decision"] = decision
+            if top_pick is not None:
+                if not isinstance(top_pick, bool):
+                    raise ValueError("top_pick must be true or false")
+                label["top_pick"] = top_pick
+            if facets is not None:
+                if not isinstance(facets, dict):
+                    raise ValueError("facets must be an object")
+                for name, value in facets.items():
+                    if name not in FACETS or (value is not None and value not in FACET_VALUES):
+                        raise ValueError(f"unknown facet value {name}={value!r}")
+                label["facets"] = {k: v for k, v in {**label["facets"], **facets}.items() if v}
+            if reasons is not None:
+                if not isinstance(reasons, list):
+                    raise ValueError("reasons must be a list")
+                unknown = [r for r in reasons if r not in REASONS]
+                if unknown:
+                    raise ValueError(f"unknown reason {unknown[0]!r}")
+                label["reasons"] = [r for r in REASONS if r in reasons]
+            if note is not None:
+                if not isinstance(note, str) or len(note) > NOTE_LIMIT:
+                    raise ValueError(f"a note can be at most {NOTE_LIMIT} characters of text")
+                label["note"] = note
+            label["updated_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+            self._save({**self.labels, item_id: label}, self.locked_at)
+            self.labels[item_id] = label
+            return label
 
     def undecided(self) -> list[str]:
         return [i for i in self.ids if not (self.labels.get(i) or {}).get("decision")]
 
     def lock(self) -> None:
         """Freeze the labels. Every paper must have a decision first."""
-        missing = len(self.undecided())
-        if missing:
-            raise ValueError(
-                f"{missing} paper{'s' if missing != 1 else ''} still without a decision"
-            )
-        if not self.locked:
-            self.locked_at = datetime.now(UTC).isoformat(timespec="seconds")
-            self._save()
+        with self._mutex:
+            missing = len(self.undecided())
+            if missing:
+                raise ValueError(
+                    f"{missing} paper{'s' if missing != 1 else ''} still without a decision"
+                )
+            if not self.locked:
+                moment = datetime.now(UTC).isoformat(timespec="seconds")
+                self._save(self.labels, moment)
+                self.locked_at = moment
 
-    def _save(self) -> None:
-        payload = {"version": 1, "locked_at": self.locked_at, "labels": self.labels}
+    def _save(self, labels: dict[str, dict[str, Any]], locked_at: str | None) -> None:
+        payload = {"version": 1, "sample": self.sample, "locked_at": locked_at, "labels": labels}
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_suffix(self.path.suffix + ".tmp")
-        temporary.write_text(json.dumps(payload, indent=1, ensure_ascii=False), encoding="utf-8")
+        # ASCII-only JSON: any text a browser can send is written, whatever it contains.
+        temporary.write_text(json.dumps(payload, indent=1, ensure_ascii=True), encoding="utf-8")
         os.replace(temporary, self.path)  # the old file stays whole if the write is interrupted
 
 
@@ -316,7 +354,21 @@ def make_server(
             self.end_headers()
             self.wfile.write(raw)
 
+        def _foreign(self) -> bool:
+            """True, and answered with 403, when the request was not addressed to this
+            computer by name: a page on another site must not read or change labels."""
+            hosts = {f"{name}:{bound_port[0]}" for name in ("127.0.0.1", "localhost")}
+            origin = self.headers.get("Origin")
+            allowed = self.headers.get("Host") in hosts and (
+                origin is None or origin in {f"http://{host}" for host in hosts}
+            )
+            if not allowed:
+                self._send(HTTPStatus.FORBIDDEN, {"error": "request from another site refused"})
+            return not allowed
+
         def do_GET(self) -> None:  # noqa: N802 - name fixed by http.server
+            if self._foreign():
+                return
             if self.path == "/":
                 self._send(HTTPStatus.OK, _PAGE.read_text(encoding="utf-8"), "text/html")
             elif self.path == "/api/state":
@@ -325,11 +377,7 @@ def make_server(
                 self._send(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
         def do_POST(self) -> None:  # noqa: N802 - name fixed by http.server
-            # Another web page must not be able to post labels to this server.
-            origin = self.headers.get("Origin")
-            own = {f"http://{host}:{bound_port[0]}" for host in ("127.0.0.1", "localhost")}
-            if origin is not None and origin not in own:
-                self._send(HTTPStatus.FORBIDDEN, {"error": "request from another site refused"})
+            if self._foreign():
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -350,12 +398,14 @@ def make_server(
                         reasons=body.get("reasons"),
                         note=body.get("note"),
                     )
-                except PermissionError as error:
+                except LockedError as error:
                     self._send(HTTPStatus.LOCKED, {"error": str(error)})
                 except KeyError as error:
                     self._send(HTTPStatus.BAD_REQUEST, {"error": f"unknown paper {error}"})
                 except (ValueError, AttributeError, TypeError) as error:
                     self._send(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+                except OSError as error:
+                    self._send(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"not saved: {error}"})
                 else:
                     self._send(HTTPStatus.OK, {"label": label, "undecided": len(store.undecided())})
             elif self.path == "/api/lock":
@@ -363,6 +413,8 @@ def make_server(
                     store.lock()
                 except ValueError as error:
                     self._send(HTTPStatus.CONFLICT, {"error": str(error)})
+                except OSError as error:
+                    self._send(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"not saved: {error}"})
                 else:
                     self._send(HTTPStatus.OK, public_state(sample, store, reveal))
             else:
@@ -436,7 +488,11 @@ def _handle(namespace: argparse.Namespace) -> int:
         return 2
     sample = json.loads(namespace.sample.read_text(encoding="utf-8"))["papers"]
     ids = [entry["id"] for entry in sample]
-    store = LabelStore(namespace.labels, ids)
+    try:
+        store = LabelStore(namespace.labels, ids)
+    except ValueError as error:
+        print(f"tnl label: {error}", file=sys.stderr)
+        return 2
     server = make_server(sample, store, load_reveal(RESULTS_DIR, ids), namespace.port)
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     done = len(ids) - len(store.undecided())

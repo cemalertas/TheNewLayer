@@ -5,7 +5,7 @@ Raw outputs of the step 0 measurements, kept so the reports can be checked and t
 | Folder or file | What it holds |
 |---|---|
 | `screen_v0/*.json` | One file per screening run on `../screen_v0.json` (31 runs: stage 1 `_s1`, stage 2 `_s2`, stage 3 `_s3_seed*`). Each has the configuration, the seed, timings, token counts, peak VRAM, the score and every item's verdict and extracted claim. |
-| `screen_v0/bench-stage*.log` | The console log of each stage, in run order. |
+| `screen_v0/stage*-console.txt` | The console log of each stage, in run order. |
 | `e0/*.json` | The ten-item backend measurements (Ollama, Antigravity, Codex). |
 | `probes/*.json` | The last source-endpoint probe run. |
 | `screen_v0_arxiv_source.json` | The arXiv records the 30 known papers and the 136 recent papers were taken from. |
@@ -31,7 +31,7 @@ uv run python bench/analyse.py "bench/results/screen_v0/*.json"
 
 Kept installed: `gemma4:12b-it-q4_K_M`, `qwen3.5:9b-q4_K_M` (and `qwen3:0.6b`, which predates this project).
 
-Removed on 2026-11-30 after the benchmark, 55.5 GB recovered. Exact digests are in `models.json`. To repeat a run, pull by the same name:
+Removed on 2026-11-30 after the benchmark: 58.2 GB by the sizes Ollama lists (the model folder shrank by 54.2 GiB on disk). Exact digests are in `models.json`. To repeat a run, pull by the same name:
 
 | Model | Quantisation | Size |
 |---|---|---|
