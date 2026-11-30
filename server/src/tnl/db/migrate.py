@@ -9,7 +9,6 @@ one ``BEGIN IMMEDIATE`` transaction.
 from __future__ import annotations
 
 import argparse
-import sqlite3
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -73,19 +72,7 @@ def _backup(db: Database, backup_dir: Path, revision: str | None) -> Path:
     backup_dir.mkdir(parents=True, exist_ok=True)
     stamp = utcnow().strftime("%Y%m%dT%H%M%S%fZ")
     target = backup_dir / f"{db.path.stem}-{revision or 'none'}-{stamp}.db"
-    conn = sqlite3.connect(db.path)
-    try:
-        if db.vec_available:  # the copy replays the schema, which names the vec0 module
-            import sqlite_vec
-
-            conn.enable_load_extension(True)
-            try:
-                sqlite_vec.load(conn)
-            finally:
-                conn.enable_load_extension(False)
-        conn.execute("VACUUM INTO ?", (str(target),))
-    finally:
-        conn.close()
+    db.copy_to(target)
     return target
 
 

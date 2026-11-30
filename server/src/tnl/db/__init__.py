@@ -99,6 +99,20 @@ class Database:
             finally:
                 session.close()
 
+    def copy_to(self, target: Path) -> None:
+        """Write a consistent copy of the database to ``target`` (which must not exist).
+
+        Takes the write lock, so no writer runs during the copy; the connection is one of the
+        write engine's, with the pragmas and sqlite-vec already set. ``VACUUM INTO`` cannot run
+        inside a transaction, and none is open on a raw pool connection.
+        """
+        with self._write_lock:
+            raw = self._write_engine.raw_connection()
+            try:
+                raw.driver_connection.execute("VACUUM INTO ?", (str(target),))  # type: ignore[union-attr]
+            finally:
+                raw.close()
+
     def dispose(self) -> None:
         self._write_engine.dispose()
         self._read_engine.dispose()

@@ -149,3 +149,53 @@ async def test_run_db_runs_off_the_loop(tmp_path: Path) -> None:
 
     assert await run_db(insert) == 1
     db.dispose()
+
+
+def test_copy_to_makes_a_consistent_copy_with_the_vec_module(tmp_path: Path) -> None:
+    db = _db(tmp_path)
+    with db.write() as s:
+        s.execute(text("INSERT INTO t (v) VALUES ('kept')"))
+        s.execute(text("CREATE VIRTUAL TABLE vv USING vec0(embedding float[3])"))
+    target = tmp_path / "copy.db"
+    db.copy_to(target)
+    copy = Database(target)
+    with copy.read() as s:
+        assert s.execute(text("SELECT v FROM t")).scalar() == "kept"
+        assert s.execute(text("SELECT count(*) FROM vv")).scalar() == 0  # vec0 table replayed
+    copy.dispose()
+    db.dispose()
+
+
+def test_copy_to_waits_for_the_writer(tmp_path: Path) -> None:
+    db = _db(tmp_path)
+    target = tmp_path / "copy.db"
+    done = threading.Event()
+
+    def copy() -> None:
+        db.copy_to(target)
+        done.set()
+
+    with db.write() as w:
+        w.execute(text("INSERT INTO t (v) VALUES ('pending')"))
+        thread = threading.Thread(target=copy)
+        thread.start()
+        assert not done.wait(0.3)  # the write lock is held
+    assert done.wait(5)
+    thread.join()
+    check = sqlite3.connect(target)
+    try:
+        assert check.execute("SELECT count(*) FROM t").fetchone() == (1,)  # sees the commit
+    finally:
+        check.close()
+    db.dispose()
+
+
+def test_only_the_database_layer_opens_sqlite_connections() -> None:
+    src = Path(__file__).resolve().parents[2] / "src" / "tnl"
+    offenders = [
+        str(p.relative_to(src))
+        for p in src.rglob("*.py")
+        if "sqlite3.connect(" in p.read_text(encoding="utf-8")
+        and p.relative_to(src).as_posix() not in {"db/__init__.py", "smoke.py"}
+    ]
+    assert offenders == []
