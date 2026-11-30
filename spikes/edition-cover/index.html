@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edition cover — visual spike</title>
+<style>
+/* Throwaway prototype. Sample content is invented. No external requests. */
+@property --p { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --q { syntax: "<number>"; inherits: true; initial-value: 1; }
+
+:root {
+  --paper: #f1e6d1; --ink: #12110f; --text: #12110f; --muted: #5f584c;
+  --rule: rgba(18, 17, 15, .82); --hair: rgba(18, 17, 15, .28); --seal: #cf3b1f;
+  --grain: .42;
+  --display: "Segoe UI Black", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #15130f; --ink: #e9dfcb; --text: #e9dfcb; --muted: #a0967f;
+    --rule: rgba(233, 223, 203, .8); --hair: rgba(233, 223, 203, .24); --seal: #de4a2c;
+    --grain: .1;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #15130f; --ink: #e9dfcb; --text: #e9dfcb; --muted: #a0967f;
+  --rule: rgba(233, 223, 203, .8); --hair: rgba(233, 223, 203, .24); --seal: #de4a2c;
+  --grain: .1;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; color: var(--text); font: 17px/1.5 var(--serif); background: var(--paper); }
+/* Paper fibres: one tiled, static noise image. It scrolls with the page. */
+body::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: var(--grain);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .06' numOctaves='4' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23f)'/%3E%3C/svg%3E");
+}
+body { position: relative; }
+main, .cover { position: relative; z-index: 1; }
+.wrap { max-width: 1560px; margin: 0 auto; padding: 0 clamp(16px, 2.6vw, 44px); }
+
+/* ── cover ─────────────────────────────────────────────────────────────── */
+.cover { min-height: 100vh; min-height: 100svh; }
+.stage { position: relative; height: 100vh; height: 100svh; min-height: 560px; overflow: hidden; }
+.stage > canvas, .stage > svg.ink { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage > canvas { opacity: .9; }
+/* Ink thins out before the stage's lower edge, so nothing is cut off in a straight line. */
+.stage > canvas, .stage > svg.ink {
+  -webkit-mask-image: linear-gradient(#000 80%, transparent 99%); mask-image: linear-gradient(#000 80%, transparent 99%);
+}
+svg.ink { color: var(--ink); }
+.bristle {
+  fill: none; stroke: currentColor; stroke-linecap: round;
+  stroke-dasharray: 1 1; stroke-dashoffset: calc((1 - var(--p)) * var(--f, .5));
+}
+.splat { fill: currentColor; opacity: clamp(0, calc((var(--p) - var(--at, 0)) * 9), 1); }
+.blot { fill: currentColor; }
+
+.sheet { position: relative; height: 100%; display: flex; flex-direction: column; }
+.masthead {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+  padding: clamp(12px, 2.2vh, 26px) 0 clamp(8px, 1.4vh, 16px); border-bottom: 2px solid var(--rule);
+  font: 700 clamp(.8rem, 1.5vw, 1.45rem)/1 var(--serif); letter-spacing: .09em; text-transform: uppercase;
+}
+.masthead span:last-child { letter-spacing: .05em; white-space: nowrap; }
+.headline {
+  margin: auto 0; max-width: 11.5ch; position: relative;
+  font: 900 min(9.7vw, 19.5vh)/.9 var(--display); letter-spacing: -.055em;
+  /* A paper-coloured edge keeps letters clear where ink passes behind them. */
+  -webkit-text-stroke: .09em var(--paper); paint-order: stroke fill;
+}
+.seal {
+  display: inline-grid; place-items: center; width: 1.3em; height: 1.3em; margin-left: .35em;
+  background: var(--seal); color: var(--paper); border-radius: .08em; vertical-align: .12em;
+  font: 700 .3em/1 "Yu Mincho", "Hiragino Mincho ProN", "Songti SC", "MS Mincho", serif;
+  letter-spacing: 0; -webkit-text-stroke: 0; transform: rotate(-1.5deg);
+}
+.slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(16px, 3vw, 56px); padding-bottom: clamp(14px, 3.4vh, 44px); }
+.slot .n { font: 700 clamp(1.4rem, 2.7vw, 2.9rem)/1 var(--serif); }
+.slot h3 {
+  margin: .12em 0 .25em; font: 900 clamp(1.05rem, 2.35vw, 2.45rem)/1.02 var(--display); letter-spacing: -.045em;
+  -webkit-text-stroke: .14em var(--paper); paint-order: stroke fill;
+}
+.slot p { margin: 0; color: var(--muted); font-size: clamp(.85rem, 1.25vw, 1.3rem); line-height: 1.3; max-width: 30ch; }
+
+/* Scroll-scrubbed only where the browser supports it and motion is wanted.
+   Everywhere else --p keeps its initial value 1: the finished painting. */
+@keyframes scrub-p { from { --p: 0; } to { --p: 1; } }
+@keyframes scrub-q { from { --q: 0; } to { --q: 1; } }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.calm) .cover { height: 240vh; view-timeline: --cover block; }
+    html:not(.calm) .stage {
+      position: sticky; top: 0;
+      animation: scrub-p linear both; animation-timeline: --cover; animation-range: contain 0% contain 100%;
+    }
+    html:not(.calm) .mark {
+      animation: scrub-q linear both; animation-timeline: view(); animation-range: entry 15% cover 45%;
+    }
+  }
+}
+
+/* ── story spreads ─────────────────────────────────────────────────────── */
+.spread { position: relative; padding: clamp(40px, 9vh, 120px) 0 clamp(32px, 7vh, 90px); border-top: 1px solid var(--hair); }
+.spread:first-of-type { border-top: 0; }
+.mark { filter: url(#dry); position: absolute; right: 0; top: clamp(12px, 3vh, 36px); width: min(46vw, 620px); height: 90px; color: var(--ink); overflow: visible; }
+.mark path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--q)); }
+.spread .n { font: 700 clamp(2.4rem, 5.4vw, 5.6rem)/.9 var(--serif); }
+.spread h2 { margin: .06em 0 .12em; max-width: 17ch; font: 900 clamp(2.1rem, 6.3vw, 6.6rem)/.93 var(--display); letter-spacing: -.055em; }
+.spread .stand { margin: 0 0 1.4em; color: var(--muted); font-size: clamp(1.05rem, 1.9vw, 1.9rem); line-height: 1.25; max-width: 34ch; }
+.cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 72px); align-items: start; }
+.body { columns: 2 18em; column-gap: clamp(18px, 3vw, 48px); font-size: clamp(.98rem, 1.2vw, 1.22rem); }
+.body p { margin: 0 0 .9em; }
+.figs { width: 100%; border-collapse: collapse; border-top: 2px solid var(--rule); font-size: clamp(1rem, 1.5vw, 1.5rem); font-variant-numeric: tabular-nums; }
+.figs td { padding: .5em .3em; border-bottom: 2px solid var(--rule); }
+.figs td:last-child { text-align: right; white-space: nowrap; font-weight: 700; }
+
+/* ── dense list: ink only as small static marks, no motion ─────────────── */
+.radar { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: clamp(16px, 3vw, 48px); padding: clamp(40px, 8vh, 110px) 0 90px; border-top: 2px solid var(--rule); }
+.rail { border-right: 1px solid var(--hair); padding-top: 4.6rem; }
+.rail a { display: block; margin-bottom: 2rem; color: inherit; text-decoration: none; font: 700 .82rem/1 var(--serif); letter-spacing: .2em; text-transform: uppercase; }
+.rail a[aria-current] { text-decoration: underline; text-underline-offset: .5em; text-decoration-thickness: 2px; }
+.radar h2 { display: inline-block; margin: 0 0 .5em; font: 700 clamp(2.4rem, 5vw, 4.4rem)/1 var(--serif); letter-spacing: -.02em; }
+.radar h2 svg { display: block; width: 100%; height: 10px; color: var(--ink); margin-top: 2px; }
+.rows { list-style: none; margin: 0; padding: 0; font-family: var(--sans); }
+.row { display: grid; grid-template-columns: 1.3rem 2.2rem minmax(0, 1fr) 4.5rem 5rem 7rem; gap: 0 .9rem; align-items: center; padding: .62rem 0; border-bottom: 1px solid var(--hair); }
+.row .dot { width: .62rem; height: .62rem; border-radius: 50%; background: var(--ink); justify-self: center; opacity: var(--o, 0); }
+.row .dot.sq { border-radius: 1px; background: var(--seal); opacity: 1; }
+.row .no { color: var(--muted); font-variant-numeric: tabular-nums; }
+.row b { display: block; font-size: 1.08rem; line-height: 1.2; }
+.row small { display: block; color: var(--muted); font-size: .86rem; line-height: 1.3; }
+.row .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note { margin: 2.4rem 0 0; color: var(--muted); font: .82rem/1.4 var(--sans); }
+
+/* ── controls ──────────────────────────────────────────────────────────── */
+.controls { position: fixed; right: 12px; bottom: 12px; z-index: 5; display: flex; gap: 6px; }
+.controls button {
+  font: 600 .78rem/1 var(--sans); letter-spacing: .04em; padding: .6em .8em; cursor: pointer;
+  color: var(--text); background: var(--paper); border: 1.5px solid var(--rule); border-radius: 2px;
+}
+.controls button[aria-pressed="true"] { background: var(--text); color: var(--paper); }
+.controls button:focus-visible { outline: 3px solid var(--seal); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  svg.ink { opacity: .4; }
+  .stage > canvas { opacity: .55; }
+  .slots { padding-bottom: 64px; }
+  .headline { font-size: min(15.5vw, 12.5vh); max-width: 9ch; }
+  .slots { grid-template-columns: 1fr; gap: 8px; }
+  .slot { display: grid; grid-template-columns: 2.2rem 1fr; align-items: baseline; }
+  .slot h3 { margin: 0; font-size: 1.02rem; } .slot h3 br { display: none; }
+  .slot p { display: none; }
+  .cols { grid-template-columns: 1fr; }
+  .mark { width: 70vw; }
+  .radar { grid-template-columns: 1fr; }
+  .rail { display: flex; gap: 1.1rem; flex-wrap: wrap; border-right: 0; padding-top: 0; }
+  .rail a { margin: 0; letter-spacing: .12em; }
+  .row { grid-template-columns: 1rem 1.8rem minmax(0, 1fr) 3.4rem; }
+  .row .num ~ .num { display: none; }
+}
+</style>
+</head>
+<body>
+
+<section class="cover" id="cover" aria-label="Edition cover">
+  <div class="stage">
+    <canvas id="wash" aria-hidden="true"></canvas>
+    <svg class="ink" id="ink" viewBox="0 0 1600 1000" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
+      <defs>
+        <filter id="wet" x="-20%" y="-20%" width="140%" height="140%">
+          <feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="3" seed="7" result="n"/>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="70" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+        <filter id="dry" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="3" result="n"/>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="10" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+      </defs>
+      <g id="blots" filter="url(#wet)"></g>
+      <g id="strokes" filter="url(#dry)"></g>
+      <g id="splats"></g>
+    </svg>
+    <div class="wrap sheet">
+      <header class="masthead"><span>The Edition</span><span>30 Nov 2026 — No. 1</span></header>
+      <h1 class="headline">A radio that listens on nanowatts<span class="seal" aria-hidden="true">版</span></h1>
+      <div class="slots">
+        <div class="slot"><div class="n">01</div><div><h3>The tiny receiver<br> with a giant reach</h3><p>A wake-up radio that waits for years on a coin cell.</p></div></div>
+        <div class="slot"><div class="n">02</div><div><h3>How less power<br> hears more</h3><p>Trading bandwidth for sensitivity, measured on silicon.</p></div></div>
+        <div class="slot"><div class="n">03</div><div><h3>A quieter network<br> for a noisier world</h3><p>What changes when every node can sleep.</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main class="wrap">
+  <article class="spread">
+    <svg class="mark" viewBox="0 0 620 90" preserveAspectRatio="none" aria-hidden="true">
+      <path pathLength="1" stroke-width="15" opacity=".8" d="M612,10 C470,22 300,44 30,78"/>
+      <path pathLength="1" stroke-width="6" opacity=".45" d="M616,26 C480,36 320,56 90,84"/>
+      <path pathLength="1" stroke-width="3" opacity=".6" d="M600,3 C450,12 280,30 60,60"/>
+    </svg>
+    <div class="n">01</div>
+    <h2>The tiny receiver with a giant reach<span class="seal" aria-hidden="true">版</span></h2>
+    <p class="stand">A wake-up receiver that draws less than a watch crystal and still answers across a warehouse.</p>
+    <div class="cols">
+      <div class="body">
+        <p>Most of a sensor's life is spent listening for a message that rarely comes. The main radio is the largest item in its power budget even when nothing is said.</p>
+        <p>This design keeps a second, far simpler receiver awake in its place. It detects one pattern and nothing else, then switches the main radio on.</p>
+        <p>The claim that matters is the pairing: standby power in nanowatts with sensitivity that used to cost a thousand times more.</p>
+        <p>What it does not show yet is behaviour next to a busy Wi-Fi access point. That is the first test worth running.</p>
+      </div>
+      <table class="figs">
+        <tr><td>Standby power</td><td>38 nW</td></tr>
+        <tr><td>Frequency</td><td>2.4 GHz</td></tr>
+        <tr><td>Sensitivity</td><td>−71 dBm</td></tr>
+      </table>
+    </div>
+  </article>
+
+  <article class="spread">
+    <svg class="mark" viewBox="0 0 620 90" preserveAspectRatio="none" aria-hidden="true">
+      <path pathLength="1" stroke-width="11" opacity=".75" d="M610,60 C440,20 250,18 40,50"/>
+      <path pathLength="1" stroke-width="4" opacity=".5" d="M616,74 C450,38 270,34 110,58"/>
+    </svg>
+    <div class="n">02</div>
+    <h2>How less power hears more</h2>
+    <p class="stand">A meter-reading model that fits in two megabytes and runs on a part that costs under a dollar.</p>
+    <div class="cols">
+      <div class="body">
+        <p>Reading an analogue dial with a camera has needed a phone-class processor. The work here removes that need by changing what is asked of the model.</p>
+        <p>It locates the needle first, at very low resolution, and only then reads the digits it points to.</p>
+        <p>Accuracy holds in the lab set. Field glare and dirty glass are not in the data.</p>
+      </div>
+      <table class="figs">
+        <tr><td>Model size</td><td>1.9 MB</td></tr>
+        <tr><td>Energy per read</td><td>4.2 mJ</td></tr>
+        <tr><td>Part cost</td><td>$0.84</td></tr>
+      </table>
+    </div>
+  </article>
+
+  <article class="spread">
+    <svg class="mark" viewBox="0 0 620 90" preserveAspectRatio="none" aria-hidden="true">
+      <path pathLength="1" stroke-width="13" opacity=".8" d="M604,22 C500,70 300,74 60,30"/>
+      <path pathLength="1" stroke-width="3" opacity=".55" d="M612,8 C500,52 320,60 130,22"/>
+    </svg>
+    <div class="n">03</div>
+    <h2>A quieter network for a noisier world</h2>
+    <p class="stand">A mesh schedule that lets every node sleep, and still delivers inside a second.</p>
+    <div class="cols">
+      <div class="body">
+        <p>Mesh networks keep relays awake so that messages can pass. That is why relays need mains power.</p>
+        <p>With a wake-up receiver in each node the relay can sleep as well. The schedule becomes a chain of short wake calls.</p>
+        <p>The result is a simulation of two hundred nodes. No hardware network has been built.</p>
+      </div>
+      <table class="figs">
+        <tr><td>Median delay</td><td>0.7 s</td></tr>
+        <tr><td>Relay duty cycle</td><td>0.3%</td></tr>
+        <tr><td>Evidence</td><td>simulated</td></tr>
+      </table>
+    </div>
+  </article>
+
+  <section class="radar" aria-label="Radar">
+    <nav class="rail" aria-label="Sections">
+      <a href="#" aria-current="page">Radar</a><a href="#">Problems</a><a href="#">Matches</a><a href="#">Lab</a><a href="#">Sources</a>
+    </nav>
+    <div>
+      <h2>Radar<svg viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M2,5 C40,2 120,3 198,4 L170,7 C110,8 50,8 4,7 Z" fill="currentColor"/></svg></h2>
+      <ol class="rows" id="rows"></ol>
+      <p class="note">Sample content, invented for this prototype. No figure on this page is a real measurement.</p>
+    </div>
+  </section>
+</main>
+
+<div class="controls">
+  <button id="calm" type="button" aria-pressed="false">Calm</button>
+  <button id="theme" type="button">Theme: auto</button>
+</div>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (name, attrs, parent) => {
+    const node = document.createElementNS(NS, name);
+    for (const key in attrs) node.setAttribute(key, attrs[key]);
+    parent.appendChild(node);
+    return node;
+  };
+  const prng = (seed) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  // The part of a cubic Bézier between t0 and t1, as a new cubic.
+  const part = (c, t0, t1) => {
+    const split = (q, t) => {
+      const ab = lerp(q[0], q[1], t), bc = lerp(q[1], q[2], t), cd = lerp(q[2], q[3], t);
+      const abc = lerp(ab, bc, t), bcd = lerp(bc, cd, t), mid = lerp(abc, bcd, t);
+      return [[q[0], ab, abc, mid], [mid, bcd, cd, q[3]]];
+    };
+    const tail = split(c, t0)[1];
+    return split(tail, (t1 - t0) / (1 - t0))[0];
+  };
+
+  // ── brush strokes: many bristles, each drawn by the same scroll progress ──
+  const STROKES = [
+    { line: [[1660, 170], [1310, 250], [930, 440], [500, 700]], half: 78, count: 96, seed: 11, blot: [1500, 235, 105] },
+    { line: [[1680, 440], [1420, 510], [1180, 640], [790, 800]], half: 56, count: 70, seed: 29, blot: [1575, 495, 80] },
+  ];
+  const strokes = document.getElementById("strokes");
+  const blots = document.getElementById("blots");
+  const splats = document.getElementById("splats");
+  for (const s of STROKES) {
+    const rnd = prng(s.seed);
+    const [a, , , d] = s.line;
+    const len = Math.hypot(d[0] - a[0], d[1] - a[1]);
+    const normal = [-(d[1] - a[1]) / len, (d[0] - a[0]) / len];
+    for (let i = 0; i < s.count; i++) {
+      const centre = (rnd() + rnd() + rnd()) / 3 - 0.5; // bunch bristles toward the middle
+      const off = centre * 2.6 * s.half;
+      const edge = Math.min(1, Math.abs(off) / s.half);
+      const wobble = () => (rnd() - 0.5) * 26;
+      const line = s.line.map((pt, k) => [
+        pt[0] + normal[0] * off * (k === 3 ? 0.55 : 1) + (k ? wobble() : 0),
+        pt[1] + normal[1] * off * (k === 3 ? 0.55 : 1) + (k ? wobble() : 0),
+      ]);
+      const end = 1 - edge * 0.3 * rnd() - rnd() * 0.12; // outer bristles run dry sooner
+      const c = part(line, rnd() * 0.05, Math.max(0.5, end));
+      const path = el("path", {
+        class: "bristle", pathLength: 1,
+        d: `M${c[0]} C${c[1]} ${c[2]} ${c[3]}`,
+        "stroke-width": (1.2 + rnd() * rnd() * 17 * (1 - edge * 0.7)).toFixed(1),
+        opacity: (0.3 + rnd() * 0.7).toFixed(2),
+      }, strokes);
+      path.style.setProperty("--f", (0.4 + rnd() * 0.2).toFixed(3));
+    }
+    const [bx, by, br] = s.blot;
+    for (let i = 0; i < 16; i++) {
+      el("circle", { class: "blot", cx: bx + (rnd() - 0.35) * br * 2.2, cy: by + (rnd() - 0.5) * br * 1.1, r: br * (0.22 + rnd() * 0.42) }, blots);
+    }
+    for (let i = 0; i < 9; i++) {
+      const t = 0.12 + rnd() * 0.75;
+      const at = lerp(lerp(s.line[0], s.line[3], t), [s.line[1][0], s.line[2][1]], 0.25);
+      const side = (rnd() < 0.5 ? -1 : 1) * (s.half * 1.2 + rnd() * 120);
+      const dot = el("circle", { class: "splat", cx: at[0] + normal[0] * side, cy: at[1] + normal[1] * side, r: (1.5 + rnd() * rnd() * 9).toFixed(1) }, splats);
+      dot.style.setProperty("--at", Math.max(0, (t - 0.45) / 0.6).toFixed(2));
+    }
+  }
+
+  // ── dense list rows ──
+  const ROWS = [
+    ["Wake-up receiver at 38 nW standby", "Measured on silicon; code not released.", "1000x", "38 nW", "2026-11-27", 1],
+    ["Dial reading in 1.9 MB on a sub-dollar part", "Lab data only; no field glare.", "6.4x", "4.2 mJ", "2026-11-26", 0],
+    ["Sleeping-relay mesh schedule", "Simulated, 200 nodes.", "3.1x", "0.3%", "2026-11-26", .35],
+    ["Printed strain gauge on recycled PET", "One lab, 40 samples.", "2.2x", "$0.03", "2026-11-25", 0],
+    ["Bit-serial multiplier for always-on audio", "FPGA prototype with measurements.", "4.7x", "11 µW", "2026-11-25", .7],
+    ["Capacitive soil probe without calibration", "Field trial, one season.", "–", "$1.90", "2026-11-24", 0],
+    ["Module with modular radio approval", "Datasheet and filing agree.", "–", "$2.40", "2026-11-24", "sq"],
+    ["On-device keyword model, 14 kB", "Open weights, permissive licence.", "5.0x", "14 kB", "2026-11-23", 0],
+    ["Energy harvesting from pipe vibration", "Bench rig, steady flow only.", "1.8x", "210 µW", "2026-11-22", 1],
+    ["Thread border router on one chip", "Vendor release, production status.", "–", "$3.10", "2026-11-21", 0],
+    ["Sub-GHz ranging to 30 cm", "Outdoor line of sight.", "3.3x", "30 cm", "2026-11-20", 0],
+    ["Battery-free door sensor, 12 m range", "Prototype, ten units.", "2.6x", "0 mAh", "2026-11-19", .35],
+  ];
+  document.getElementById("rows").innerHTML = ROWS.map((r, i) => {
+    const dot = r[5] === "sq" ? '<span class="dot sq"></span>' : `<span class="dot" style="--o:${r[5]}"></span>`;
+    return `<li class="row">${dot}<span class="no">${String(i + 1).padStart(2, "0")}</span>` +
+      `<span><b>${r[0]}</b><small>${r[1]}</small></span>` +
+      `<span class="num">${r[2]}</span><span class="num">${r[3]}</span><span class="num date">${r[4]}</span></li>`;
+  }).join("");
+
+  // ── WebGL ink wash: a noise field crossed by a threshold that the scroll moves ──
+  const canvas = document.getElementById("wash");
+  const cover = document.getElementById("cover");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const scrubs = () => CSS.supports("animation-timeline: view()") && !reduced.matches && !root.classList.contains("calm");
+  const gl = canvas.getContext("webgl", { premultipliedAlpha: true, antialias: false });
+  let draw = () => {};
+  if (gl) {
+    const compile = (type, source) => {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      return shader;
+    };
+    const program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, `
+      precision mediump float;
+      uniform vec2 u_res; uniform float u_p; uniform vec3 u_ink;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+        return mix(mix(hash(i), hash(i+vec2(1.,0.)), f.x), mix(hash(i+vec2(0.,1.)), hash(i+vec2(1.,1.)), f.x), f.y); }
+      float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a*noise(p); p = p*2.03 + 17.; a *= .5; } return s; }
+      float band(vec2 q, vec2 A, vec2 B, float w0, float w1, float seed){
+        vec2 ab = B - A; float t = clamp(dot(q-A, ab)/dot(ab, ab), 0., 1.);
+        float d = length(q - (A + ab*t));
+        vec2 dir = normalize(ab), nrm = vec2(-dir.y, dir.x);
+        float streak = fbm(vec2(dot(q, dir)*2.4, dot(q, nrm)*30.) + seed);
+        float cloud = fbm(q*3.2 + seed);
+        float body = 1. - smoothstep(0., mix(w0, w1, t), d);
+        float front = u_p*1.2 - .05;
+        float reach = 1. - smoothstep(front - .3, front, t + (cloud - .5)*.3);
+        float thr = mix(.74, .46, u_p);
+        float edge = smoothstep(0., .35, body);
+        return smoothstep(thr, thr + .16, streak*.7 + cloud*.42 + body*.12) * reach * edge;
+      }
+      void main(){
+        vec2 uv = gl_FragCoord.xy / u_res; uv.y = 1. - uv.y;
+        float asp = u_res.x / u_res.y; vec2 q = vec2(uv.x*asp, uv.y);
+        float a = band(q, vec2(asp*1.04, .05), vec2(asp*.10, .95), .24, .07, 3.)
+                + band(q, vec2(asp*1.05, .36), vec2(asp*.30, 1.05), .17, .05, 9.);
+        a = clamp(a, 0., 1.) * .34;
+        gl_FragColor = vec4(u_ink*a, a);
+      }`));
+    gl.linkProgram(program);
+    if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const a = gl.getAttribLocation(program, "a");
+      gl.enableVertexAttribArray(a);
+      gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+      const uRes = gl.getUniformLocation(program, "u_res");
+      const uP = gl.getUniformLocation(program, "u_p");
+      const uInk = gl.getUniformLocation(program, "u_ink");
+      let last = "";
+      draw = () => {
+        const scale = Math.min(devicePixelRatio || 1, 1.5);
+        const w = Math.round(canvas.clientWidth * scale), h = Math.round(canvas.clientHeight * scale);
+        const span = cover.offsetHeight - innerHeight;
+        const p = scrubs() && span > 0 ? Math.min(1, Math.max(0, scrollY / span)) : 1;
+        const ink = getComputedStyle(root).getPropertyValue("--ink").trim();
+        const key = [w, h, p.toFixed(4), ink].join();
+        if (key === last) return;
+        last = key;
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        const n = parseInt(ink.slice(1), 16);
+        gl.viewport(0, 0, w, h);
+        gl.uniform2f(uRes, w, h);
+        gl.uniform1f(uP, p);
+        gl.uniform3f(uInk, (n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+    } else {
+      canvas.hidden = true;
+    }
+  } else {
+    canvas.hidden = true; // no WebGL: the SVG strokes carry the cover on their own
+  }
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; draw(); });
+  };
+  addEventListener("scroll", schedule, { passive: true });
+  addEventListener("resize", schedule);
+  reduced.addEventListener("change", schedule);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", schedule);
+
+  // ── controls ──
+  const store = {
+    get: (key) => { try { return localStorage.getItem(key); } catch { return null; } },
+    set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private window */ } },
+  };
+  const calm = document.getElementById("calm");
+  const theme = document.getElementById("theme");
+  const THEMES = ["auto", "light", "dark"];
+  const apply = (calmOn, mode) => {
+    root.classList.toggle("calm", calmOn);
+    calm.setAttribute("aria-pressed", String(calmOn));
+    if (mode === "auto") root.removeAttribute("data-theme"); else root.dataset.theme = mode;
+    theme.textContent = "Theme: " + mode;
+    theme.dataset.mode = mode;
+    schedule();
+  };
+  calm.addEventListener("click", () => {
+    const on = !root.classList.contains("calm");
+    store.set("spike-calm", on ? "1" : "0");
+    apply(on, theme.dataset.mode);
+    if (on) scrollTo(0, 0);
+  });
+  theme.addEventListener("click", () => {
+    const next = THEMES[(THEMES.indexOf(theme.dataset.mode) + 1) % THEMES.length];
+    store.set("spike-theme", next);
+    apply(root.classList.contains("calm"), next);
+  });
+  const saved = store.get("spike-theme");
+  apply(store.get("spike-calm") === "1", THEMES.includes(saved) ? saved : "auto");
+})();
+</script>
+</body>
+</html>
