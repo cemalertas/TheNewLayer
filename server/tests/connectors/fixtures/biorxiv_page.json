@@ -1,0 +1,63 @@
+{
+ "messages": [
+  {
+   "status": "ok",
+   "category": "all",
+   "interval": "2026-11-27:2026-11-30",
+   "cursor": 0,
+   "count": 30,
+   "count_new_papers": "699",
+   "total": "830"
+  }
+ ],
+ "collection": [
+  {
+   "title": "Baseline Predictors of Craving Reduction Following Non-Invasive Neuromodulation: A Computational Modeling Approach",
+   "authors": "Kang, J.; Choi, J.-S.; Jung, Y.-C.; Kim, M.; Park, M.; Kwon, M.; Lee, Y.; Chung, D.; Ahn, W.-Y.",
+   "author_corresponding": "Woo-Young Ahn",
+   "author_corresponding_institution": "Department of Psychology, Seoul National University, Seoul 08826, Republic of Korea; Department of Brain and Cognitive Sciences, Seoul National University, Seou",
+   "doi": "10.64898/2026.11.18.767490",
+   "date": "2026-11-27",
+   "version": "2",
+   "type": "new results",
+   "license": "cc_by",
+   "category": "neuroscience",
+   "jatsxml": "https://www.biorxiv.org/content/early/2026/11/27/2026.11.18.767490.source.xml",
+   "abstract": "BackgroundAlcohol craving is a clinically relevant symptom with an established neurobiological basis and has emerged as a treatment target. Non-invasive neuromodulation has shown potential for reducing craving, but substantial inter-individual variability in response is a pervasive challenge. This study examined whether baseline computational parameters predicted treatment response following neuromodulation.\n\nMethodsThis secondary analysis of an open-label, randomized trial included 58 individuals with subclinical alcohol use who received transcutaneous auricular vagus nerve stimulation (taVNS), transcranial photobiomodulation (tPBM), or combined taVNS + tPBM for five weeks. Baseline computational measures from Delay Discounting, Choice under Risk and Ambiguity, and Loss Aversion Tasks were examined as predictors of treatment response. Elastic net regularization was used to identify markers associated with Reliable Change Index (RCI)-defined responder status, alongside demographic variables, intervention condition, and baseline craving.\n\nResultsOf the 58 participants, 24 were classified as treatment responders. The elastic net model showed a mean test AUC of 0.66 across 1,000 iterations, indicating modest predictive performance. Baseline craving, intervention condition, age, sex, and computational modeling parameters contributed to responder status: Higher loss aversion and lower risk sensitivity were associated with a greater likelihood of responder status.\n\nConclusionsBaseline computational measures, particularly loss aversion and risk sensitivity, may serve as candidate behavioral markers associated with craving reduction following non-invasive neuromodulation. Given the open-label design, these findings represent an initial proof-of-concept. Future sham-controlled studies are needed to determine whether these parameters are associated with stimulation-specific responses or more general susceptibility to behavioral change.\n\nClinical trial registrationThe trial was registered at ClinicalTrials.gov (NCT07071493).",
+   "published": "NA",
+   "server": "bioRxiv"
+  },
+  {
+   "title": "Enhanced KNa1.1 Channel Underlies Cortical Hyperexcitability and Seizure Susceptibility after Traumatic Brain Injury",
+   "authors": "Liu, R.; Sun, L.; Du, L.; Yu, L.; Pei, P.; Guo, X.; Jia, M.; Wang, Q.; Wu, J.",
+   "author_corresponding": "Jianping Wu",
+   "author_corresponding_institution": "Hubei University of Medicine",
+   "doi": "10.1101/2023.10.14.562359",
+   "date": "2026-11-27",
+   "version": "2",
+   "type": "new results",
+   "license": "cc_by",
+   "category": "neuroscience",
+   "jatsxml": "https://www.biorxiv.org/content/early/2026/11/27/2023.10.14.562359.source.xml",
+   "abstract": "Pathogenic variants of the sodium-activated potassium channel KNa1.1 have been reported in multiple epileptic disorders. However, whether and how KNa1.1 channel is involved in epileptogenesis after traumatic brain injury (TBI) remains unknown. Firstly, we used behavioral monitoring and EEG recording to examine physiological property, spontaneous seizure activity, and seizure susceptibility after TBI. We explored the changes of KNa1.1 channel following TBI, including changes of subcellular distribution and expression pattern. Meanwhile, we performed patch-clamp recording to detect the neuronal excitability. Furthermore, we built TBI model using kcnt1-/- mice and compared seizure susceptibility and electrophysiological properties with those of wild-type mice. We found severity-dependent seizure susceptibility in different degree of injured mice. Meanwhile, increased neuronal expression of KNa1.1 channel around the lesion was also observed following TBI, accompanied by a reduced firing rate of interneurons and imbalanced excitation and inhibition (E/I). Although the maximum frequency of action potential of kcnt1-/- neurons was increased, kcnt1-/- mice displayed decreased seizure susceptibility to the pentylenetetrazole (PTZ) after TBI. In kcnt1-/- mice, TBI did not significantly alter afterhyperpolarization amplitude or action-potential firing frequency in pyramidal neurons or interneurons; although the frequencies of both sEPSCs and sIPSCs increased, the E/I ratio remained unchanged. Taken together, this study suggests that enhancedKNa1.1 expression after TBI contributes to disputed E/I balance and seizure susceptibility, and that KNa1.1 might be a potential therapeutic target for reducing seizure susceptibility after TBI.",
+   "published": "NA",
+   "server": "bioRxiv"
+  },
+  {
+   "title": "EpiState-T for representing epigenetic states across time",
+   "authors": "Choi, J. S.; Choi, J. I.",
+   "author_corresponding": "Jade Sunghyeok Choi",
+   "author_corresponding_institution": "Pherogent.ai",
+   "doi": "10.64898/2026.11.12.766055",
+   "date": "2026-11-27",
+   "version": "1",
+   "type": "new results",
+   "license": "cc_by_nc_nd",
+   "category": "bioinformatics",
+   "jatsxml": "https://www.biorxiv.org/content/early/2026/11/27/2026.11.12.766055.source.xml",
+   "abstract": "Epigenetic information is central to cellular identity, aging and rejuvenation. Unlike the relatively stable genomic sequence shared by most somatic cells, epigenetic states vary across cells and time, making their dynamics difficult to reconstruct from sparse experimental measurements. We introduce EpiState-T, the Temporal Epigenetic State Tensor, to represent selected epigenetic states across intervals and distinguish an observed trajectory from the use of a retained record. In a ten-cell simulation, an explicit reader can act on each cells surviving baseline record. Across 500 paired simulations, mean final distance to the cells own baseline was 0.736 with reading disabled, 0.182 with correctly assigned records and 0.402 with reassigned records. These differences follow from the specified reader. We separately applied the observation and transition tensors to 859,151 CpGs measured in three donor-associated fibroblast cultures before, during and after transient reprogramming. Among sites ending within 0.05 methylation units of baseline, 9.75-15.72% had first departed in treated cultures, compared with 5.37-9.91% in matched mock cultures. The intermediate measurement therefore distinguishes paths that an endpoint comparison merges. These are paths of population measurements: the human data do not track individual cells or establish that cells read a historical record. EpiState-T provides an initial mathematical framework for investigating temporal epigenetic information while keeping state representation, observed change and proposed biological mechanisms distinct.",
+   "published": "NA",
+   "server": "bioRxiv"
+  }
+ ]
+}

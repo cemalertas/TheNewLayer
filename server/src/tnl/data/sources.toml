@@ -37,6 +37,8 @@ role = "technology"
 connector = "hf_daily_papers"
 interval_hours = 6
 hosts = ["huggingface.co"]
+note = "dated listing: the date parameter is honoured (checked 2026-12-01); each run re-reads three days before its cursor"
+# Optional: first_lookback_days (default 7).
 
 [[source]]
 key = "biorxiv"
@@ -45,6 +47,7 @@ role = "technology"
 connector = "biorxiv"
 interval_hours = 12
 hosts = ["api.biorxiv.org", "www.biorxiv.org"]
+# One connector, two rows: server is "biorxiv" or "medrxiv". Optional: first_lookback_days (default 7).
 [source.config]
 server = "biorxiv"
 

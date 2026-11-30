@@ -1,0 +1,769 @@
+[
+ {
+  "paper": {
+   "id": "2611.34051",
+   "authors": [
+    {
+     "_id": "6b08edc151a3cf3678af3834",
+     "name": "Xichong Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af3835",
+     "name": "Xixuan Hao",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af3836",
+     "name": "Zhichen Liu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af3837",
+     "name": "Le Zhou",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af3838",
+     "name": "Zeyu Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af3839",
+     "name": "Boyu Chen",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af383a",
+     "name": "Mingfei Lu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af383b",
+     "name": "Zehao Lin",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af383c",
+     "name": "Bo Tang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af383d",
+     "name": "Yonggang Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af383e",
+     "name": "Linyun Liu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af383f",
+     "name": "Feiyu Xiong",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af3840",
+     "name": "Jianlin Su",
+     "hidden": false
+    },
+    {
+     "_id": "6b08edc151a3cf3678af3841",
+     "name": "Zhiyu Li",
+     "hidden": false
+    }
+   ],
+   "publishedAt": "2026-11-25T00:00:00.000Z",
+   "submittedOnDailyAt": "2026-11-27T00:00:00.000Z",
+   "title": "Stable Gated DeltaNet-2: Understanding and Mitigating Recurrent State Instability",
+   "submittedOnDailyBy": {
+    "_id": "6961488e27354abbd898529c",
+    "avatarUrl": "/avatars/96fc0316b9c44cd9583a94b30652bb29.svg",
+    "isPro": false,
+    "fullname": "Xichong Zhang",
+    "user": "astarkkk",
+    "type": "user",
+    "name": "astarkkk"
+   },
+   "summary": "Linear attention offers an efficient solution for long-sequence modeling via linear complexity and fixed-size recurrent states. Gated DeltaNet-2 (GDN-2) introduces independent channel-wise control over erasure and writing, enhancing state-update expressiveness and in-context retrieval, yet it suffers from training failures during long-context training. We trace these failures to the asymmetry between reading and modification directions during erasure, which yields non-normal erase operators whose directional gains accumulate across tokens, triggering exponential state growth even without new writes. To resolve this, we propose , employing symmetric erasure to ensure non-expansive state propagation and decay-regulated residual writing to preserve writing flexibility. Theoretically, we establish an O(T) upper bound on recurrent state growth while retaining chunkwise parallel computation. Experiments on ~1.6B parameter models show that  achieves stable training alongside improved long-context retrieval. Compared to GDN-2, it boosts the 128K average RULER score by 6.80 points in the recurrent setting and average accuracy across nine downstream tasks by 0.62 points in the hybrid setting.",
+   "upvotes": 146,
+   "discussionId": "6b08edc151a3cf3678af3842"
+  },
+  "publishedAt": "2026-11-24T19:00:00.000Z",
+  "title": "Stable Gated DeltaNet-2: Understanding and Mitigating Recurrent State Instability",
+  "summary": "Linear attention offers an efficient solution for long-sequence modeling via linear complexity and fixed-size recurrent states. Gated DeltaNet-2 (GDN-2) introduces independent channel-wise control over erasure and writing, enhancing state-update expressiveness and in-context retrieval, yet it suffers from training failures during long-context training. We trace these failures to the asymmetry between reading and modification directions during erasure, which yields non-normal erase operators whose directional gains accumulate across tokens, triggering exponential state growth even without new writes. To resolve this, we propose , employing symmetric erasure to ensure non-expansive state propagation and decay-regulated residual writing to preserve writing flexibility. Theoretically, we establish an O(T) upper bound on recurrent state growth while retaining chunkwise parallel computation. Experiments on ~1.6B parameter models show that  achieves stable training alongside improved long-context retrieval. Compared to GDN-2, it boosts the 128K average RULER score by 6.80 points in the recurrent setting and average accuracy across nine downstream tasks by 0.62 points in the hybrid setting.",
+  "thumbnail": "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2611.34051.png",
+  "numComments": 4,
+  "submittedBy": {
+   "_id": "6961488e27354abbd898529c",
+   "avatarUrl": "/avatars/96fc0316b9c44cd9583a94b30652bb29.svg",
+   "fullname": "Xichong Zhang",
+   "name": "astarkkk",
+   "type": "user",
+   "isPro": false,
+   "isHf": false,
+   "isHfAdmin": false,
+   "isMod": false,
+   "followerCount": 6,
+   "isUserFollowing": false
+  },
+  "isAuthorParticipating": false
+ },
+ {
+  "paper": {
+   "id": "2611.34232",
+   "authors": [
+    {
+     "_id": "6b08faa751a3cf3678af38b2",
+     "name": "Hui Shen",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38b3",
+     "name": "Yunta Hsieh",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38b4",
+     "name": "Jianing Ma",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38b5",
+     "name": "Zhuoran Yin",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38b6",
+     "user": {
+      "_id": "6af0142cdda71fc09f5ad23b",
+      "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/noauth/wxSniU0TRukKWExyGFZ9F.jpeg",
+      "isPro": false,
+      "fullname": "Zhuhan Bao",
+      "user": "Zhuhan",
+      "type": "user",
+      "name": "Zhuhan"
+     },
+     "name": "Zhuhan Bao",
+     "status": "claimed_verified",
+     "statusLastChangedAt": "2026-11-27T08:45:04.935Z",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38b7",
+     "name": "Ziyuan Liu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38b8",
+     "name": "Qi Han",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38b9",
+     "name": "Xiuqi Xu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38ba",
+     "name": "Xianbang Wang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38bb",
+     "name": "Wenhao Chai",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38bc",
+     "name": "Sihan Xu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38bd",
+     "name": "Chenyang Zhao",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38be",
+     "name": "Yanheng Shang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38bf",
+     "name": "Dongfu Jiang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38c0",
+     "user": {
+      "_id": "6798004722990ae89b9bc4a3",
+      "avatarUrl": "/avatars/7fbb9447df88bcef33c13dd9ee01b9e3.svg",
+      "isPro": false,
+      "fullname": "ruisun",
+      "user": "Glhfx",
+      "type": "user",
+      "name": "Glhfx"
+     },
+     "name": "Rui Sun",
+     "status": "claimed_verified",
+     "statusLastChangedAt": "2026-11-30T08:45:05.114Z",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38c1",
+     "name": "Xingzhi Li",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38c2",
+     "name": "Chenqi Yin",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38c3",
+     "name": "Zesen Zhao",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38c4",
+     "name": "Boyuan Zheng",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38c5",
+     "name": "Jisen Li",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38c6",
+     "name": "Xiaoxia Wu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38c7",
+     "name": "Ruoyan Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38c8",
+     "name": "Ruiyao Liu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38c9",
+     "name": "Jing Xiong",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38ca",
+     "name": "He Xiao",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38cb",
+     "name": "Nan Zheng",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38cc",
+     "name": "Hangxiang Chen",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38cd",
+     "name": "Shengyang Tao",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38ce",
+     "name": "Deyang Luorong",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38cf",
+     "name": "Yifeng Liu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38d0",
+     "name": "Jingxuan Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38d1",
+     "name": "Chaofan Tao",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38d2",
+     "name": "Yuren Wang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38d3",
+     "name": "Jiaqi Mo",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38d4",
+     "name": "Rui Hu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38d5",
+     "name": "Xing Wei",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38d6",
+     "name": "Xiaofeng Liu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38d7",
+     "name": "Xin Xu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38d8",
+     "user": {
+      "_id": "6b0d5907b171a710c0c74368",
+      "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/noauth/nBQGvizqv3c5XN4LE2rdE.jpeg",
+      "isPro": false,
+      "fullname": "Han Wu",
+      "user": "hwhahaha",
+      "type": "user",
+      "name": "hwhahaha"
+     },
+     "name": "Han Wu",
+     "status": "claimed_verified",
+     "statusLastChangedAt": "2026-11-30T16:45:05.698Z",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38d9",
+     "name": "Mengyao Wen",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38da",
+     "name": "Guobin Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38db",
+     "name": "Shatong Zhu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38dc",
+     "name": "Hei Ting Una Chan",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38dd",
+     "name": "Sicheng Chen",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38de",
+     "name": "Kai Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38df",
+     "name": "Mengkang Hu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38e0",
+     "name": "Zhongwei Wan",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38e1",
+     "name": "Xin Wang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38e2",
+     "name": "Chuanyang Zheng",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38e3",
+     "name": "Ziheng Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38e4",
+     "name": "Hengyuan Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38e5",
+     "user": {
+      "_id": "655b4f5cc11dee7f7e882a0c",
+      "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/655b4f5cc11dee7f7e882a0c/4GaAC5Qt55eYlbNRJpVD5.png",
+      "isPro": false,
+      "fullname": "zunhaisu",
+      "user": "zunhai",
+      "type": "user",
+      "name": "zunhai"
+     },
+     "name": "Zunhai Su",
+     "status": "claimed_verified",
+     "statusLastChangedAt": "2026-11-27T08:45:04.927Z",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38e6",
+     "name": "Kanzhi Cheng",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38e7",
+     "name": "Dehan Kong",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38e8",
+     "name": "Yian Wang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38e9",
+     "name": "Hanrong Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38ea",
+     "name": "Jiawei Lu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38eb",
+     "name": "Yifan Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38ec",
+     "name": "Junnan Li",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38ed",
+     "name": "Changyi Yang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38ee",
+     "name": "Jintao Qu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38ef",
+     "name": "Wenyao Gao",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38f0",
+     "name": "Jiaxuan Luo",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38f1",
+     "name": "Jiaxin Deng",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38f2",
+     "name": "Yuhao Chen",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38f3",
+     "name": "Xuesong Ye",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38f4",
+     "name": "Jingwen Gu",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38f5",
+     "name": "Yichi Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38f6",
+     "name": "Qun Lou",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38f7",
+     "name": "Shen Yan",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38f8",
+     "name": "Ben Athiwaratkun",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38f9",
+     "name": "Qiushi Sun",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38fa",
+     "name": "Mi Zhang",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38fb",
+     "name": "Ping Luo",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38fc",
+     "name": "Wenhu Chen",
+     "hidden": false
+    },
+    {
+     "_id": "6b08faa751a3cf3678af38fd",
+     "name": "Ngai Wong",
+     "hidden": false
+    }
+   ],
+   "publishedAt": "2026-11-25T00:00:00.000Z",
+   "submittedOnDailyAt": "2026-11-27T00:00:00.000Z",
+   "title": "OS-Omni: Benchmarking Generalist Computer-Using Agents on Long-Horizon Workflows Across Platforms",
+   "submittedOnDailyBy": {
+    "_id": "640feb91b0ee289c8583dd59",
+    "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/640feb91b0ee289c8583dd59/CA4UZj2mEsJO2UR0NnN5H.jpeg",
+    "isPro": false,
+    "fullname": "Hui Shen",
+    "user": "Cloudriver",
+    "type": "user",
+    "name": "Cloudriver"
+   },
+   "summary": "Computer-using agents are increasingly expected to complete realistic user goals rather than isolated GUI actions. However, existing benchmarks typically isolate web, mobile, or desktop environments, leaving it unclear whether a single generalist agent can execute long-horizon workflows that span multiple operating systems and persistent application states. We introduce OS-Omni, a live cross-platform benchmark and execution environment for evaluating computer-using agents across Windows, Ubuntu, macOS, iOS, Android, and Web environments. OS-Omni is released in versioned waves of 300 tasks each; this paper focuses on the first release, v1, which contains 48 tasks per platform and 12 cross-platform workflows that pair a desktop with an Android phone. OS-Omni provides reproducible initialization, platform-specific adapters, trajectory logging, and executable final-state evaluators, and includes controlled service-backed applications for workflows involving account, cart, budget, calendar, message, and other persistent state. Human studies show that OS-Omni tasks require 67.54 interaction steps, substantially exceeding OSWorld references of 15.0 steps. On v1, the strongest evaluated agent, Claude Opus 5.5, reaches 68.5% average success, trailing the 77.3% human reference by 8.8 points; the gap is uneven across platforms, with frontier models exceeding humans on Linux but trailing them by more than 25 points on iOS and macOS. These results indicate that current agents remain far from platform-robust, long-horizon computer use, especially when success requires sustained state tracking and durable final-state changes.",
+   "upvotes": 123,
+   "discussionId": "6b08faa851a3cf3678af38fe",
+   "projectPage": "https://os-copilot.github.io/OS-Omni-Home/",
+   "githubRepo": "https://github.com/OS-Copilot/OS-Omni",
+   "githubRepoAddedBy": "user",
+   "ai_summary": "A live cross-platform benchmark evaluates computer-using agents on long-horizon workflows across Windows, Ubuntu, macOS, iOS, Android, and Web, showing that current agents remain far from platform-robust computer use and trail humans on iOS and macOS.",
+   "ai_keywords": [
+    "computer-using agents",
+    "generalist agent",
+    "long-horizon workflows",
+    "cross-platform benchmark",
+    "execution environment",
+    "platform-specific adapters",
+    "trajectory logging",
+    "executable final-state evaluators",
+    "service-backed applications",
+    "persistent state",
+    "frontier models",
+    "platform-robust",
+    "state tracking",
+    "durable final-state changes"
+   ],
+   "ai_summary_model": "deepseek-ai/DeepSeek-V4.1-Flash",
+   "githubStars": 124,
+   "organization": {
+    "_id": "6a579500cebc5776cd28be99",
+    "name": "touchstone-ai",
+    "fullname": "Touchstone AI",
+    "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/640feb91b0ee289c8583dd59/OgbXQJapponu1atQe7jWp.png"
+   }
+  },
+  "publishedAt": "2026-11-24T19:00:00.000Z",
+  "title": "OS-Omni: Benchmarking Generalist Computer-Using Agents on Long-Horizon Workflows Across Platforms",
+  "summary": "Computer-using agents are increasingly expected to complete realistic user goals rather than isolated GUI actions. However, existing benchmarks typically isolate web, mobile, or desktop environments, leaving it unclear whether a single generalist agent can execute long-horizon workflows that span multiple operating systems and persistent application states. We introduce OS-Omni, a live cross-platform benchmark and execution environment for evaluating computer-using agents across Windows, Ubuntu, macOS, iOS, Android, and Web environments. OS-Omni is released in versioned waves of 300 tasks each; this paper focuses on the first release, v1, which contains 48 tasks per platform and 12 cross-platform workflows that pair a desktop with an Android phone. OS-Omni provides reproducible initialization, platform-specific adapters, trajectory logging, and executable final-state evaluators, and includes controlled service-backed applications for workflows involving account, cart, budget, calendar, message, and other persistent state. Human studies show that OS-Omni tasks require 67.54 interaction steps, substantially exceeding OSWorld references of 15.0 steps. On v1, the strongest evaluated agent, Claude Opus 5.5, reaches 68.5% average success, trailing the 77.3% human reference by 8.8 points; the gap is uneven across platforms, with frontier models exceeding humans on Linux but trailing them by more than 25 points on iOS and macOS. These results indicate that current agents remain far from platform-robust, long-horizon computer use, especially when success requires sustained state tracking and durable final-state changes.",
+  "thumbnail": "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2611.34232.png",
+  "numComments": 4,
+  "submittedBy": {
+   "_id": "640feb91b0ee289c8583dd59",
+   "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/640feb91b0ee289c8583dd59/CA4UZj2mEsJO2UR0NnN5H.jpeg",
+   "fullname": "Hui Shen",
+   "name": "Cloudriver",
+   "type": "user",
+   "isPro": false,
+   "isHf": false,
+   "isHfAdmin": false,
+   "isMod": false,
+   "followerCount": 15,
+   "isUserFollowing": false
+  },
+  "organization": {
+   "_id": "6a579500cebc5776cd28be99",
+   "name": "touchstone-ai",
+   "fullname": "Touchstone AI",
+   "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/640feb91b0ee289c8583dd59/OgbXQJapponu1atQe7jWp.png"
+  },
+  "isAuthorParticipating": false
+ },
+ {
+  "paper": {
+   "id": "2611.34813",
+   "authors": [
+    {
+     "_id": "6b07c9c20a42b5746a881ac6",
+     "user": {
+      "_id": "67f8757be10940947f00a143",
+      "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/67f8757be10940947f00a143/-I4eDFs0uad2DAOvdSYr_.jpeg",
+      "isPro": false,
+      "fullname": "Dezhi Luo",
+      "user": "ihzedoul",
+      "type": "user",
+      "name": "ihzedoul"
+     },
+     "name": "Dezhi Luo",
+     "status": "claimed_verified",
+     "statusLastChangedAt": "2026-11-30T00:45:04.476Z",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881ac7",
+     "name": "Fengyuan Yu",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881ac8",
+     "user": {
+      "_id": "6a71fdbebfc4bd0329aa980e",
+      "avatarUrl": "/avatars/2db14ecf9ad2bce2885ec84058c545d0.svg",
+      "isPro": false,
+      "fullname": "Haotian Zhang",
+      "user": "Gujimaji",
+      "type": "user",
+      "name": "Gujimaji"
+     },
+     "name": "Haotian Zhang",
+     "status": "claimed_verified",
+     "statusLastChangedAt": "2026-11-29T16:45:04.546Z",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881ac9",
+     "name": "Zehong Zhao",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881aca",
+     "name": "Ran Ji",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881acb",
+     "name": "Siyuan An",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881acc",
+     "name": "Huayi Qin",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881acd",
+     "name": "Qingying Gao",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881ace",
+     "name": "Zhongang Cai",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881acf",
+     "name": "Lei Yang",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881ad0",
+     "name": "Ziqi Huang",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881ad1",
+     "name": "Ruisi Wang",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881ad2",
+     "name": "Maijunxian Wang",
+     "hidden": false
+    },
+    {
+     "_id": "6b07c9c20a42b5746a881ad3",
+     "user": {
+      "_id": "6793f65033629a5fa8ae47b5",
+      "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/no-auth/h11aIy3Yuw0kLCil5yeOt.png",
+      "isPro": false,
+      "fullname": "Hokin Deng",
+      "user": "Hokin",
+      "type": "user",
+      "name": "Hokin"
+     },
+     "name": "Hokin Deng",
+     "status": "claimed_verified",
+     "statusLastChangedAt": "2026-11-28T16:45:04.591Z",
+     "hidden": false
+    }
+   ],
+   "publishedAt": "2026-11-25T00:00:00.000Z",
+   "submittedOnDailyAt": "2026-11-27T00:00:00.000Z",
+   "title": "Solve Vision with Code: Coding Agents Are Stronger Visual Reasoners Than Video Models",
+   "submittedOnDailyBy": {
+    "_id": "6793f65033629a5fa8ae47b5",
+    "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/no-auth/h11aIy3Yuw0kLCil5yeOt.png",
+    "isPro": false,
+    "fullname": "Hokin Deng",
+    "user": "Hokin",
+    "type": "user",
+    "name": "Hokin"
+   },
+   "summary": "Video generation models are increasingly evaluated as visual reasoners: given a first frame and a natural-language prompt, can the model produce the video in which the specified task is carried out? The paradigm is considered advantageous because the reasoning is native to the visual medium, unfolding directly in the frames rather than through language or code. Whether this native route is in fact the more reliable path to visual reasoning has not been tested against a symbolic alternative under the same conditions. We therefore pose the same tasks, with identical inputs, output specification and evaluator, to both media: rather than denoising pixels, a coding agent writes a program that renders the answer video, which an unmodified rule-based evaluator scores. On VBVR-Pro-Bench (Xu et al., 2026), a 500-instance suite spanning five cognitive categories with symbolic ground truth, the agent receives the same first frame and prompt as the video model, with no access to ground truth, metadata or generation models, and one attempt per instance. Three closed-model agents (Codex with gpt-6-astra, Claude Code with Fable 5.1 and Gemini CLI with Gemini 3.1 Pro) score 0.923, 0.894 and 0.893, each more than 0.22 above the strongest video model. Among 23 runnable open-weight models, the best, GLM-5, reaches 0.572, above all video models except the RL-trained one. Together, we show that for tasks whose solutions can be computed from a first frame and a prompt, program synthesis is currently a substantially more reliable route to visual reasoning than video generation. We further distinguish depictive programs, which navigate the image to recover a transferable scheme, from propositional programs, which operate on hard-coded values, revealing how visual reasoning unfolds in agent-written programs and what it implies for its nature of reasoning in general.",
+   "upvotes": 73,
+   "discussionId": "6b07c9c20a42b5746a881ad4",
+   "projectPage": "https://solve-vision-with-code.com/",
+   "organization": {
+    "_id": "691d9a1012cc4d473e1c862f",
+    "name": "CarnegieMellonU",
+    "fullname": "Carnegie Mellon University",
+    "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/68e396f2b5bb631e9b2fac9a/6I146aJvxxlRCEbYFFAeQ.png"
+   }
+  },
+  "publishedAt": "2026-11-24T19:00:00.000Z",
+  "title": "Solve Vision with Code: Coding Agents Are Stronger Visual Reasoners Than Video Models",
+  "summary": "Video generation models are increasingly evaluated as visual reasoners: given a first frame and a natural-language prompt, can the model produce the video in which the specified task is carried out? The paradigm is considered advantageous because the reasoning is native to the visual medium, unfolding directly in the frames rather than through language or code. Whether this native route is in fact the more reliable path to visual reasoning has not been tested against a symbolic alternative under the same conditions. We therefore pose the same tasks, with identical inputs, output specification and evaluator, to both media: rather than denoising pixels, a coding agent writes a program that renders the answer video, which an unmodified rule-based evaluator scores. On VBVR-Pro-Bench (Xu et al., 2026), a 500-instance suite spanning five cognitive categories with symbolic ground truth, the agent receives the same first frame and prompt as the video model, with no access to ground truth, metadata or generation models, and one attempt per instance. Three closed-model agents (Codex with gpt-6-astra, Claude Code with Fable 5.1 and Gemini CLI with Gemini 3.1 Pro) score 0.923, 0.894 and 0.893, each more than 0.22 above the strongest video model. Among 23 runnable open-weight models, the best, GLM-5, reaches 0.572, above all video models except the RL-trained one. Together, we show that for tasks whose solutions can be computed from a first frame and a prompt, program synthesis is currently a substantially more reliable route to visual reasoning than video generation. We further distinguish depictive programs, which navigate the image to recover a transferable scheme, from propositional programs, which operate on hard-coded values, revealing how visual reasoning unfolds in agent-written programs and what it implies for its nature of reasoning in general.",
+  "thumbnail": "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2611.34813.png",
+  "numComments": 6,
+  "submittedBy": {
+   "_id": "6793f65033629a5fa8ae47b5",
+   "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/no-auth/h11aIy3Yuw0kLCil5yeOt.png",
+   "fullname": "Hokin Deng",
+   "name": "Hokin",
+   "type": "user",
+   "isPro": false,
+   "isHf": false,
+   "isHfAdmin": false,
+   "isMod": false,
+   "followerCount": 15,
+   "isUserFollowing": false
+  },
+  "organization": {
+   "_id": "691d9a1012cc4d473e1c862f",
+   "name": "CarnegieMellonU",
+   "fullname": "Carnegie Mellon University",
+   "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/68e396f2b5bb631e9b2fac9a/6I146aJvxxlRCEbYFFAeQ.png"
+  },
+  "isAuthorParticipating": true
+ }
+]

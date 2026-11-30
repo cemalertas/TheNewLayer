@@ -1,0 +1,427 @@
+[
+ {
+  "paper": {
+   "id": "2611.35321",
+   "authors": [
+    {
+     "_id": "6b0dfac0becd2691b83760cc",
+     "name": "Peizhen Li",
+     "hidden": false
+    },
+    {
+     "_id": "6b0dfac0becd2691b83760cd",
+     "name": "Zehong Cao",
+     "hidden": false
+    },
+    {
+     "_id": "6b0dfac0becd2691b83760ce",
+     "name": "Yugu Li",
+     "hidden": false
+    },
+    {
+     "_id": "6b0dfac0becd2691b83760cf",
+     "name": "Jianglin Qiao",
+     "hidden": false
+    },
+    {
+     "_id": "6b0dfac0becd2691b83760d0",
+     "name": "Siyi Hu",
+     "hidden": false
+    },
+    {
+     "_id": "6b0dfac0becd2691b83760d1",
+     "name": "Xiao-Ming Wu",
+     "hidden": false
+    },
+    {
+     "_id": "6b0dfac0becd2691b83760d2",
+     "name": "Yang Zhang",
+     "hidden": false
+    }
+   ],
+   "mediaUrls": [
+    "https://cdn-uploads.huggingface.co/production/uploads/656c1739ef1e27e9e3fba955/DB85y5h1Va9LyQQBD4Ql3.png"
+   ],
+   "publishedAt": "2026-11-25T00:00:00.000Z",
+   "submittedOnDailyAt": "2026-11-30T00:00:00.000Z",
+   "title": "Verifying Visual Claims Step by Step for On-Policy Distillation",
+   "submittedOnDailyBy": {
+    "_id": "656c1739ef1e27e9e3fba955",
+    "avatarUrl": "/avatars/76152b1d7efe539e9c6fd5264ec6f81a.svg",
+    "isPro": false,
+    "fullname": "Peizhen Li",
+    "user": "Peizhen",
+    "type": "user",
+    "name": "Peizhen"
+   },
+   "summary": "On-policy distillation (OPD) for vision-language reasoning can transfer a teacher's visual errors to the student. When the teacher misidentifies an object attribute, misinterprets a spatial relation, or misreads a scene, the resulting erroneous claims can become supervision targets for the student's intermediate reasoning steps. Existing vision-based OPD methods reweight or redirect the distillation signal toward image content, leaving individual visual claims in the teacher's reasoning unverified. We propose Visual Verification for On-Policy Distillation (VV-OPD), which checks whether the image supports the visual claims made at each step of the teacher's reasoning. VV-OPD uses the verification results to construct contrastive pairs that train the student policy to favor reasoning steps grounded in visual evidence. Across eight benchmarks, VV-OPD improves over OPD by 6.86 points on mathematical reasoning and 4.37 points on general multimodal reasoning, while reducing step-level visual evidence errors by 3.34 and 2.34 points, respectively. Our findings suggest that step-level visual verification can make distillation more reliable by reducing the propagation of teacher errors while improving the student's final-answer accuracy.",
+   "upvotes": 4,
+   "discussionId": "6b0dfac1becd2691b83760d3",
+   "projectPage": "https://lipzh5.github.io/VV-OPD/",
+   "githubRepo": "https://github.com/lipzh5/VV-OPD",
+   "githubRepoAddedBy": "user",
+   "ai_summary": "Visual Verification for On-Policy Distillation verifies each visual claim in a teacher’s reasoning and uses contrastive pairs to train a student policy, reducing propagated visual errors and improving reasoning accuracy.",
+   "ai_keywords": [
+    "on-policy distillation",
+    "OPD",
+    "vision-language reasoning",
+    "teacher visual errors",
+    "student policy",
+    "visual verification",
+    "VV-OPD",
+    "contrastive pairs",
+    "step-level visual verification",
+    "multimodal reasoning",
+    "vision-based OPD",
+    "distillation signal",
+    "step-level visual evidence errors"
+   ],
+   "ai_summary_model": "deepseek-ai/DeepSeek-V4.1-Flash",
+   "githubStars": 10,
+   "organization": {
+    "_id": "64e0ade31ff253fc8d8a724f",
+    "name": "AdelaideUniversity",
+    "fullname": "Adelaide University",
+    "avatar": "https://www.gravatar.com/avatar/40fb1f69b913bf67626786d213ab8a19?d=retro&size=100"
+   }
+  },
+  "publishedAt": "2026-11-24T19:00:00.000Z",
+  "title": "Verifying Visual Claims Step by Step for On-Policy Distillation",
+  "summary": "On-policy distillation (OPD) for vision-language reasoning can transfer a teacher's visual errors to the student. When the teacher misidentifies an object attribute, misinterprets a spatial relation, or misreads a scene, the resulting erroneous claims can become supervision targets for the student's intermediate reasoning steps. Existing vision-based OPD methods reweight or redirect the distillation signal toward image content, leaving individual visual claims in the teacher's reasoning unverified. We propose Visual Verification for On-Policy Distillation (VV-OPD), which checks whether the image supports the visual claims made at each step of the teacher's reasoning. VV-OPD uses the verification results to construct contrastive pairs that train the student policy to favor reasoning steps grounded in visual evidence. Across eight benchmarks, VV-OPD improves over OPD by 6.86 points on mathematical reasoning and 4.37 points on general multimodal reasoning, while reducing step-level visual evidence errors by 3.34 and 2.34 points, respectively. Our findings suggest that step-level visual verification can make distillation more reliable by reducing the propagation of teacher errors while improving the student's final-answer accuracy.",
+  "mediaUrls": [
+   "https://cdn-uploads.huggingface.co/production/uploads/656c1739ef1e27e9e3fba955/DB85y5h1Va9LyQQBD4Ql3.png"
+  ],
+  "thumbnail": "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2611.35321.png",
+  "numComments": 1,
+  "submittedBy": {
+   "_id": "656c1739ef1e27e9e3fba955",
+   "avatarUrl": "/avatars/76152b1d7efe539e9c6fd5264ec6f81a.svg",
+   "fullname": "Peizhen Li",
+   "name": "Peizhen",
+   "type": "user",
+   "isPro": false,
+   "isHf": false,
+   "isHfAdmin": false,
+   "isMod": false,
+   "isUserFollowing": false
+  },
+  "organization": {
+   "_id": "64e0ade31ff253fc8d8a724f",
+   "name": "AdelaideUniversity",
+   "fullname": "Adelaide University",
+   "avatar": "https://www.gravatar.com/avatar/40fb1f69b913bf67626786d213ab8a19?d=retro&size=100"
+  },
+  "isAuthorParticipating": false
+ },
+ {
+  "paper": {
+   "id": "2611.37957",
+   "authors": [
+    {
+     "_id": "6b0d16abeb603bd10fd37c44",
+     "name": "Sohee Yang",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c45",
+     "name": "Selcuk Gun",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c46",
+     "name": "Nora Kassner",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c47",
+     "name": "Rafael Mosquera-Gómez",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c48",
+     "name": "Minsuk Chang",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c49",
+     "name": "Yennie Jun",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c4a",
+     "name": "Yuan Shangguan",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c4b",
+     "name": "Julie Liu",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c4c",
+     "name": "Idan Heimlich Shtacher",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c4d",
+     "name": "Michele Bevilacqua",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c4e",
+     "name": "Yang Song",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c4f",
+     "name": "Abhijit Rao",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c50",
+     "name": "Sun Jae Lee",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c51",
+     "name": "Eric Zhu",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c52",
+     "name": "Chenmei Li",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c53",
+     "name": "Palak Jain",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c54",
+     "name": "Abhirut Gupta",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c55",
+     "name": "Jifan Zhu",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c56",
+     "name": "Shashi Narayan",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c57",
+     "name": "Stephan Lee",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c58",
+     "name": "Prateek Kolhar",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c59",
+     "name": "Anirudha Rayasam",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c5a",
+     "name": "Xiaowei Li",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c5b",
+     "name": "Kurt Bollacker",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c5c",
+     "name": "Peter Mattson",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c5d",
+     "name": "Mor Geva",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c5e",
+     "name": "Max Bartolo",
+     "hidden": false
+    },
+    {
+     "_id": "6b0d16abeb603bd10fd37c5f",
+     "name": "Sebastian Riedel",
+     "hidden": false
+    }
+   ],
+   "mediaUrls": [
+    "https://cdn-uploads.huggingface.co/production/uploads/606ae0adb579bb0e88515311/itJQvZdB39mo0I_sOgQ9S.qt"
+   ],
+   "publishedAt": "2026-11-27T00:00:00.000Z",
+   "submittedOnDailyAt": "2026-11-30T00:00:00.000Z",
+   "title": "MultiVerse: A Trustworthy Tool-Use Benchmark for Real-World Task Delegation under Harnesses",
+   "submittedOnDailyBy": {
+    "_id": "606ae0adb579bb0e88515311",
+    "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/1617617060380-noauth.jpeg",
+    "isPro": false,
+    "fullname": "Sohee Yang",
+    "user": "soheeyang",
+    "type": "user",
+    "name": "soheeyang"
+   },
+   "summary": "As agents improve, users delegate increasingly complex tasks involving sequences of tool calls across multiple services. These requests are often incomplete or constrained, requiring agents to ask for clarification or follow instructions that change how they ordinarily use tools and communicate. Moreover, users often make requests through end-user harnesses, such as Hermes and OpenClaw, which change how models act. Therefore, a tool-use benchmark for such tasks must use realistic service interfaces, support multi-turn user interaction, assess instruction-based behavioral steering, and compare models across harnesses. Trustworthy evaluation also requires distinguishing agent failures from errors introduced by the infrastructure, harness integrations, user simulators, or verifiers. We present MultiVerse, a benchmark for cross-service delegation that simulates 35 real-world services with 809 tools in a self-contained sandbox. Its tasks include behavioral instructions and multi-turn settings that test whether agents seek missing information from a reticent user simulator. We compare nine proprietary and three open-weight models on the same tasks under one bare harness (a simple loop) and four end-user harnesses. The strongest model-harness pair achieves a mean success rate of 70.0%, compared with 52.4% with an open-weight model. Instruction-following weaknesses differ across constraints and models. Agents struggle to obtain user-held information: in the multi-turn setting, 29.5% of attempts end without the agent consulting the user for information needed to solve the task. No harness is consistently best. On average, end-user harnesses perform nearly identically to the bare harness, despite large gains and losses for particular model-harness-setting combinations. MultiVerse enables the community to reliably test agent improvements in the various aspects that matter in real-world tool use.",
+   "upvotes": 16,
+   "discussionId": "6b0d16abeb603bd10fd37c60",
+   "projectPage": "https://multiverse-benchmark.com/",
+   "githubRepo": "https://github.com/google-deepmind/MultiVerse",
+   "githubRepoAddedBy": "user",
+   "githubStars": 7,
+   "organization": {
+    "_id": "6a2b25b4ec475d46ea5f3775",
+    "name": "GoogleDeepMind",
+    "fullname": "GoogleDeepMind",
+    "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/6a153cb9a34f4d9db4bbbd5e/kDYQdARkY_o_BW_ale87U.png"
+   }
+  },
+  "publishedAt": "2026-11-26T19:00:00.000Z",
+  "title": "MultiVerse: A Trustworthy Tool-Use Benchmark for Real-World Task Delegation under Harnesses",
+  "summary": "As agents improve, users delegate increasingly complex tasks involving sequences of tool calls across multiple services. These requests are often incomplete or constrained, requiring agents to ask for clarification or follow instructions that change how they ordinarily use tools and communicate. Moreover, users often make requests through end-user harnesses, such as Hermes and OpenClaw, which change how models act. Therefore, a tool-use benchmark for such tasks must use realistic service interfaces, support multi-turn user interaction, assess instruction-based behavioral steering, and compare models across harnesses. Trustworthy evaluation also requires distinguishing agent failures from errors introduced by the infrastructure, harness integrations, user simulators, or verifiers. We present MultiVerse, a benchmark for cross-service delegation that simulates 35 real-world services with 809 tools in a self-contained sandbox. Its tasks include behavioral instructions and multi-turn settings that test whether agents seek missing information from a reticent user simulator. We compare nine proprietary and three open-weight models on the same tasks under one bare harness (a simple loop) and four end-user harnesses. The strongest model-harness pair achieves a mean success rate of 70.0%, compared with 52.4% with an open-weight model. Instruction-following weaknesses differ across constraints and models. Agents struggle to obtain user-held information: in the multi-turn setting, 29.5% of attempts end without the agent consulting the user for information needed to solve the task. No harness is consistently best. On average, end-user harnesses perform nearly identically to the bare harness, despite large gains and losses for particular model-harness-setting combinations. MultiVerse enables the community to reliably test agent improvements in the various aspects that matter in real-world tool use.",
+  "mediaUrls": [
+   "https://cdn-uploads.huggingface.co/production/uploads/606ae0adb579bb0e88515311/itJQvZdB39mo0I_sOgQ9S.qt"
+  ],
+  "thumbnail": "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2611.37957.png",
+  "numComments": 3,
+  "submittedBy": {
+   "_id": "606ae0adb579bb0e88515311",
+   "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/1617617060380-noauth.jpeg",
+   "fullname": "Sohee Yang",
+   "name": "soheeyang",
+   "type": "user",
+   "isPro": false,
+   "isHf": false,
+   "isHfAdmin": false,
+   "isMod": false,
+   "followerCount": 5,
+   "isUserFollowing": false
+  },
+  "organization": {
+   "_id": "6a2b25b4ec475d46ea5f3775",
+   "name": "GoogleDeepMind",
+   "fullname": "GoogleDeepMind",
+   "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/6a153cb9a34f4d9db4bbbd5e/kDYQdARkY_o_BW_ale87U.png"
+  },
+  "isAuthorParticipating": false
+ },
+ {
+  "paper": {
+   "id": "2611.26835",
+   "authors": [
+    {
+     "_id": "6b0dd3abbecd2691b837602d",
+     "name": "Amit Dhurandhar",
+     "hidden": false
+    },
+    {
+     "_id": "6b0dd3abbecd2691b837602e",
+     "name": "Vijil Chenthamarakshan",
+     "hidden": false
+    },
+    {
+     "_id": "6b0dd3abbecd2691b837602f",
+     "name": "Karthikeyan Natesan Ramamurthy",
+     "hidden": false
+    },
+    {
+     "_id": "6b0dd3abbecd2691b8376030",
+     "name": "Dennis Wei",
+     "hidden": false
+    },
+    {
+     "_id": "6b0dd3abbecd2691b8376031",
+     "name": "Rahul Nair",
+     "hidden": false
+    }
+   ],
+   "publishedAt": "2026-11-23T00:00:00.000Z",
+   "submittedOnDailyAt": "2026-11-30T00:00:00.000Z",
+   "title": "Non-Expanding Gated Continued Fraction Architecture for Feedforward Layers in Language Models",
+   "submittedOnDailyBy": {
+    "_id": "65d77d5439352e8c0b45b06a",
+    "avatarUrl": "/avatars/a152f72de62c1aa5820d6d70f0ff57ab.svg",
+    "isPro": false,
+    "fullname": "Karthikeyan Natesan Ramamurthy",
+    "user": "nrkarthikeyan",
+    "type": "user",
+    "name": "nrkarthikeyan"
+   },
+   "summary": "Recent work has shown that continued fraction inspired neural architectures (CoFrGeNets) can be highly parameter efficient yet performant for language modeling. In this work, we revisit continued fraction-based channel mixing with the goal of improving its performance and simplifying integration into standard pre-training protocols for language models. We achieve this by two simple yet critical contributions: i) we propose a novel non-expanding gated continued fraction inspired architectural component to replace feedforward layers in established language model architectures that may use vanilla multilayer perceptrons or gated linear units or (vanilla/gated) experts in mixture-of-experts (MoE) type architectures. ii) We propose a way to re-implement divisions -- the non-linearity in these architectures -- in terms of logarithms and exponentials. By experimenting on different language modeling architectures such as GPT-2, Llama-3, Mamba-2 and (nano) Llama-MoE we find that our proposed architecture performs similarly or significantly better than the continued fraction architecture proposed in prior work along with having higher throughput. In addition, our re-implementation of divisions makes training of deeper CoFrGeNets stable without the need for incremental training which was proposed in prior work as a means to stabilize training, but added notable complexity to existing large language model training implementations. Code is available at http://github.com/IBM/CoFrNets",
+   "upvotes": 5,
+   "discussionId": "6b0dd3acbecd2691b8376032",
+   "githubRepo": "https://github.com/IBM/CoFrNets",
+   "githubRepoAddedBy": "user",
+   "ai_summary": "A gated continued fraction channel-mixing component and a logarithmic/exponential implementation of division improve language model performance, throughput, and training stability across several architectures.",
+   "ai_keywords": [
+    "continued fraction inspired neural architectures",
+    "CoFrGeNets",
+    "language modeling",
+    "channel mixing",
+    "pre-training protocols",
+    "non-expanding gated continued fraction inspired architectural component",
+    "feedforward layers",
+    "multilayer perceptrons",
+    "gated linear units",
+    "mixture-of-experts",
+    "MoE",
+    "GPT-2",
+    "Llama-3",
+    "Mamba-2",
+    "Llama-MoE",
+    "divisions",
+    "non-linearity",
+    "logarithms",
+    "exponentials",
+    "incremental training",
+    "large language model training",
+    "training stability",
+    "throughput"
+   ],
+   "ai_summary_model": "deepseek-ai/DeepSeek-V4.1-Flash",
+   "githubStars": 2,
+   "organization": {
+    "_id": "6760ab6c5c9a8ea8370ab95b",
+    "name": "ibm-research",
+    "fullname": "IBM Research",
+    "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/637bfdf60dc13843b468ac20/npxapKcW-cXX3J2JBl2vY.png"
+   }
+  },
+  "publishedAt": "2026-11-22T19:00:00.000Z",
+  "title": "Non-Expanding Gated Continued Fraction Architecture for Feedforward Layers in Language Models",
+  "summary": "Recent work has shown that continued fraction inspired neural architectures (CoFrGeNets) can be highly parameter efficient yet performant for language modeling. In this work, we revisit continued fraction-based channel mixing with the goal of improving its performance and simplifying integration into standard pre-training protocols for language models. We achieve this by two simple yet critical contributions: i) we propose a novel non-expanding gated continued fraction inspired architectural component to replace feedforward layers in established language model architectures that may use vanilla multilayer perceptrons or gated linear units or (vanilla/gated) experts in mixture-of-experts (MoE) type architectures. ii) We propose a way to re-implement divisions -- the non-linearity in these architectures -- in terms of logarithms and exponentials. By experimenting on different language modeling architectures such as GPT-2, Llama-3, Mamba-2 and (nano) Llama-MoE we find that our proposed architecture performs similarly or significantly better than the continued fraction architecture proposed in prior work along with having higher throughput. In addition, our re-implementation of divisions makes training of deeper CoFrGeNets stable without the need for incremental training which was proposed in prior work as a means to stabilize training, but added notable complexity to existing large language model training implementations. Code is available at http://github.com/IBM/CoFrNets",
+  "thumbnail": "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2611.26835.png",
+  "numComments": 1,
+  "submittedBy": {
+   "_id": "65d77d5439352e8c0b45b06a",
+   "avatarUrl": "/avatars/a152f72de62c1aa5820d6d70f0ff57ab.svg",
+   "fullname": "Karthikeyan Natesan Ramamurthy",
+   "name": "nrkarthikeyan",
+   "type": "user",
+   "isPro": false,
+   "isHf": false,
+   "isHfAdmin": false,
+   "isMod": false,
+   "followerCount": 1,
+   "isUserFollowing": false
+  },
+  "organization": {
+   "_id": "6760ab6c5c9a8ea8370ab95b",
+   "name": "ibm-research",
+   "fullname": "IBM Research",
+   "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/637bfdf60dc13843b468ac20/npxapKcW-cXX3J2JBl2vY.png"
+  },
+  "isAuthorParticipating": false
+ }
+]

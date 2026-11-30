@@ -15,6 +15,9 @@ import httpx
 
 from tests.conftest import NOW
 from tests.connectors.test_arxiv import FakeArxiv, newest_first, search
+from tests.connectors.test_biorxiv import FakeBio
+from tests.connectors.test_biorxiv import busy as busy_biorxiv
+from tests.connectors.test_hf_papers import FakeHf, busy_days
 from tnl.config import Settings
 from tnl.connectors import CONNECTORS
 from tnl.fetch.client import Fetcher, HostPolicy
@@ -115,3 +118,25 @@ def test_the_check_itself_catches_a_leak(tmp_path: Path) -> None:
         headers={"Authorization": f"Bearer {settings.github_token}"},
     )
     assert_private([fine], settings)
+
+
+async def test_hf_daily_papers_sends_no_contact_address_and_no_key(tmp_path: Path) -> None:
+    settings = marked_settings(tmp_path)
+    fake: FakeHf = busy_days(-3, 0)
+    await run_connector("hf_daily_papers", {}, fake, settings, ["huggingface.co"])
+    assert len(fake.requests) == 8  # a first run reads seven days back and today
+    assert_private(fake.requests, settings)
+    assert {r.url.host for r in fake.requests} == {"huggingface.co"}
+
+
+async def test_biorxiv_and_medrxiv_send_no_contact_address_and_no_key(tmp_path: Path) -> None:
+    settings = marked_settings(tmp_path)
+    for server in ("biorxiv", "medrxiv"):
+        fake: FakeBio = busy_biorxiv(-3, 0)
+        fake.server = server
+        for row in fake.papers:
+            row["server"] = server
+        await run_connector("biorxiv", {"server": server}, fake, settings, ["api.biorxiv.org"])
+        assert len(fake.requests) == 3
+        assert_private(fake.requests, settings)
+        assert {r.url.host for r in fake.requests} == {"api.biorxiv.org"}
