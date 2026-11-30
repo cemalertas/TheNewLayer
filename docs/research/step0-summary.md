@@ -73,7 +73,7 @@ Test suite at the end of step 0: 157 passed (208 after the follow-up work of the
 
 ## Needed from you
 
-- **A choice among the three visual concepts** in `spikes/visual-concepts/` (the first prototype was rejected on 2026-11-30).
+- **Visual direction: answered on 2026-11-30.** A combination of the three concepts; the working screens still need their own design pass. See `spikes/visual-concepts/README.md` and the design spec's Screens section (Look and motion; Working screens: requirements).
 - **The Claude usage page:** are the costs the CLI reports charged against a paid balance? No Claude call is scheduled until this is known.
 - **Optional free keys** that would unblock or widen sources: GitHub token, OpenAlex, SAM.gov, regulations.gov, USPTO ODP, EPO OPS, Nexar. A contact address is needed before OpenAlex, Crossref and SEC are called.
 - **The 60 paper labels**, when you have half an hour.

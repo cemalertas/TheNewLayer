@@ -4,7 +4,7 @@
 
 **Purpose.** A personal technology intelligence, opportunity discovery and entrepreneurial research system. It should show you what is worth building before that is obvious to everyone else: something you can start validating alone and cheaply, and that could grow into a differentiated technology company. Interests (IoT, embedded, edge AI, electronics, software, physical products) are preferences, not filters. No pay-per-token API billing. One local app, no Docker.
 
-**What stays from revision 1** (you agreed with these): capability-centric model, evidence grading, primary sources, application-space arbitrage, staged validation, one Python process with one SQLite file, the Edition as home, bold-magazine sumi-e look.
+**What stays from revision 1** (you agreed with these): capability-centric model, evidence grading, primary sources, application-space arbitrage, staged validation, one Python process with one SQLite file, the Edition as home. The look itself was revised on 2026-11-30 (see Look and motion).
 
 **What this revision changes**, after seven research reports and an audit of the old system:
 1. Discovery is rebuilt around **not losing things**: independent recall channels, an AI screen over *everything*, audits of rejects, and a queue that re-examines old items when new evidence arrives. The cascade of cheap filters in revision 1 is gone.
@@ -166,7 +166,27 @@ For every item that proved valuable, record where it *first* appeared; if that v
 - **Radar** (capabilities), **Problems**, **Matches**, **Opportunity**, **Theses & triggers**, **Lab**, **Search**, **Trace / Why not?**, **Discovery Lab** (benchmark results, channel ablations, audits), **Sources**, **Scoreboard**, **Settings**.
 - Not built: news feed, article summaries, idea of the day, single composite score, chat-with-papers, star leaderboards, autonomous "AI scientist", social features.
 
-**Look and motion** (unchanged): washi paper, sumi ink, one vermilion accent, oversized editorial type; ink "dries" as an item becomes mainstream. Scroll position drives SVG and mask-based brush reveals through native CSS scroll timelines; one WebGL shader on the Edition cover only. Ink stays out of dense lists and reading text. Calm mode after the first open of the day; reduced-motion and no-WebGL fall back to stills; dark mode uses paper-coloured ink. Reference images first (Codex image tasks, recorded with the router), then one clickable prototype for you to judge before the design system is built.
+**Look and motion** (revised 2026-11-30; the first prototype, washi paper with sumi brush strokes, was rejected). One product, three roles, taken from the concepts in `spikes/visual-concepts/`:
+- **Landing (Edition cover):** Diffusion. Organic ink scrubbed by the scroll; each beat reveals something, transforms it or hands over to the next section, and the motion ends where work begins.
+- **Identity:** Signal Field: a strong, modern dark identity. Proposed, for the design pass to confirm: its near-black graphite, cool white and single accent, and a light mode as well.
+- **Working screens:** Trace's structure, the most practical and usable of the three (tables with inline figures and sparklines), rethought to meet the requirements below.
+- Kept from the approved identity: monochrome with one accent, editorial typography, ink as the identity, modest headlines. Nothing Japanese-themed: no paper fibres, seals or brush calligraphy.
+- Calm mode after the first open of the day; reduced motion and browsers without scroll timelines or WebGL get still frames.
+- How Diffusion's ink and Signal Field's palette meet is settled by the design pass's reference images (Codex image tasks, recorded with the router), then a prototype you judge, before the design system is built.
+
+**Working screens: requirements** (owner, 2026-11-30). The current working-screen direction (the workspace images of the three concepts) was judged too crowded, visually heavy and not refined enough: more a dense internal tool than a polished product. It must improve significantly, whichever concept is chosen. Working screens stay information-dense and practical for serious daily research, and must also have:
+- a clear visual hierarchy;
+- consistent spacing and layout rhythm;
+- readable, scannable text and tables;
+- balanced density: neither empty or overly minimal, nor cramped or cluttered;
+- clearly separated panels, tables and filters;
+- a refined, premium finish: a sophisticated technology intelligence product, not a utilitarian admin dashboard.
+
+These are explicit product design requirements. The working screens get their own design pass, established by reference images before any implementation and judged by you. No decorative animation on working screens.
+
+**One design system for every page.** The paper labelling page (`tnl label`) works but looks poor. Once the design system exists it is redesigned with the product's visual language, typography, spacing and interaction style, so that it feels like a page of TheNewLayer, not a disconnected developer utility; the same holds for any later tool page. This is part of the product design scope. Until then the labelling page stays as it is: function and correctness first, and nothing may block the benchmark workflow.
+
+**Never blocking.** Visual design runs beside steps 1 and 2 and never blocks them, the benchmark workflow included. Step 1's interface is built so that the design system can be applied when it arrives.
 
 ## Architecture
 
@@ -201,12 +221,12 @@ Caveats, from secondary sources and not confirmed on official pages: `claude -p`
 
 ## Build order
 
-**0. Proving ground.** Scaffold; commit this design to `docs/superpowers/specs/2026-11-30-thenewlayer-v2-design.md`; write the detailed task plan for steps 0–2. SQLite, FTS5, `sqlite-vec` and FastEmbed smoke test on this PC. E0: cost and failure shapes of every AI backend. Probe every source endpoint. Old-database forensics if Docker is started. Design spike: reference images and one scroll-scrubbed Edition-cover prototype.
+**0. Proving ground.** Scaffold; commit this design to `docs/superpowers/specs/2026-11-30-thenewlayer-v2-design.md`; write the detailed task plan for steps 0–2. SQLite, FTS5, `sqlite-vec` and FastEmbed smoke test on this PC. E0: cost and failure shapes of every AI backend. Probe every source endpoint. Old-database forensics if Docker is started. Design spike: reference images and one scroll-scrubbed Edition-cover prototype (done; rejected on 2026-11-30 and replaced by the direction in Look and motion).
 
-**1. Spine and intake.** Schema, work queue, scheduler, first technology connectors, **problem connectors** (started early because demand evidence only accumulates with time), ID linking, embeddings, search, decision traces, API with live progress, minimal UI in the chosen design system (Inbox, Trace / Why not?, Sources). Ported scraper tests pass.
+**1. Spine and intake.** Schema, work queue, scheduler, first technology connectors, **problem connectors** (started early because demand evidence only accumulates with time), ID linking, embeddings, search, decision traces, API with live progress, minimal UI (Inbox, Trace / Why not?, Sources) built to take the design system when it exists; the working-screen design pass runs alongside and does not block this step. Ported scraper tests pass.
 
 **2. Discovery Lab — the gate.** Build the benchmark. Implement C1, C2, C3, C5, C6 and all baselines including the old-system replay. Run E1–E5 and the ablations. Run 4 weeks of shadow mode on live intake with your labels. Deliver a written results report. **Gate review with you against the acceptance criteria.**
-*Allowed in parallel during the 4 weeks:* design system and UI shell, source-registry metrics, problem-intake quality checks. *Not allowed before the gate:* matching, fusion, opportunity cards.
+*Allowed in parallel during the 4 weeks:* design system and UI shell once its prototype is judged (including the labelling page's move into it, without interrupting labelling), source-registry metrics, problem-intake quality checks. *Not allowed before the gate:* matching, fusion, opportunity cards.
 
 **3. Capabilities.** Deep pass, facet extraction, capability ledger with parameters, re-entrant triggers in production, Radar.
 
@@ -214,7 +234,7 @@ Caveats, from secondary sources and not confirmed on official pages: `claude -p`
 
 **5. The loop.** Theses and triggers, Lab, decisions feeding ranking within quotas, Scoreboard, source self-improvement, anchored fusion once its thresholds are met.
 
-**6. The Edition.** Full ink motion system, all screens, phone layout, calm mode, accessibility.
+**6. The Edition.** The landing's ink motion (working screens stay free of decorative motion), all screens, phone layout, calm mode, accessibility.
 
 **7. Agent-native and finish.** MCP server, build-kit export, remaining connectors, packaging, docs, removal of legacy folders.
 
@@ -223,7 +243,7 @@ Caveats, from secondary sources and not confirmed on official pages: `claude -p`
 ## Verification
 
 - **Every step:** `uv run pytest`, `ruff`, `mypy`; `web`: typecheck, Vitest, Biome.
-- **Step 0:** smoke script output; a saved transcript per AI backend with schema-valid JSON, latency and usage; a probe table of sources; prototype judged by you.
+- **Step 0:** smoke script output; a saved transcript per AI backend with schema-valid JSON, latency and usage; a probe table of sources; prototype judged by you (it was rejected; see Look and motion).
 - **Step 1:** `uv run tnl` starts with no Docker; kill and restart mid-run with no lost or duplicated job; per-connector counts on Sources; "Why not?" returns a full trace for a known item; 5 fixed search queries return expected items.
 - **Step 2:** the Discovery Lab report — every metric above with confidence intervals, per-channel ablation, baselines including the old system, audit miss estimates, budget used — checked against the pre-fixed criteria.
 - **Step 3:** E5 correctness figures; a re-entrant trigger demonstrably resurfaces a previously rejected item.

@@ -66,6 +66,13 @@ Build **Trace** first, and borrow the **Signal Field** dark palette for its dark
 
 This is a judgement. The images are there so that you can disagree with it.
 
+## Owner's decision (2026-11-30)
+
+- **A combination:** Diffusion for the organic, scroll-driven landing; Signal Field for a strong, modern dark identity; Trace for the structure of the working screens.
+- **The current working-screen direction must improve significantly, whichever concept is chosen.** It reads as a crowded, heavy internal tool rather than a polished product. A dedicated design pass rethinks it for visual hierarchy, spacing and layout rhythm, readability, scanability, balanced density, and clear panels, tables and filters, while keeping it information-dense. The requirements are in the design spec, paragraph "Working screens: requirements" under Screens.
+- **The paper labelling page** works but looks poor. It will be redesigned in the same design system once that exists; until then it stays as it is, and nothing blocks the benchmark workflow.
+- Visual work does not block step 1 or the Discovery Lab.
+
 ## Notes on the images
 
 - Made with Codex's image tool on 2026-11-30 and each looked at before use. The JPEG copies here are what is tracked; the larger PNG originals stay local.
