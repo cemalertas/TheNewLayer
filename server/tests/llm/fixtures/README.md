@@ -4,11 +4,11 @@ Real output from the installed CLIs, with ids and local paths blanked. Parsers a
 
 ## claude (Claude Code 2.1.216)
 
-argv at capture time: `claude -p --output-format json --json-schema <schema json> --tools "" --no-session-persistence --system-prompt <system> --strict-mcp-config --disable-slash-commands --model <model>`; prompt on stdin. The adapter now passes `--system-prompt-file <file>` instead of `--system-prompt` and runs in an empty temporary folder. That form has not been run against the real CLI; only the flag's existence was checked.
+argv at capture time: `claude -p --output-format json --json-schema <schema json> --tools "" --no-session-persistence --system-prompt <system> --strict-mcp-config --disable-slash-commands --model <model>`; prompt on stdin. The adapter now passes `--system-prompt-file <file>` instead of `--system-prompt`, adds `--safe-mode` and `--effort low`, and runs in an empty temporary folder. That form was run against the real CLI (2.1.332) on 2026-11-30: Sonnet 5.5 alone answered.
 
 - Output: one JSON object on stdout. Fields seen: `is_error`, `result` (text), `usage.input_tokens`, `usage.output_tokens`, `total_cost_usd`, `terminal_reason`.
 - `claude_auth_expired.json`: exit code 1, `is_error: true`, `result: "Failed to authenticate: OAuth session expired and could not be refreshed"`. The standalone CLI was not signed in when captured.
-- `claude_ok.json`: real success, exit code 0, captured after sign-in. The schema-constrained object is in `structured_output`; `result` holds the same object as text. `usage` splits input into `input_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens`. `--model sonnet` was passed, but `modelUsage` lists `claude-opus-5-5` and `claude-fable-5-2`, and `total_cost_usd` was 0.084 for this ten-word prompt. Whether that figure is charged or only reported is NOT verified.
+- `claude_ok.json`: real success, exit code 0, captured after sign-in. The schema-constrained object is in `structured_output`; `result` holds the same object as text. `usage` splits input into `input_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens`. `--model sonnet` was passed, but `modelUsage` lists `claude-opus-5-5` and `claude-fable-5-2`, and `total_cost_usd` was 0.084 for this ten-word prompt. Whether that figure is charged or only reported is NOT verified. Opus and Fable ran because this capture was made without `--safe-mode`, so the owner's plugins and default model applied.
 
 ## codex (codex-cli 0.172.0)
 

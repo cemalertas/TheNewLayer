@@ -203,3 +203,23 @@ async def test_ollama_sends_the_project_user_agent():
 
     await ollama(handler).complete_json(system="s", prompt="p", schema=SCHEMA)
     assert seen["ua"] == "tnl/0.1"
+
+
+async def test_claude_starts_without_the_owners_plugins_hooks_and_settings():
+    """A nested call that loads user plugins ran other models than the one asked for."""
+    fake = FakeRunner(ProcResult(0, fixture_text("claude_ok.json"), ""))
+    await ClaudeCLIBackend(runner=fake).complete_json(system="s", prompt="p", schema=SCHEMA)
+    assert "--safe-mode" in fake.argv
+    assert fake.argv[fake.argv.index("--model") + 1] == "sonnet"
+
+
+async def test_claude_asks_for_low_effort_unless_told_otherwise():
+    """Screening is cheap work; an inherited session default must not raise its cost."""
+    fake = FakeRunner(ProcResult(0, fixture_text("claude_ok.json"), ""))
+    await ClaudeCLIBackend(runner=fake).complete_json(system="s", prompt="p", schema=SCHEMA)
+    assert fake.argv[fake.argv.index("--effort") + 1] == "low"
+
+    fake = FakeRunner(ProcResult(0, fixture_text("claude_ok.json"), ""))
+    backend = ClaudeCLIBackend(runner=fake, effort="high")
+    await backend.complete_json(system="s", prompt="p", schema=SCHEMA)
+    assert fake.argv[fake.argv.index("--effort") + 1] == "high"

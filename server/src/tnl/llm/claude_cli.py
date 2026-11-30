@@ -22,6 +22,8 @@ from tnl.llm.base import (
 from tnl.llm.proc import Runner, run_cli
 
 DEFAULT_MODEL = "sonnet"
+# Always stated: otherwise the call takes the effort of whatever session started it.
+DEFAULT_EFFORT = "low"
 
 
 def _envelope(stdout: str) -> dict[str, Any] | None:
@@ -59,8 +61,9 @@ def _models_used(envelope: dict[str, Any], requested: str) -> str:
 class ClaudeCLIBackend:
     name = "claude"
 
-    def __init__(self, runner: Runner = run_cli) -> None:
+    def __init__(self, runner: Runner = run_cli, effort: str = DEFAULT_EFFORT) -> None:
         self._runner = runner
+        self._effort = effort  # low | medium | high | xhigh | max
 
     async def complete_json(
         self,
@@ -90,10 +93,15 @@ class ClaudeCLIBackend:
                 "--no-session-persistence",
                 "--strict-mcp-config",
                 "--disable-slash-commands",
+                # No user plugins, hooks, skills or CLAUDE.md: with them loaded the call
+                # ran other models than the one requested and cost twelve times more.
+                "--safe-mode",
                 "--system-prompt-file",
                 str(system_file),
                 "--model",
                 requested,
+                "--effort",
+                self._effort,
             ]
             started = time.perf_counter()
             proc = await self._runner(argv, prompt, timeout_s, workdir)

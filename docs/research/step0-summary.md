@@ -25,9 +25,9 @@ Test suite at the end of step 0: 157 passed. Lint and type check clean. An indep
 ### AI backends
 - **Local models carry all bulk work.** Gemma 4 12B screens at 0.6–0.9 s per item; 5,000 items take 50–72 minutes.
 - **Codex** works but is slow: 244 s for one 10-item call. Starting cap: 50 items a day.
-- **Claude CLI** works, but ran Fable when Sonnet was requested, and reports a cost per call (0.278 for one 10-item screen). **No Claude call is scheduled** until the model can be pinned and it is clear whether that cost is charged. One possible cause, not verified: both test calls were started from inside a Claude desktop session and inherited its environment variables.
+- **Claude CLI: fixed.** The first calls ran Fable and Opus although Sonnet was requested, because a `claude -p` call loads the owner's plugins, hooks and default model. With `--safe-mode` and an explicit `--effort low`, Sonnet alone answers: 12.6 s and about 9,000 tokens for a 10-item screen, and the reported cost of a trivial call fell from 0.084 to 0.0067. Whether that reported cost is charged is still for the owner to confirm; no Claude call is scheduled until then.
 - **Antigravity** stays on-demand. 113 s per call, and long reports were lost twice.
-- **The deep pass (30–60 items a day) has no confirmed carrier.** Options: Claude once unblocked, Codex at lower volume, a larger local model, or pull mode from an interactive session.
+- **The deep pass (30–60 items a day)** fits Claude on Sonnet at low effort. Fallbacks if billing rules it out: Codex at lower volume, a larger local model, or pull mode from an interactive session.
 
 ### Local model shortlist
 - **Screen: Gemma 4 12B.** Second reader: **Qwen 3.5 9B.** Batch 10, one required answer per id, reasoning off.
@@ -69,7 +69,7 @@ Test suite at the end of step 0: 157 passed. Lint and type check clean. An indep
 2. **Precision and misses on real new papers.** No labels exist. Labelling 60 recent papers (30 kept, 30 rejected by Gemma) takes about 30 minutes and gives the first estimate.
 3. **A stricter prompt.** Only the inclusion-biased prompt was tested.
 4. **Whether the extracted claim is the right one** (experiment E5). Only word-for-word copying was checked.
-5. **The Claude model and billing questions.**
+5. **The Claude billing question.** The model question is solved.
 
 ## Needed from you
 
@@ -81,7 +81,7 @@ Test suite at the end of step 0: 157 passed. Lint and type check clean. An indep
 ## Inputs to the next plans
 
 **Step 1 (spine and intake)**
-- First: Python build with a fixed SQLite, and the start-up version guard.
+- The storage layer calls `tnl.sqlite_guard.require_wal_safe()` before it opens the database (the Python build is already fixed).
 - Connectors start from the 25 usable sources. Each connector's test uses the probe's saved response shape.
 - The work queue stores batch membership for every screen call.
 - Problem connectors: SBIR is out until another route is found; start with SAM.gov, regulations.gov, Federal Register, Stack Exchange, GitHub issues, CPSC, openFDA.

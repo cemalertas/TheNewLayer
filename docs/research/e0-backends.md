@@ -13,25 +13,27 @@ One run each. These are single observations, not averages.
 | Ollama (local) | qwen3:0.6b | 1 | 10 | 82.0 s | 6,535 | 3,978 | 10 of 10 | yes |
 | Ollama (local) | qwen3:0.6b | 10 | 1 | 4.0 s | 3,529 | 1,439 | **3 of 10** | yes |
 | Antigravity | default | 10 | 1 | 113.3 s | 13,982 | 14,511 | 10 of 10 | yes |
-| Claude CLI | Fable 5.2 (asked for Sonnet) | 10 | 1 | 32.8 s | 10,064 | 2,467 | 10 of 10 | yes |
+| Claude CLI, first attempt | Fable 5.2 and Opus 5.5 (asked for Sonnet) | 10 | 1 | 32.8 s | 10,064 | 2,467 | 10 of 10 | yes |
+| Claude CLI, safe mode, effort inherited | Sonnet 5.5 | 10 | 1 | 19.5 s | 7,294 | 2,748 | 10 of 10 | yes |
+| **Claude CLI, safe mode, low effort** | **Sonnet 5.5** | 10 | 1 | **12.6 s** | 7,299 | 1,779 | 10 of 10 | yes |
 | Codex CLI | default | 10 | 1 | 243.7 s | 22,903 | 11,768 | 10 of 10 | yes |
 
 For comparison, the local models in the benchmark screen the same kind of batch in 4 to 10 seconds (0.43 to 0.98 s per item) and returned every id.
 
 ### What the verdicts show
 
-| Item | Category | qwen3:0.6b (single) | Antigravity | Codex | Claude (Fable ran) |
-|---|---|---|---|---|---|
-| Embedded posture monitoring system | cs.AR | yes | no | yes | maybe |
-| Differential computing accelerator for LLM inference | cs.AR | yes | yes | yes | maybe |
-| Spectrum adaptation of autoencoder communications | cs.NI | yes | maybe | maybe | maybe |
-| Sliding-window detection of hidden regimes | math.PR | yes | no | maybe | no |
-| "Tokenisation is not in APX" (complexity theory) | cs.CL | yes | no | no | no |
-| Can image generation help visual reasoning? | cs.LG | yes | no | no | no |
-| Brightening interlayer excitons | cond-mat.mes-hall | yes | no | maybe | no |
-| Measuring a buried Bi2Te3 film | cond-mat.mtrl-sci | yes | maybe | yes | no |
-| DexLink dexterous behaviours | cs.RO | yes | maybe | yes | maybe |
-| MERLoc robot localization | cs.RO | yes | yes | yes | maybe |
+| Item | Category | qwen3:0.6b (single) | Antigravity | Codex | Claude (Fable ran) | Claude (Sonnet, safe mode) |
+|---|---|---|---|---|---|---|
+| Embedded posture monitoring system | cs.AR | yes | no | yes | maybe | maybe |
+| Differential computing accelerator for LLM inference | cs.AR | yes | yes | yes | maybe | maybe |
+| Spectrum adaptation of autoencoder communications | cs.NI | yes | maybe | maybe | maybe | maybe |
+| Sliding-window detection of hidden regimes | math.PR | yes | no | maybe | no | no |
+| "Tokenisation is not in APX" (complexity theory) | cs.CL | yes | no | no | no | no |
+| Can image generation help visual reasoning? | cs.LG | yes | no | no | no | no |
+| Brightening interlayer excitons | cond-mat.mes-hall | yes | no | maybe | no | no |
+| Measuring a buried Bi2Te3 film | cond-mat.mtrl-sci | yes | maybe | yes | no | maybe |
+| DexLink dexterous behaviours | cs.RO | yes | maybe | yes | maybe | maybe |
+| MERLoc robot localization | cs.RO | yes | yes | yes | maybe | yes |
 
 Nobody has labelled these ten items, so the table shows disagreement, not correctness. Antigravity kept 5 of 10, Codex 8 of 10 and Claude 5 of 10 (all five as "maybe"). Antigravity and Codex agree on keep or reject for 7 of the 10.
 
@@ -39,14 +41,40 @@ Nobody has labelled these ten items, so the table shows disagreement, not correc
 - **Antigravity** spent about 14,000 output tokens and 113 seconds on one batch, on top of roughly 12,500 fixed input tokens per call. On-demand second opinion only.
 - **Codex** is the slowest: 244 seconds for one batch, with 19,442 fixed input tokens on even a ten-word prompt. It cannot do bulk screening. It can do a small number of second looks a day.
 
-## Claude CLI: works, but two things block scheduling it
+## Claude CLI: wrong model explained and fixed
 
-A real success was captured after sign-in (`tests/llm/fixtures/claude_ok.json`); the adapter parsed it without changes. After the branch review the adapter changed in three ways that have **not** been run against the real Claude CLI since (the same changes to the Codex and Antigravity adapters were re-run with one small real call each and work): the system prompt goes in a file (`--system-prompt-file`, confirmed to exist) instead of on the command line, the call runs in an empty temporary folder, and variables that select API billing (such as `ANTHROPIC_API_KEY`) are removed from the child's environment.
+**What happened.** The first calls passed `--model sonnet`, but Fable 5.2 and Opus 5.5 answered, and one 10-item screen reported a cost of 0.278.
 
-1. **The model flag was not honoured.** The call passed `--model sonnet`. The response's `modelUsage` lists `claude-fable-5-2` (2,491 output tokens) and `claude-opus-5-5` (215 output tokens), and no Sonnet. Why is NOT verified. A likely cause: both test calls were started from inside a Claude desktop session and inherited about twenty of its `CLAUDE_CODE_*` environment variables. A call from a plain terminal has not been made.
-2. **The response reports a cost.** `total_cost_usd` was 0.084 for a ten-word prompt and **0.278 for one 10-item screen**. Whether that figure is charged against a credit pool, or only reported for information on a subscription, is NOT verified.
+**Cause.** A `claude -p` call loads the owner's user-level customisations like any other session: installed plugins and their hooks, skills, `CLAUDE.md`, and the default model in `~/.claude/settings.json` (here `opus[1m]`). One of the installed plugins routes requests to a model of its own choice. The model flag was therefore overridden, and each call also carried the plugins' context.
 
-At 0.278 per ten items, 50 second looks a day would report about 1.39 a day. **No Claude call is scheduled until both points are settled.** The owner can settle point 2 by checking the usage page after these two calls.
+**Evidence.** The same trivial call, same flags plus `--safe-mode` (which the CLI describes as starting with CLAUDE.md, skills, installed plugins, hooks and MCP servers disabled, while sign-in and model selection work normally):
+
+| | Models that ran | Input tokens | Reported cost | Time |
+|---|---|---|---|---|
+| Without `--safe-mode` (capture in `claude_ok.json`) | Opus 5.5 and Fable 5.2 | 4,203 | 0.084 | 9.5 s |
+| With `--safe-mode` | Sonnet 5.5 only | 1,547 | 0.0067 | 0.9 s |
+
+I did not isolate which plugin or setting caused it; safe mode removes all of them at once.
+
+**Fix in the adapter** (`server/src/tnl/llm/claude_cli.py`), each with a test, and run for real afterwards:
+
+- `--safe-mode` on every call.
+- `--effort low` unless the caller asks for more. Without it the call inherits the effort of the session that started it; that alone cost 55% more output tokens on the 10-item screen (2,748 against 1,779).
+- The system prompt goes in a file (`--system-prompt-file`), the call runs in an empty temporary folder, and variables that select API billing are removed from the child's environment.
+
+**Still open.** Whether the cost the CLI reports is charged against a paid balance or only shown. The reported figure is now about 0.006 for a trivial call. Only the owner's usage page can answer this.
+
+## Choosing model and effort to protect the subscription
+
+| Work | Carrier | Why |
+|---|---|---|
+| Screening every item, reject audits | Local: Gemma 4 12B, Qwen 3.5 9B | No quota. 0.6 to 1.0 s per item |
+| Deep pass on the daily shortlist | Claude CLI, **Sonnet, low effort** | 12.6 s and about 9,000 tokens per 10 items measured. Raise effort only for items the first pass could not resolve |
+| Second look from another provider, blind labelling | Codex CLI, default model, medium effort | 244 s per 10 items; slow, so small volumes |
+| Adversarial critique of a few top opportunities a week | Claude CLI, Opus, high effort | The only place a larger model is worth its cost. Not built yet |
+| On-demand second opinion | Antigravity | Not scheduled |
+
+Fable is never requested by scheduled work. Every call states its model and effort explicitly, and results are cached by content hash and prompt version so nothing is paid for twice.
 
 ## Codex CLI
 
@@ -62,10 +90,10 @@ These are starting caps for step 1, to be replaced by measured allowance use. Th
 |---|---|---|---|
 | Local (Ollama) | Screen-all, audits | No cap; limited by time | 0.6–1.0 s per item measured; 5,000 items is about 1 to 1.4 hours per pass |
 | Codex CLI | Second look on disagreements; blind labelling | **50 items a day, in 5 calls**, outside the owner's working hours | 244 s per 10-item call measured; allowance per call not yet measured |
-| Claude CLI | Deep pass | **0 until the model and billing questions are answered** | Reported cost 0.278 per call; wrong model ran |
+| Claude CLI | Deep pass | **60 items a day in 6 calls, Sonnet at low effort; 0 until the owner confirms how the reported cost is billed** | 12.6 s and about 9,000 tokens per call measured |
 | Antigravity | On-demand second opinion | 0 scheduled | 113 s and ~26,000 tokens per call; long reports lost twice |
 
-Consequence for the design: the deep pass (30–60 items a day) has no confirmed carrier yet. If Claude stays blocked, it falls to Codex at a lower volume, to a larger local model, or to pull mode from an interactive session.
+Consequence for the design: the deep pass (30–60 items a day) fits Claude on Sonnet technically: about one and a half minutes of calls a day. It waits only on the billing answer. If that answer is bad, it falls to Codex at a lower volume, to a larger local model, or to pull mode from an interactive session.
 
 ## Observations that changed the next experiments
 
