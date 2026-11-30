@@ -1,0 +1,71 @@
+# Working screens: design brief
+
+Written 2026-11-30 for Task 26 of the step 1 plan (Track D). It guides the reference images in `spikes/working-screens/ref/`. Nothing of the visual layer is implemented before the owner's verdict on those images.
+
+## The owner's requirements (from the design spec, "Working screens: requirements")
+
+> The current working-screen direction (the workspace images of the three concepts) was judged too crowded, visually heavy and not refined enough: more a dense internal tool than a polished product. It must improve significantly, whichever concept is chosen. Working screens stay information-dense and practical for serious daily research, and must also have:
+> - a clear visual hierarchy;
+> - consistent spacing and layout rhythm;
+> - readable, scannable text and tables;
+> - balanced density: neither empty or overly minimal, nor cramped or cluttered;
+> - clearly separated panels, tables and filters;
+> - a refined, premium finish: a sophisticated technology intelligence product, not a utilitarian admin dashboard.
+>
+> These are explicit product design requirements. The working screens get their own design pass, established by reference images before any implementation and judged by you. No decorative animation on working screens.
+
+## Direction
+
+- **Structure:** Trace's working screen (tables with inline figures), rethought to meet the requirements above.
+- **Identity:** Signal Field's strong, modern dark identity: near-black graphite, cool white, one accent. The palette is a proposal for this pass to confirm, not a decision.
+- **Landing only:** Diffusion. None of its ink appears on working screens.
+- Monochrome with one accent; editorial typography (a grotesque sans, monospaced figures and identifiers); modest headings.
+- Nothing Japanese-themed: no paper fibres, seals or brush calligraphy. No paper texture at all.
+- No decorative animation, glow or gradient decoration.
+
+## What was not good enough
+
+The three workspace images of round two, `spikes/visual-concepts/ref/a3-signal-field-workspace.jpg`, `b3-trace-workspace.jpg` and `c3-diffusion-workspace.jpg`, were judged too crowded, visually heavy and not refined: a dense internal tool, not a polished product. The new images must be clearly better on each of the six points below, not variations of those three.
+
+## The real content the images must show
+
+From the step 1 plan (Tasks 22 and 23). Text in the images is invented but must be realistic in length.
+
+**Inbox** (route `/`):
+- A filter bar: role (technology, problem, all), source, kind, a text box.
+- A table with the columns title, source, kind, published, first seen, identifiers, state (embedded, screened).
+- At least one paper title of about 140 characters, and one row whose identifiers column carries eight identifier badges (arXiv id, DOI, GitHub repository, Hugging Face paper, OpenReview id, PubMed id, a version tag, a URL), handled without breaking the row.
+- About 30 rows of data in the table (as many as fit; the list scrolls).
+- A text search in progress: two extra columns with each hit's keyword rank and vector rank, and a notice such as "Vector half not used for 1,240 items without a vector".
+- A "12 new" counter with a button to reload; the list itself does not move.
+
+**Trace / Why not?** (route `/trace/$itemId`):
+- A text field that accepts any reference (an arXiv URL, a DOI, a repository URL, a title).
+- The item header (title, source, published), a key-value block of identifiers and the sources that have seen it.
+- A status line in words, for example "Stored 28 Nov from arXiv and Hugging Face. Embedded. Not screened yet: screening starts in step 2."
+- A timeline of events, oldest first.
+- Panels for versions, observations, links, evidence and screens. A screen row shows verdict, model, prompt version, batch id and the batch neighbours in order.
+- A "Record as missed" form with a note field.
+
+**Sources** (route `/sources`, not in this round's images; listed so that the chosen direction fits it): a table of every source grouped by role (name, state badge, last success, next run, items total and last 24 hours, unresolved rejected records, last run outcome, last error or blocked reason, actions run now, pause, resume); a backlog panel (queue counts by kind and state, dead jobs, items without a vector, items not screened); a coverage panel (gaps per source); an AI backends panel (calls and items today against the caps, pause state).
+
+## Notes from building the screens
+
+`docs/design/working-screens-notes.md` (written in Task 22 Step 5) does not exist yet. When it does, its points are added to the next round of images.
+
+## Checklist (each image is checked against all six before it is shown)
+
+1. **Hierarchy.** Within two seconds, is it clear what the screen is, which region is primary (the table, or the trace header and status) and what is secondary (filters, metadata)?
+2. **Rhythm.** Do the gaps between regions, rows and controls follow one visible scale, with aligned edges and the same gap for the same relation?
+3. **Readability.** Is the 140-character title readable without clipping into nonsense, are figures and dates in aligned columns, and can a column be scanned top to bottom?
+4. **Density.** Does the screen show a full working set (Inbox: at least 15 rows visible at 1440 × 900; Trace: header, identifiers, status and at least three panels above the fold) while every row and panel keeps visible breathing room?
+5. **Separation.** Are filters, table and panels visibly separate regions (by space, one rule or one surface step) without a box drawn around everything?
+6. **Finish.** Would it pass as a polished commercial research product beside the rejected `a3`, `b3` and `c3`: no default-looking controls, no clutter of borders, one consistent type and badge treatment, the single accent used only where it means something?
+
+## The images of this round
+
+Three directions that differ in layout, not in colour, each as two images (Inbox and Trace), dark, 16:10 desktop screenshots at about 1440 × 900:
+
+- **A. Ledger.** A full-width table under a slim one-line filter bar; the trace opens as a wide right-hand pane over the list (split view), so the list stays in reach.
+- **B. Reader.** Master and detail side by side at all times: a narrow list of two-line rows (title, then one quiet metadata line with badges) on the left, the selected item's trace on the right.
+- **C. Workbench.** A slim navigation rail, a facet column with counts on the left, the full table in the centre; the trace is its own page with a section index on the left and the timeline as the page's spine.

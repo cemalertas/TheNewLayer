@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Working screens, round one</title>
+<style>
+:root { --bg: #f5f5f3; --panel: #ffffff; --text: #17191c; --muted: #5d636e; --line: #d9dce1; }
+@media (prefers-color-scheme: dark) { :root { --bg: #101215; --panel: #181b20; --text: #e8eaee; --muted: #9aa1ad; --line: #2b3038; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+main { max-width: 1500px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 64px; }
+h1 { margin: 0 0 4px; font-size: 1.5rem; }
+.lede { margin: 0 0 28px; color: var(--muted); max-width: 75ch; }
+section { margin: 0 0 44px; padding-top: 18px; border-top: 1px solid var(--line); }
+h2 { margin: 0 0 2px; font-size: 1.25rem; }
+.idea { margin: 0 0 14px; color: var(--muted); max-width: 85ch; }
+.frames { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+figure { margin: 0; }
+figure a { display: block; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
+figure a:focus-visible { outline: 3px solid #1f5fd6; outline-offset: 2px; }
+img { display: block; width: 100%; height: auto; }
+figcaption { margin-top: 6px; font-size: .88rem; color: var(--muted); }
+figcaption b { color: var(--text); font-weight: 600; }
+@media (max-width: 900px) { .frames { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Working screens, round one</h1>
+  <p class="lede">Three layouts for the Inbox and the Trace screen, dark, with the same identity (graphite, cool white, one cyan accent). They differ in layout, not in colour. Each image was checked against the six requirements in <code>docs/design/working-screens-brief.md</code>; the scores and the recommendation are in <code>README.md</code>. Click an image to see it at full size. These are mock-ups; text and figures in them are invented.</p>
+
+  <section>
+    <h2>A. Ledger</h2>
+    <p class="idea">A full-width table under a slim one-line filter bar. The trace opens as a wide pane over the list, which stays in reach on the left.</p>
+    <div class="frames">
+      <figure><a href="ref/A1-ledger-inbox.jpg"><img src="ref/A1-ledger-inbox.jpg" alt="Dark Inbox: one-line filter bar over a full-width table of nineteen papers and repositories, with keyword and vector rank columns" loading="lazy"></a><figcaption><b>Inbox.</b> Search in progress, both ranks shown.</figcaption></figure>
+      <figure><a href="ref/A2-ledger-trace.jpg"><img src="ref/A2-ledger-trace.jpg" alt="Dark Trace pane over a narrowed list: title, status sentence, identifiers, sources seen, a timeline and four small panels" loading="lazy"></a><figcaption><b>Trace.</b> A pane over the list.</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>B. Reader</h2>
+    <p class="idea">List and detail side by side at all times. The list has two-line rows (title, then one quiet line of metadata); the detail column reads like a page.</p>
+    <div class="frames">
+      <figure><a href="ref/B1-reader-inbox.jpg"><img src="ref/B1-reader-inbox.jpg" alt="Dark Inbox: a list of sixteen two-line rows on the left and the selected paper's summary on the right" loading="lazy"></a><figcaption><b>Inbox.</b> The selected item's summary stays visible.</figcaption></figure>
+      <figure><a href="ref/B2-reader-trace.jpg"><img src="ref/B2-reader-trace.jpg" alt="Dark Trace: the list on the left, the full trace on the right with identifiers, sources, a timed timeline and short sections" loading="lazy"></a><figcaption><b>Trace.</b> One calm reading column.</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>C. Workbench</h2>
+    <p class="idea">A slim navigation rail and a facet column with counts beside the full table. The trace is its own page, with a section index on the left and the timeline as its spine.</p>
+    <div class="frames">
+      <figure><a href="ref/C1-workbench-inbox.jpg"><img src="ref/C1-workbench-inbox.jpg" alt="Dark Inbox: navigation rail, a facet column with counts for role, source, kind and state, and a table of seventeen rows" loading="lazy"></a><figcaption><b>Inbox.</b> Filters as facets with counts.</figcaption></figure>
+      <figure><a href="ref/C2-workbench-trace.jpg"><img src="ref/C2-workbench-trace.jpg" alt="Dark Trace page: a section index with counts, the title and status, a vertical timeline and stacked blocks of identifiers, sources, versions, observations, links and screens" loading="lazy"></a><figcaption><b>Trace.</b> Section index and timeline spine.</figcaption></figure>
+    </div>
+  </section>
+</main>
+</body>
+</html>

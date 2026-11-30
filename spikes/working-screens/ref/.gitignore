@@ -1,0 +1,2 @@
+# PNG originals stay local; the JPEG copies are tracked
+*.png
