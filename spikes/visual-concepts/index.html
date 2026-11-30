@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visual concepts, round two</title>
+<style>
+:root { --bg: #f5f5f3; --panel: #ffffff; --text: #17191c; --muted: #5d636e; --line: #d9dce1; }
+@media (prefers-color-scheme: dark) { :root { --bg: #101215; --panel: #181b20; --text: #e8eaee; --muted: #9aa1ad; --line: #2b3038; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+main { max-width: 1500px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 64px; }
+h1 { margin: 0 0 4px; font-size: 1.5rem; }
+.lede { margin: 0 0 28px; color: var(--muted); max-width: 70ch; }
+section { margin: 0 0 44px; padding-top: 18px; border-top: 1px solid var(--line); }
+h2 { margin: 0 0 2px; font-size: 1.25rem; }
+.idea { margin: 0 0 14px; color: var(--muted); max-width: 80ch; }
+.frames { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+figure { margin: 0; }
+figure a { display: block; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
+figure a:focus-visible { outline: 3px solid #1f5fd6; outline-offset: 2px; }
+img { display: block; width: 100%; height: auto; }
+figcaption { margin-top: 6px; font-size: .88rem; color: var(--muted); }
+figcaption b { color: var(--text); font-weight: 600; }
+table { border-collapse: collapse; width: 100%; max-width: 1000px; font-size: .95rem; }
+th, td { text-align: left; padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+@media (max-width: 900px) { .frames { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Visual concepts, round two</h1>
+  <p class="lede">Three directions, each shown at the top of the landing page, one screen further down, and as the everyday working screen. Click an image to see it at full size. These are mock-ups made as reference images; no code exists for them yet.</p>
+
+  <section>
+    <h2>A. Signal Field</h2>
+    <p class="idea">Ink is a living field of evidence. Loose pigment in dark liquid condenses into labelled clusters, then organises itself into a chart. Dark first. A real-time fluid simulation.</p>
+    <div class="frames">
+      <figure><a href="ref/a1-signal-field-top.jpg"><img src="ref/a1-signal-field-top.jpg" alt="Dark landing page: pale ink drifting in dark liquid, condensing into three labelled clusters of dots beside a modest headline" loading="lazy"></a><figcaption><b>Top.</b> Three deposits: paper, part, repository.</figcaption></figure>
+      <figure><a href="ref/a2-signal-field-scrolled.jpg"><img src="ref/a2-signal-field-scrolled.jpg" alt="The ink has thinned and its particles have settled into a scatter plot; one cyan point is called out in a card" loading="lazy"></a><figcaption><b>One screen down.</b> The field has become a chart.</figcaption></figure>
+      <figure><a href="ref/a3-signal-field-workspace.jpg"><img src="ref/a3-signal-field-workspace.jpg" alt="Dense dark table of capabilities with filters on the left and a detail panel on the right, no decoration" loading="lazy"></a><figcaption><b>Working screen.</b> No motion.</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>B. Trace</h2>
+    <p class="idea">Ink is one continuous line that explains: it branches into sources, becomes a chart, climbs the demand ladder, and ends as the rule under the next heading. Light first. Plain SVG, no shader.</p>
+    <div class="frames">
+      <figure><a href="ref/b1-trace-top.jpg"><img src="ref/b1-trace-top.jpg" alt="Light landing page with a faint grid: one ink line branches into three labelled nodes and a small chart, beside a modest headline and three measured figures" loading="lazy"></a><figcaption><b>Top.</b> One line, three sources, one curve.</figcaption></figure>
+      <figure><a href="ref/b2-trace-scrolled.jpg"><img src="ref/b2-trace-scrolled.jpg" alt="The same line has become a five-step staircase labelled L1 to L5, with a marker on L3 and a problem card" loading="lazy"></a><figcaption><b>One screen down.</b> The line becomes the demand ladder.</figcaption></figure>
+      <figure><a href="ref/b3-trace-workspace.jpg"><img src="ref/b3-trace-workspace.jpg" alt="Dense light table of capabilities with a small sparkline in each row, filters on the left and a detail panel on the right" loading="lazy"></a><figcaption><b>Working screen.</b> Ink only as sparklines.</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>C. Diffusion</h2>
+    <p class="idea">Ink is the transition. Photographic ink in water floods the page and turns it dark, then parts to reveal the evidence. Light and dark alternate. Scroll-scrubbed image sequences and dissolves.</p>
+    <div class="frames">
+      <figure><a href="ref/c1-diffusion-top.jpg"><img src="ref/c1-diffusion-top.jpg" alt="Landing page split by a front of black ink in water: light mode with a serif headline on one side, dark mode story cards on the other" loading="lazy"></a><figcaption><b>Top.</b> The ink front inverts the page as it crosses.</figcaption></figure>
+      <figure><a href="ref/c2-diffusion-scrolled.jpg"><img src="ref/c2-diffusion-scrolled.jpg" alt="Dark page where the ink parts like a curtain to reveal a light technical plot with one orange marker" loading="lazy"></a><figcaption><b>One screen down.</b> The ink parts and the measurement appears.</figcaption></figure>
+      <figure><a href="ref/c3-diffusion-workspace.jpg"><img src="ref/c3-diffusion-workspace.jpg" alt="Dense light list with serif titles; the selected row is a solid black bar; filters on the left, detail panel on the right" loading="lazy"></a><figcaption><b>Working screen.</b> The selected row is solid ink.</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Side by side</h2>
+    <table>
+      <tr><th></th><th>Signal Field</th><th>Trace</th><th>Diffusion</th></tr>
+      <tr><td>Ink is</td><td>A field</td><td>A line</td><td>A curtain</td></tr>
+      <tr><td>Default mode</td><td>Dark</td><td>Light</td><td>Both, alternating</td></tr>
+      <tr><td>Build effort</td><td>High</td><td>Low</td><td>Medium</td></tr>
+      <tr><td>Runs on a phone</td><td>With a lighter version</td><td>Yes</td><td>With lighter sequences</td></tr>
+      <tr><td>Main risk</td><td>A pretty cloud that means nothing</td><td>Looks like a progress bar</td><td>Heavy files; text under the ink front</td></tr>
+    </table>
+  </section>
+</main>
+</body>
+</html>

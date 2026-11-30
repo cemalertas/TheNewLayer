@@ -71,3 +71,6 @@ celerybeat-schedule*
 celerybeat.pid
 scraper_results_*.txt
 codex-out/
+
+# Visual concept originals: the JPEG copies are tracked, the large PNGs stay local
+spikes/visual-concepts/ref/*.png
