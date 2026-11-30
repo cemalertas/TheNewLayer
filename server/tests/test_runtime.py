@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 
@@ -12,11 +13,13 @@ from sqlalchemy import select
 
 from tests.conftest import NOW
 from tnl import cli, events, queue
+from tnl import runtime as runtime_module
 from tnl.clock import utcnow
 from tnl.config import Settings
 from tnl.db import Database
 from tnl.db.migrate import upgrade
 from tnl.db.models import Schedule, WorkJob
+from tnl.fetch.client import Fetcher
 from tnl.runtime import (
     InstanceRunningError,
     Runtime,
@@ -268,3 +271,44 @@ def test_instance_lock_holds_between_real_processes(tmp_path: Path) -> None:
     )
     assert third.returncode == 0, third.stdout + third.stderr
     assert "0 jobs finished" in third.stdout
+
+
+def test_runtime_has_a_fetcher_built_from_the_database_and_the_github_token(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+
+    def build(**options: object) -> Fetcher:
+        seen.update(options)
+        return Fetcher(**options)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(runtime_module, "Fetcher", build)
+    built = build_runtime(replace(_settings(tmp_path), github_token="tok-1"))
+    try:
+        assert isinstance(built.fetcher, Fetcher)
+        assert seen["db"] is built.db
+        assert seen["github_token"] == "tok-1"
+    finally:
+        built.db.dispose()
+
+
+async def test_runtime_aclose_closes_the_fetcher(runtime: Runtime) -> None:
+    assert not runtime.fetcher.client.is_closed
+    await runtime.aclose()
+    assert runtime.fetcher.client.is_closed
+    assert runtime.fetcher.strict_client.is_closed
+
+
+def test_queue_run_closes_the_fetcher_when_it_shuts_down(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    built: list[Fetcher] = []
+
+    def build(**options: object) -> Fetcher:
+        built.append(Fetcher(**options))  # type: ignore[arg-type]
+        return built[-1]
+
+    monkeypatch.setattr(runtime_module, "Fetcher", build)
+    assert cli.main(["queue", "run", "--db", str(tmp_path / "tnl.db")]) == 0
+    assert len(built) == 1
+    assert built[0].client.is_closed

@@ -23,6 +23,7 @@ COMMAND_MODULES = (
     "tnl.labelling",
     "tnl.db.migrate",
     "tnl.worker",
+    "tnl.fetch.client",
 )
 
 

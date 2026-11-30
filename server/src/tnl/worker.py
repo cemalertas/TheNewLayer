@@ -28,7 +28,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
@@ -40,6 +40,9 @@ from tnl.db import Database, run_db
 from tnl.db.models import Event, WorkJob
 from tnl.queue import Job
 from tnl.sqlite_guard import UnsafeSQLiteError
+
+if TYPE_CHECKING:  # tnl.runtime imports this module
+    from tnl.runtime import Runtime
 
 log = logging.getLogger(__name__)
 
@@ -466,7 +469,7 @@ def _run(settings: Settings) -> int:
             runtime = build_runtime(settings)
             try:
                 runtime.recover()
-                finished = asyncio.run(runtime.worker.run_until_idle())
+                finished = asyncio.run(_run_until_idle(runtime))
             finally:
                 runtime.db.dispose()
     except InstanceRunningError as exc:
@@ -474,6 +477,13 @@ def _run(settings: Settings) -> int:
         return EXIT_LOCKED
     print(f"{finished} jobs finished")
     return 0
+
+
+async def _run_until_idle(runtime: Runtime) -> int:
+    try:
+        return await runtime.worker.run_until_idle()
+    finally:
+        await runtime.aclose()
 
 
 def _selftest(path: Path, *, jobs: int, sleep_s: float) -> int:

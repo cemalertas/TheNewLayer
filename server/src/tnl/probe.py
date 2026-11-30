@@ -9,7 +9,7 @@ import re
 import sys
 import time
 import tomllib
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from importlib import resources
@@ -19,12 +19,12 @@ from typing import Any
 import httpx
 
 from tnl import cli
+from tnl.fetch.throttle import HOST_SPACING_S as HOST_SPACING_S  # re-exported
+from tnl.fetch.throttle import USER_AGENT, HostThrottle
 
 KINDS = frozenset({"technology", "problem", "linking", "attention"})
 EXPECTS = frozenset({"json", "xml", "atom", "gzip", "html"})
 NEEDS = frozenset({"key", "contact"})
-USER_AGENT = "tnl/0.1"
-HOST_SPACING_S = 3.0
 VAR_DIR = Path(__file__).resolve().parents[2] / "var" / "probes"
 
 
@@ -54,35 +54,6 @@ class ProbeResult:
     sample_count: int | None
     elapsed_s: float
     detail: str
-
-
-class HostThrottle:
-    """Keeps at least ``min_interval_s`` between two requests to the same host.
-
-    ``clock`` and ``sleep`` are injectable so tests never wait.
-    """
-
-    def __init__(
-        self,
-        min_interval_s: float = HOST_SPACING_S,
-        clock: Callable[[], float] = time.monotonic,
-        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
-    ) -> None:
-        self._interval = min_interval_s
-        self._clock = clock
-        self._sleep = sleep
-        self._last: dict[str, float] = {}
-
-    async def wait(self, host: str) -> None:
-        last = self._last.get(host)
-        if last is None:
-            return
-        delay = last + self._interval - self._clock()
-        if delay > 0:
-            await self._sleep(delay)
-
-    def mark(self, host: str) -> None:
-        self._last[host] = self._clock()
 
 
 def load_targets(path: Path | None = None) -> list[ProbeTarget]:

@@ -1,0 +1,720 @@
+from __future__ import annotations
+
+import asyncio
+import gzip
+import json
+import logging
+from collections.abc import AsyncIterator, Callable
+from datetime import UTC, datetime
+
+import httpx
+import pytest
+from sqlalchemy import select
+
+from tnl.db import Database
+from tnl.db.models import HttpCache
+from tnl.fetch.client import (
+    DEFAULT_POLICIES,
+    BudgetExhaustedError,
+    Fetcher,
+    FetchError,
+    HostPolicy,
+    TooLargeError,
+)
+
+URL = "https://example.test/data"
+ZERO = {"example.test": HostPolicy(0.0)}  # no spacing: retry tests then list only retry waits
+NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+class FakeTime:
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.wall = 1_800_000_000.0
+        self.sleeps: list[float] = []
+
+    def clock(self) -> float:
+        return self.now
+
+    def wall_clock(self) -> float:
+        return self.wall
+
+    async def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+        self.wall += seconds
+
+
+class Calls:
+    """A handler that records every request and when it arrived, and plays answers in order.
+
+    The last answer repeats. An answer is a response or a function of the request.
+    """
+
+    def __init__(self, fake: FakeTime, *answers: httpx.Response | Handler) -> None:
+        self.fake = fake
+        self.answers = list(answers)
+        self.requests: list[httpx.Request] = []
+        self.times: list[float] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        self.times.append(self.fake.now)
+        index = min(len(self.requests), len(self.answers)) - 1
+        answer = self.answers[index]
+        return answer(request) if callable(answer) else answer
+
+
+@pytest.fixture
+def fake() -> FakeTime:
+    return FakeTime()
+
+
+@pytest.fixture
+async def make(fake: FakeTime) -> AsyncIterator[Callable[..., Fetcher]]:
+    built: list[Fetcher] = []
+
+    def factory(handler: Handler, **kw: object) -> Fetcher:
+        kw.setdefault("policies", ZERO)
+        fetcher = Fetcher(
+            transport=httpx.MockTransport(handler),
+            sleep=fake.sleep,
+            clock=fake.clock,
+            wall_clock=fake.wall_clock,
+            **kw,  # type: ignore[arg-type]
+        )
+        built.append(fetcher)
+        return fetcher
+
+    yield factory
+    for fetcher in built:
+        await fetcher.aclose()
+
+
+def seed_cache(db: Database, url: str, etag: str | None, last_modified: str | None) -> None:
+    with db.write() as s:
+        s.add(HttpCache(url=url, etag=etag, last_modified=last_modified, updated_at=NOW))
+
+
+def cache_rows(db: Database) -> list[tuple[str, str | None, str | None]]:
+    with db.read() as s:
+        rows = s.scalars(select(HttpCache).order_by(HttpCache.url)).all()
+        return [(r.url, r.etag, r.last_modified) for r in rows]
+
+
+def hop_to(location: str) -> Handler:
+    def hop(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"location": location})
+
+    return hop
+
+
+async def test_user_agent_is_tnl(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    calls = Calls(fake, httpx.Response(200, text="ok"))
+    await make(calls).get(URL)
+    assert calls.requests[0].headers["user-agent"] == "tnl/0.1"
+
+
+async def test_200_returns_body_and_headers(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    calls = Calls(
+        fake,
+        httpx.Response(
+            200,
+            json={"a": 1},
+            headers={"ETag": '"v1"', "Last-Modified": "Mon, 01 Dec 2026 10:00:00 GMT"},
+        ),
+    )
+    result = await make(calls).get(URL, params={"q": "x"})
+    assert result.status == 200
+    assert result.json() == {"a": 1}
+    assert result.body == b'{"a":1}'
+    assert result.headers["content-type"] == "application/json"
+    assert result.validators == ('"v1"', "Mon, 01 Dec 2026 10:00:00 GMT")
+    assert result.not_modified is False
+    assert result.url == URL + "?q=x"
+    assert calls.requests[0].url.params["q"] == "x"
+
+
+async def test_text_follows_the_declared_charset(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    headers = {"content-type": "text/plain; charset=latin-1"}
+    calls = Calls(fake, httpx.Response(200, content="café".encode("latin-1"), headers=headers))
+    assert (await make(calls).get(URL)).text() == "café"
+
+
+async def test_202_is_unexpected_status(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    calls = Calls(fake, httpx.Response(202, text="queued"))
+    with pytest.raises(FetchError) as info:
+        await make(calls).get(URL)
+    assert info.value.outcome == "unexpected_status"
+    assert info.value.http_status == 202
+    assert len(calls.requests) == 1
+
+
+async def test_403_is_not_retried(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    calls = Calls(fake, httpx.Response(403))
+    with pytest.raises(FetchError) as info:
+        await make(calls).get(URL)
+    assert info.value.outcome == "http_error"
+    assert info.value.http_status == 403
+    assert len(calls.requests) == 1
+    assert fake.sleeps == []
+
+
+async def test_503_then_200_retries_and_succeeds(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(503), httpx.Response(200, text="ok"))
+    result = await make(calls).get(URL)
+    assert result.text() == "ok"
+    assert fake.sleeps == [2]
+
+
+async def test_four_503s_raise_after_three_retries(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(503))
+    with pytest.raises(FetchError) as info:
+        await make(calls).get(URL)
+    assert info.value.outcome == "http_error"
+    assert info.value.http_status == 503
+    assert len(calls.requests) == 4
+    assert fake.sleeps == [2, 8, 30]
+
+
+@pytest.mark.parametrize("status", [429, 500, 502, 504])
+async def test_other_retryable_statuses_are_retried(
+    fake: FakeTime, make: Callable[..., Fetcher], status: int
+) -> None:
+    calls = Calls(fake, httpx.Response(status), httpx.Response(200, text="ok"))
+    assert (await make(calls).get(URL)).status == 200
+    assert fake.sleeps == [2]
+
+
+async def test_connection_errors_and_timeouts_are_retried(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    def stall(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    calls = Calls(fake, refuse, stall, httpx.Response(200, text="ok"))
+    assert (await make(calls).get(URL)).status == 200
+    assert fake.sleeps == [2, 8]
+
+
+async def test_timeouts_report_the_timeout_outcome(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    def stall(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    with pytest.raises(FetchError) as info:
+        await make(Calls(fake, stall)).get(URL)
+    assert info.value.outcome == "timeout"
+    assert fake.sleeps == [2, 8, 30]
+
+
+async def test_a_connection_that_never_works_reports_the_error_outcome(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    with pytest.raises(FetchError) as info:
+        await make(Calls(fake, refuse), retries=1).get(URL)
+    assert info.value.outcome == "error"
+    assert info.value.http_status is None
+
+
+async def test_retries_setting_limits_the_attempts(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(503))
+    with pytest.raises(FetchError):
+        await make(calls, retries=1).get(URL)
+    assert len(calls.requests) == 2
+    assert fake.sleeps == [2]
+
+
+async def test_retry_after_is_honoured_up_to_120_seconds(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(
+        fake, httpx.Response(429, headers={"Retry-After": "45"}), httpx.Response(200, text="ok")
+    )
+    await make(calls).get(URL)
+    assert fake.sleeps == [45]
+
+
+async def test_retry_after_longer_than_120s_raises_budget(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(429, headers={"Retry-After": "121"}))
+    with pytest.raises(BudgetExhaustedError) as info:
+        await make(calls).get(URL)
+    assert info.value.outcome == "budget"
+    assert info.value.retry_in_s == 121
+    assert info.value.http_status == 429
+    assert len(calls.requests) == 1
+    assert fake.sleeps == []
+
+
+async def test_decoded_body_over_cap_raises_too_large(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    bomb = gzip.compress(b"\0" * 5_000_000)
+    assert len(bomb) < 10_000  # a few KB of gzip that expand to 5 MB
+    calls = Calls(fake, httpx.Response(200, content=bomb, headers={"content-encoding": "gzip"}))
+    with pytest.raises(TooLargeError) as info:
+        await make(calls, max_bytes=100_000).get(URL)
+    assert info.value.outcome == "too_large"
+    assert info.value.bytes_read < 300_000  # the read stopped near the cap, not at 5 MB
+    assert len(calls.requests) == 1
+
+
+async def test_small_gzip_body_is_decoded(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    payload = b"hello " * 1000
+    headers = {"content-encoding": "gzip"}
+    calls = Calls(fake, httpx.Response(200, content=gzip.compress(payload), headers=headers))
+    assert (await make(calls).get(URL)).body == payload
+
+
+async def test_deflate_bomb_is_stopped_too(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    import zlib
+
+    bomb = zlib.compress(b"\0" * 5_000_000)
+    calls = Calls(fake, httpx.Response(200, content=bomb, headers={"content-encoding": "deflate"}))
+    with pytest.raises(TooLargeError) as info:
+        await make(calls, max_bytes=100_000).get(URL)
+    assert info.value.bytes_read < 300_000
+
+
+async def test_a_corrupt_gzip_body_is_an_error_not_a_crash(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    broken = httpx.Response(
+        200, stream=httpx.ByteStream(b"not gzip"), headers={"content-encoding": "gzip"}
+    )  # stream=, because content= would be decoded (and fail) right here
+    calls = Calls(fake, broken)
+    with pytest.raises(FetchError) as info:
+        await make(calls).get(URL)
+    assert info.value.outcome == "error"
+
+
+async def test_per_call_cap_overrides_the_default(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(200, content=b"x" * 500))
+    fetcher = make(calls, max_bytes=100)
+    with pytest.raises(TooLargeError):
+        await fetcher.get(URL)
+    assert len((await fetcher.get(URL, max_bytes=1000)).body) == 500
+
+
+async def test_cap_applies_after_a_redirect(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    calls = Calls(
+        fake, hop_to("https://example.test/final"), httpx.Response(200, content=b"x" * 5000)
+    )
+    with pytest.raises(TooLargeError):
+        await make(calls, max_bytes=1000).get(URL)
+    assert [r.url.path for r in calls.requests] == ["/data", "/final"]
+
+
+async def test_raw_cap_applies_to_any_client_built_on_the_transport(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(200, content=b"x" * 5000))
+    with pytest.raises(TooLargeError):
+        await make(calls, max_bytes=1000).client.get(URL)
+
+
+async def test_redirect_loop_is_reported(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    with pytest.raises(FetchError) as info:
+        await make(Calls(fake, hop_to(URL))).get(URL)
+    assert info.value.outcome == "redirect_loop"
+    assert fake.sleeps == []  # a loop is not retried
+
+
+async def test_conditional_get_sends_etag_and_returns_not_modified(
+    db: Database, fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    seed_cache(db, URL, '"v1"', "Mon, 01 Dec 2026 10:00:00 GMT")
+    calls = Calls(fake, httpx.Response(304, headers={"ETag": '"v1"'}))
+    result = await make(calls, db=db).get(URL, conditional=True)
+    assert result.not_modified is True
+    assert result.status == 304
+    assert result.body == b""
+    sent = calls.requests[0].headers
+    assert sent["if-none-match"] == '"v1"'
+    assert sent["if-modified-since"] == "Mon, 01 Dec 2026 10:00:00 GMT"
+    assert result.validators == ('"v1"', "Mon, 01 Dec 2026 10:00:00 GMT")
+
+
+async def test_cache_key_is_the_url_as_sent_with_its_query(
+    db: Database, fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    seed_cache(db, URL + "?page=2", '"p2"', None)
+    seed_cache(db, URL, '"bare"', None)
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    await make(calls, db=db).get(URL, params={"page": "2"}, conditional=True)
+    assert calls.requests[0].headers["if-none-match"] == '"p2"'
+    assert "if-modified-since" not in calls.requests[0].headers
+
+
+async def test_cache_key_is_the_url_before_any_redirect(
+    db: Database, fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    seed_cache(db, URL, '"first"', None)
+    calls = Calls(fake, hop_to("https://example.test/final"), httpx.Response(200, text="x"))
+    await make(calls, db=db).get(URL, conditional=True)
+    assert calls.requests[0].headers["if-none-match"] == '"first"'
+
+
+async def test_conditional_without_a_cached_row_sends_no_validators(
+    db: Database, fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    await make(calls, db=db).get(URL, conditional=True)
+    assert "if-none-match" not in calls.requests[0].headers
+    assert "if-modified-since" not in calls.requests[0].headers
+
+
+async def test_not_conditional_sends_no_validators_even_with_a_cached_row(
+    db: Database, fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    seed_cache(db, URL, '"v1"', None)
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    await make(calls, db=db).get(URL)
+    assert "if-none-match" not in calls.requests[0].headers
+
+
+async def test_304_without_a_conditional_request_is_unexpected(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    with pytest.raises(FetchError) as info:
+        await make(Calls(fake, httpx.Response(304))).get(URL)
+    assert info.value.outcome == "unexpected_status"
+
+
+async def test_fetcher_never_writes_http_cache(
+    db: Database, fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    seed_cache(db, URL, '"old"', None)
+    before = cache_rows(db)
+    answers = Calls(
+        fake,
+        httpx.Response(200, text="new", headers={"ETag": '"new"', "Last-Modified": "x"}),
+        httpx.Response(304),
+    )
+    fetcher = make(answers, db=db)
+    await fetcher.get(URL, conditional=True)
+    await fetcher.get(URL, conditional=True)
+    await fetcher.get("https://example.test/other", conditional=True)
+    assert cache_rows(db) == before
+
+
+async def test_conditional_needs_a_database(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    fetcher = make(Calls(fake, httpx.Response(200)))
+    with pytest.raises(ValueError, match="database"):
+        await fetcher.get(URL, conditional=True)
+
+
+async def test_same_host_requests_are_spaced(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    fetcher = make(calls, policies={})  # the default: 3 s between two requests to a host
+    await fetcher.get(URL)
+    await fetcher.get(URL)
+    assert fake.sleeps == [pytest.approx(3.0)]
+    assert calls.times[1] - calls.times[0] == pytest.approx(3.0)
+
+
+async def test_policy_spacing_is_per_host(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    fetcher = make(calls, policies={"example.test": HostPolicy(0.2)})
+    await fetcher.get(URL)
+    await fetcher.get(URL)
+    await fetcher.get("https://other.test/")  # another host, default policy: no wait
+    assert fake.sleeps == [pytest.approx(0.2)]
+
+
+def test_default_policies_are_the_plan_values() -> None:
+    assert DEFAULT_POLICIES == {
+        "api.github.com": HostPolicy(1.0, 50),
+        "api.stackexchange.com": HostPolicy(1.0, 12),
+        "hn.algolia.com": HostPolicy(1.0),
+        "hacker-news.firebaseio.com": HostPolicy(0.2),
+    }
+    assert HostPolicy() == HostPolicy(3.0, None)
+
+
+async def test_concurrent_requests_to_one_host_do_not_start_together(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    fetcher = make(calls, policies={})
+    await asyncio.gather(fetcher.get(URL), fetcher.get(URL), fetcher.get(URL))
+    assert sorted(calls.times) == [1000.0, 1003.0, 1006.0]
+
+
+async def test_strict_client_raises_on_202(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    fetcher = make(Calls(fake, httpx.Response(202, text="queued")))
+    with pytest.raises(FetchError) as info:
+        await fetcher.strict_client.get(URL)
+    assert info.value.outcome == "unexpected_status"
+    assert info.value.http_status == 202
+
+
+async def test_strict_client_raises_http_error_and_passes_200(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(200, text="ok"), httpx.Response(404))
+    fetcher = make(calls)
+    assert (await fetcher.strict_client.get(URL)).text == "ok"
+    with pytest.raises(FetchError) as info:
+        await fetcher.strict_client.get(URL)
+    assert info.value.outcome == "http_error"
+
+
+async def test_strict_client_follows_redirects(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    fetcher = make(
+        Calls(fake, hop_to("https://example.test/final"), httpx.Response(200, text="ok"))
+    )
+    assert (await fetcher.strict_client.get(URL)).text == "ok"
+
+
+async def test_shared_client_goes_through_the_same_politeness(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    fetcher = make(calls, policies={})
+    await fetcher.client.get(URL)
+    await fetcher.client.get(URL)
+    assert calls.times[1] - calls.times[0] == pytest.approx(3.0)
+    assert calls.requests[0].headers["user-agent"] == "tnl/0.1"
+
+
+async def test_hourly_budget_raises_instead_of_sleeping(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    fetcher = make(calls, policies={"example.test": HostPolicy(0.0, 2)})
+    await fetcher.get(URL)
+    await fetcher.get(URL)
+    with pytest.raises(BudgetExhaustedError) as info:
+        await fetcher.get(URL)
+    assert info.value.outcome == "budget"
+    assert info.value.retry_in_s == pytest.approx(3600)
+    assert len(calls.requests) == 2
+    assert fake.sleeps == []
+    fake.now += 3601
+    await fetcher.get(URL)
+
+
+async def test_retries_use_the_hourly_budget_too(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(503))
+    fetcher = make(calls, policies={"example.test": HostPolicy(0.0, 2)})
+    with pytest.raises(BudgetExhaustedError):
+        await fetcher.get(URL)
+    assert len(calls.requests) == 2
+
+
+def _github(remaining: int, reset: float) -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={"ok": True},
+        headers={"x-ratelimit-remaining": str(remaining), "x-ratelimit-reset": str(int(reset))},
+    )
+
+
+async def test_rate_limit_zero_returns_this_answer_and_blocks_the_next(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    gh = "https://api.github.com/search/repositories"
+    calls = Calls(fake, _github(0, fake.wall + 100), _github(4, fake.wall + 100))
+    fetcher = make(calls, policies={"api.github.com": HostPolicy(0.0, 50)})
+    first = await fetcher.get(gh)
+    assert first.json() == {"ok": True}
+    with pytest.raises(BudgetExhaustedError) as info:
+        await fetcher.get(gh)
+    assert info.value.retry_in_s == pytest.approx(100)
+    assert len(calls.requests) == 1
+    fake.now += 101  # the block ends at the reset time
+    fake.wall += 101
+    assert (await fetcher.get(gh)).status == 200
+
+
+async def test_rate_limit_deadline_follows_the_wall_clock_not_the_monotonic_one(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    gh = "https://api.github.com/x"
+    fake.now = 5.0  # the monotonic and the wall clock share no origin
+    fake.wall = 2_000_000_000.0
+    calls = Calls(fake, _github(0, 2_000_000_030.0), httpx.Response(200, text="x"))
+    fetcher = make(calls, policies={"api.github.com": HostPolicy(0.0)})
+    await fetcher.get(gh)
+    with pytest.raises(BudgetExhaustedError) as info:
+        await fetcher.get(gh)
+    assert info.value.retry_in_s == pytest.approx(30)
+
+
+async def test_rate_limit_remaining_above_zero_blocks_nothing(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    gh = "https://api.github.com/x"
+    calls = Calls(fake, _github(7, fake.wall + 100))
+    fetcher = make(calls, policies={"api.github.com": HostPolicy(0.0)})
+    await fetcher.get(gh)
+    await fetcher.get(gh)
+    assert len(calls.requests) == 2
+
+
+async def test_github_token_goes_to_api_github_com_only(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    fetcher = make(calls, github_token="tok-123", policies={})
+    await fetcher.get("https://api.github.com/user")
+    await fetcher.get("https://example.test/data")
+    await fetcher.get("https://raw.githubusercontent.com/a/b")
+    github, other, raw = calls.requests
+    assert github.headers["authorization"] == "Bearer tok-123"
+    assert "authorization" not in other.headers
+    assert "authorization" not in raw.headers
+
+
+async def test_github_token_is_not_sent_after_a_redirect_to_another_host(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, hop_to("https://example.test/blob"), httpx.Response(200, text="x"))
+    await make(calls, github_token="tok-123").get("https://api.github.com/download")
+    assert "authorization" in calls.requests[0].headers
+    assert "authorization" not in calls.requests[1].headers
+
+
+async def test_without_a_token_github_keeps_its_own_policy(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    gh = "https://api.github.com/x"
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    fetcher = make(calls, policies={"api.github.com": HostPolicy(0.0, 2)})
+    await fetcher.get(gh)
+    await fetcher.get(gh)
+    with pytest.raises(BudgetExhaustedError):
+        await fetcher.get(gh)
+
+
+async def test_with_a_token_github_budget_is_4000_an_hour(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    gh = "https://api.github.com/x"
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    fetcher = make(calls, github_token="t", policies={})
+    for _ in range(60):  # the unauthenticated limit is 50
+        await fetcher.get(gh)
+    assert len(calls.requests) == 60
+
+
+async def test_post_json_sends_the_body(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    calls = Calls(fake, httpx.Response(200, json={"hits": 1}))
+    result = await make(calls).post_json(URL, {"q": "pump", "n": 2})
+    request = calls.requests[0]
+    assert request.method == "POST"
+    assert json.loads(request.content) == {"q": "pump", "n": 2}
+    assert request.headers["content-type"] == "application/json"
+    assert result.json() == {"hits": 1}
+
+
+async def test_head_returns_status_and_headers_without_a_body(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(200, headers={"Content-Length": "999999999"}))
+    result = await make(calls, max_bytes=10).head(URL)
+    assert calls.requests[0].method == "HEAD"
+    assert result.status == 200
+    assert result.body == b""
+    assert result.headers["content-length"] == "999999999"
+
+
+async def test_extra_headers_are_sent(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    await make(calls).get(URL, headers={"Accept": "application/vnd.github+json"})
+    assert calls.requests[0].headers["accept"] == "application/vnd.github+json"
+
+
+async def test_secrets_in_the_query_never_reach_errors_or_logs(
+    fake: FakeTime, make: Callable[..., Fetcher], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    secret_url = (
+        "https://example.test/data?q=ok&Key=SECRET1&API_KEY=SECRET2&access_token=SECRET3"
+        "&token=SECRET4&Client_Secret=SECRET5"
+    )
+    clean_url = (
+        "https://example.test/data?q=ok&Key=***&API_KEY=***&access_token=***"
+        "&token=***&Client_Secret=***"
+    )
+    secrets = [f"SECRET{i}" for i in range(1, 6)]
+
+    def broken(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError(f"cannot reach {request.url}", request=request)
+
+    for answer in (httpx.Response(404), httpx.Response(503), httpx.Response(202), broken):
+        with pytest.raises(FetchError) as info:
+            await make(Calls(fake, answer), retries=1).get(secret_url)
+        error = info.value
+        shown = f"{error} {error.url} {error!r}"
+        assert not any(s in shown for s in secrets)
+        assert error.url == clean_url
+    assert not any(s in caplog.text for s in secrets)
+
+
+async def test_secrets_are_hidden_in_too_large_and_budget_errors(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    url = "https://example.test/data?api_key=SECRET"
+    with pytest.raises(TooLargeError) as big:
+        await make(Calls(fake, httpx.Response(200, content=b"x" * 100)), max_bytes=10).get(url)
+    assert "SECRET" not in f"{big.value} {big.value.url}"
+    with pytest.raises(BudgetExhaustedError) as slow:
+        await make(Calls(fake, httpx.Response(429, headers={"Retry-After": "999"}))).get(url)
+    assert "SECRET" not in f"{slow.value} {slow.value.url}"
+
+
+async def test_header_values_are_never_in_an_error(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(401, headers={"x-note": "HEADERSECRET"}))
+    with pytest.raises(FetchError) as info:
+        await make(calls, github_token="TOKENSECRET").get("https://api.github.com/user")
+    shown = f"{info.value} {info.value.url}"
+    assert "TOKENSECRET" not in shown
+    assert "HEADERSECRET" not in shown
+
+
+async def test_aclose_closes_both_clients() -> None:
+    fetcher = Fetcher(transport=httpx.MockTransport(lambda r: httpx.Response(200)))
+    await fetcher.aclose()
+    assert fetcher.client.is_closed
+    assert fetcher.strict_client.is_closed
+
+
+def test_probe_still_exports_host_throttle() -> None:
+    import tnl.fetch.throttle as throttle
+    import tnl.probe as probe
+    from tnl.probe import USER_AGENT, HostThrottle
+
+    assert HostThrottle is throttle.HostThrottle
+    assert probe.HostThrottle is throttle.HostThrottle
+    assert USER_AGENT is throttle.USER_AGENT
+    assert probe.USER_AGENT is throttle.USER_AGENT
+    assert USER_AGENT == "tnl/0.1"

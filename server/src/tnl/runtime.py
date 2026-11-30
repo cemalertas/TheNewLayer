@@ -24,6 +24,7 @@ from tnl.clock import utcnow
 from tnl.config import Settings
 from tnl.db import Database, run_db
 from tnl.db.migrate import head_revision, upgrade
+from tnl.fetch.client import Fetcher
 from tnl.queue import Job
 from tnl.scheduler import Scheduler, ScheduleSpec, sync_schedules
 from tnl.worker import Handler, JobControl, Worker, selftest_handlers
@@ -113,6 +114,7 @@ class Runtime:
     handlers: dict[str, Handler]
     worker: Worker
     scheduler: Scheduler
+    fetcher: Fetcher
 
     def recover(self) -> None:
         """Clean up after a process that ended without shutting down. Call it only while
@@ -121,6 +123,11 @@ class Runtime:
             ended = queue.release_stale(s, now=utcnow(), keep_owner=self.worker.owner)
         if ended:
             log.info("recover: %s leases of an ended process were given back", ended)
+
+    async def aclose(self) -> None:
+        """Close what needs an event loop to close: the fetcher's connections. The caller
+        still disposes the database."""
+        await self.fetcher.aclose()
 
 
 def build_runtime(settings: Settings) -> Runtime:
@@ -139,6 +146,7 @@ def build_runtime(settings: Settings) -> Runtime:
             handlers=handlers,
             worker=Worker(db, handlers, concurrency=settings.worker_concurrency),
             scheduler=Scheduler(db),
+            fetcher=Fetcher(db=db, github_token=settings.github_token),
         )
         with db.write() as s:
             sync_schedules(s, all_schedules(runtime, s), now=utcnow())
