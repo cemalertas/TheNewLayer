@@ -30,6 +30,8 @@ from sqlalchemy import (
     case,
     func,
     insert,
+    literal,
+    null,
     or_,
     select,
     true,
@@ -38,7 +40,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Session
 
 from tnl import events
-from tnl.db.models import JOB_STATES, WorkJob
+from tnl.db.models import JOB_STATES, UtcDateTime, WorkJob
 
 MAX_INTERRUPTS = 5
 MAX_DEFERRALS = 500
@@ -116,32 +118,40 @@ def claim(
     """Lease up to ``limit`` jobs to ``owner``, highest priority first, then oldest id.
 
     Takes queued jobs whose ``run_after`` has come and leased jobs whose lease lapsed (an
-    interrupt each), never an id in ``exclude``. A lapsed job whose next interrupt would be
-    the ``MAX_INTERRUPTS``-th goes to ``dead`` instead and is not handed out.
+    interrupt each), never an id in ``exclude``. One statement selects the jobs and updates
+    them: a selected lapsed job whose interrupt is the ``MAX_INTERRUPTS``-th goes to
+    ``dead`` instead of to the caller, so a claim can return fewer jobs than ``limit``.
+    Jobs outside the selection are never touched.
     """
     if limit <= 0:
         return []
-    scope = _scope(kinds, exclude)
-    lapsed = and_(WorkJob.state == "leased", WorkJob.lease_until < now)
-    _bury_interrupted(s, and_(lapsed, scope), now=now)
-
     due = and_(WorkJob.state == "queued", WorkJob.run_after <= now)
+    lapsed = and_(WorkJob.state == "leased", WorkJob.lease_until < now)
     pick = (
         select(WorkJob.id)
-        .where(or_(due, lapsed), scope)
+        .where(or_(due, lapsed), _scope(kinds, exclude))
         .order_by(WorkJob.priority.desc(), WorkJob.id)
         .limit(limit)
     )
+    # SET reads the row as it was: a selected job that was leased had its lease lapse.
+    was_leased = WorkJob.state == "leased"
+    dies = and_(was_leased, WorkJob.interrupts >= MAX_INTERRUPTS - 1)
+    error = f"interrupted {MAX_INTERRUPTS} times"
+
+    def unless_dies(leased: Any, dead: Any) -> Any:
+        return case((dies, dead), else_=leased)
+
     stmt = (
         update(WorkJob)
         .where(WorkJob.id.in_(pick))
         .values(
-            state="leased",
-            lease_owner=owner,
-            lease_until=now + timedelta(seconds=lease_s),
-            started_at=now,
-            # SET reads the row as it was: a job that was leased had its lease lapse.
-            interrupts=WorkJob.interrupts + case((WorkJob.state == "leased", 1), else_=0),
+            state=unless_dies("leased", "dead"),
+            interrupts=WorkJob.interrupts + case((was_leased, 1), else_=0),
+            lease_owner=unless_dies(owner, null()),
+            lease_until=unless_dies(_utc(now + timedelta(seconds=lease_s)), null()),
+            started_at=unless_dies(_utc(now), WorkJob.started_at),
+            finished_at=unless_dies(WorkJob.finished_at, _utc(now)),
+            last_error=unless_dies(WorkJob.last_error, error),
         )
         .returning(
             WorkJob.id,
@@ -150,9 +160,13 @@ def claim(
             WorkJob.attempts,
             WorkJob.max_attempts,
             WorkJob.priority,
+            WorkJob.state,
         )
     )
     rows = sorted(s.execute(stmt, execution_options=_SYNC).all(), key=lambda r: (-r.priority, r.id))
+    for r in rows:
+        if r.state == "dead":
+            _emit_dead(s, r.id, r.kind, now=now, reason="interrupts", error=error)
     return [
         Job(
             id=r.id,
@@ -163,6 +177,7 @@ def claim(
             lease_owner=owner,
         )
         for r in rows
+        if r.state == "leased"
     ]
 
 
@@ -351,6 +366,11 @@ def _clip(text: str) -> str:
     if len(text) <= MAX_ERROR_CHARS:
         return text
     return f"{text[:MAX_ERROR_CHARS]}\n[cut: {len(text)} characters in all]"
+
+
+def _utc(value: datetime) -> ColumnElement[datetime]:
+    """A bound datetime that goes through ``UtcDateTime`` inside a CASE expression."""
+    return literal(value, UtcDateTime())
 
 
 def _rowcount(result: Result[Any]) -> int:

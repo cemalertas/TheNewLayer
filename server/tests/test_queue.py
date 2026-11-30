@@ -5,7 +5,7 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from tests.conftest import NOW
-from tnl import queue
+from tnl import events, queue
 from tnl.db import Database
 from tnl.db.models import Event, WorkJob
 
@@ -246,18 +246,58 @@ def test_lapsed_poison_job_is_not_handed_out_by_claim(db: Database) -> None:
     assert event.data["reason"] == "interrupts"
 
 
-def test_lapsed_poison_job_dies_and_the_next_job_is_claimed(db: Database) -> None:
-    poison = _enqueue(db, priority=1)
+def _lease_with_four_interrupts(db: Database, owner: str, **kw: object) -> int:
+    """A job leased to ``owner`` at ``NOW`` whose next interrupt is the last one."""
+    job_id = _enqueue(db, **kw)
     for _ in range(1, queue.MAX_INTERRUPTS):
         _claim(db, "w")
         with db.write() as s:
             queue.release_stale(s, now=NOW)
-    _claim(db, "w")
-    assert _row(db, poison).interrupts == queue.MAX_INTERRUPTS - 1
+    assert [j.id for j in _claim(db, owner)] == [job_id]
+    assert _row(db, job_id).interrupts == queue.MAX_INTERRUPTS - 1
+    return job_id
+
+
+def test_selected_poison_job_dies_and_counts_against_the_limit(db: Database) -> None:
+    poison = _lease_with_four_interrupts(db, "a", priority=1)
     healthy = _enqueue(db)
     later = NOW + timedelta(seconds=301)
-    assert [j.id for j in _claim(db, "v", now=later)] == [healthy]
+    # The poison job is the one selected; it dies, so this claim returns nothing.
+    assert _claim(db, "v", now=later) == []
     assert _row(db, poison).state == "dead"
+    assert _row(db, healthy).state == "queued"
+    assert [e.data["job_id"] for e in _dead_events(db)] == [poison]
+    assert [j.id for j in _claim(db, "v", now=later)] == [healthy]
+
+
+def test_claim_does_not_end_a_lease_it_did_not_select(db: Database) -> None:
+    lapsed = _lease_with_four_interrupts(db, "a")
+    urgent = _enqueue(db, priority=5)
+    later = NOW + timedelta(seconds=301)
+    assert [j.id for j in _claim(db, "b", now=later, limit=1)] == [urgent]
+    row = _row(db, lapsed)
+    assert (row.state, row.lease_owner, row.interrupts) == ("leased", "a", 4)
+    assert _dead_events(db) == []
+    with db.write() as s:
+        assert queue.complete(s, lapsed, owner="a", now=later) is True
+    assert _row(db, lapsed).state == "done"
+
+
+def test_one_claim_can_lease_some_jobs_and_bury_others(db: Database) -> None:
+    poison = _lease_with_four_interrupts(db, "a", priority=1)
+    healthy = _enqueue(db)
+    later = NOW + timedelta(seconds=301)
+    with db.write() as s:
+        taken = queue.claim(s, owner="b", now=later, limit=2)
+        assert [j.id for j in taken] == [healthy]
+        assert [e.data["job_id"] for e in events.read_since(s, 0)] == [poison]
+    dead, leased = _row(db, poison), _row(db, healthy)
+    assert (dead.state, dead.interrupts, dead.last_error) == ("dead", 5, "interrupted 5 times")
+    assert (dead.lease_owner, dead.lease_until, dead.finished_at) == (None, None, later)
+    assert dead.started_at == NOW  # the dying row keeps its last start
+    assert (leased.state, leased.lease_owner, leased.interrupts) == ("leased", "b", 0)
+    assert (leased.started_at, leased.lease_until) == (later, later + timedelta(seconds=300))
+    assert (leased.finished_at, leased.last_error) == (None, None)
 
 
 def test_defer_spends_no_attempt_and_is_bounded(db: Database) -> None:
