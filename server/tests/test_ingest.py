@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import func, select, text
 
 from tests.conftest import NOW
+from tnl import ingest
 from tnl.db import Database
 from tnl.db.models import (
     DemandEvidence,
@@ -419,6 +420,146 @@ def test_unreadable_record_is_rejected_and_the_page_continues(db: Database) -> N
         stored = s.get(Source, src.id)
         assert stored is not None and stored.cursor == {"c": 1}
     assert reason.startswith("unreadable record: ValueError")
+
+
+@pytest.mark.parametrize("where", ["link", "observe"])
+def test_a_record_that_fails_in_the_store_is_rejected_and_the_page_commits(
+    db: Database, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    src = _source(db)
+    real = getattr(ingest._Writer, where)
+
+    def faulty(self: Any, item_id: int, *args: Any) -> None:
+        if self.current == "bad":
+            raise RuntimeError("injected fault, api_key=SECRET1")
+        real(self, item_id, *args)
+
+    monkeypatch.setattr(ingest._Writer, where, faulty)
+    monkeypatch.setattr(ingest._Writer, "current", None, raising=False)
+    real_store = ingest._Writer.store
+
+    def store(self: Any, c: Any) -> None:
+        self.current = c.external_id
+        real_store(self, c)
+
+    monkeypatch.setattr(ingest._Writer, "store", store)
+    extra = {
+        "links": (("cites", "arxiv", "2611.05555"),),
+        "observations": (Obs("stars", 1.0),),
+    }
+    good_one = _rec("good1", ids=(("doi", "10.1000/g1"),), **extra)
+    bad = _rec("bad", ids=(("doi", "10.1000/bad"),), raw={"id": "bad", "x": 1}, **extra)
+    good_two = _rec("good2", **extra)
+    page = Page(
+        records=(good_one, bad, good_two),
+        cursor={"c": 1},
+        resume={"p": 2},
+        validators=(("https://example.org/list", "e1", None),),
+    )
+    with db.write() as s:
+        result = store_page(s, src, page, now=NOW)
+
+    assert (result.new, result.rejected, result.seen_again, result.versions) == (2, 1, 0, 0)
+    first = _item_by_external_id(db, src, "good1")
+    second = _item_by_external_id(db, src, "good2")
+    assert result.item_ids == (first, second)
+    assert _item_by_external_id(db, src, "bad") is None
+    assert _item_by_id(db, "doi", "10.1000/bad") is None
+    assert _count(db, Item) == 2
+    assert _count(db, Trace, Trace.event == "stored") == 2
+    assert _count(db, Link) == 2
+    assert _count(db, Observation) == 2
+    with db.read() as s:
+        row = s.scalars(select(RejectedRecord)).one()
+        reason, raw = row.reason, json.loads(zlib.decompress(row.raw))
+        stored = s.get(Source, src.id)
+        assert stored is not None
+        assert (stored.cursor, stored.resume) == ({"c": 1}, {"p": 2})
+        assert s.get(HttpCache, "https://example.org/list") is not None
+        event = s.scalars(select(Event.data).where(Event.type == "items.stored")).one()
+    assert raw == {"id": "bad", "x": 1}
+    assert reason.startswith("store failed: RuntimeError: injected fault")
+    assert "SECRET1" not in reason
+    assert event == {"source": "a", "count": 2, "item_ids": [first, second]}
+
+
+def test_a_failing_version_of_a_known_item_leaves_it_as_it_was(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = _source(db)
+    _store(db, src, _rec(body="One."))
+
+    def faulty(self: Any, item_id: int, obs: Obs) -> None:
+        raise RuntimeError("injected")
+
+    monkeypatch.setattr(ingest._Writer, "observe", faulty)
+    result = _store(db, src, _rec(body="Two.", observations=(Obs("x", 1.0),)))
+    assert (result.versions, result.rejected, result.item_ids) == (0, 1, ())
+    with db.read() as s:
+        item = s.scalars(select(Item)).one()
+        assert item.latest_text is None
+        assert s.scalars(select(ItemSource.last_hash)).one() == item.content_hash
+    assert _count(db, Observation) == 0
+    monkeypatch.undo()
+    # Once the fault is gone, the same record is a version as usual.
+    assert _store(db, src, _rec(body="Two.")).versions == 1
+
+
+def test_replay_leaves_a_row_unresolved_when_its_store_fails(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = _source(db)
+    rows = (
+        Rejected("bad", {"id": "r1", "name": "One"}),
+        Rejected("bad", {"id": "r2", "name": "Two"}),
+    )
+    _store(db, src, rejected=rows)
+    real = ingest._Writer.create
+
+    def create(self: Any, c: Any, owners: Any) -> int:
+        if c.external_id == "r1":
+            raise RuntimeError("injected")
+        return int(real(self, c, owners))
+
+    monkeypatch.setattr(ingest._Writer, "create", create)
+    with db.write() as s:
+        result = replay_rejected(s, src, _to_record, now=NOW)
+    assert result.new == 1
+    with db.read() as s:
+        state = {
+            json.loads(zlib.decompress(r.raw))["id"]: r.resolved_at
+            for r in s.scalars(select(RejectedRecord))
+        }
+    assert state == {"r1": None, "r2": NOW}
+
+
+@pytest.mark.parametrize("link_first", [True, False])
+def test_a_link_to_an_arxiv_doi_resolves_to_the_arxiv_item(db: Database, link_first: bool) -> None:
+    a = _source(db, "a")
+    b = _source(db, "b")
+    citing = _rec("p1", links=(("cites", "doi", "10.48550/arXiv.2611.07777v2"),))
+    target = _rec("t1", ids=(("arxiv", "2611.07777"),))
+    if link_first:
+        _store(db, a, citing)
+        target_id = _store(db, b, target).item_ids[0]
+    else:
+        target_id = _store(db, b, target).item_ids[0]
+        _store(db, a, citing)
+    with db.read() as s:
+        link = s.scalars(select(Link)).one()
+        assert (link.dst_scheme, link.dst_value, link.dst_item_id) == (
+            "arxiv",
+            "2611.07777",
+            target_id,
+        )
+
+
+def test_other_doi_link_targets_are_kept_as_they_are(db: Database) -> None:
+    src = _source(db)
+    _store(db, src, _rec("p1", links=(("cites", "doi", "10.1000/XYZ"),)))
+    with db.read() as s:
+        link = s.scalars(select(Link)).one()
+        assert (link.dst_scheme, link.dst_value) == ("doi", "10.1000/xyz")
 
 
 def test_external_id_match_wins_over_ids_of_another_item(db: Database) -> None:

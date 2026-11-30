@@ -250,8 +250,14 @@ def _clean_fields(record: RawRecord) -> _Clean | Rejected:
         normal = normalize_id(scheme, value) if isinstance(value, str) else None
         if normal is None:
             invalid.append({"scheme": scheme, "value": _clip(str(value)), "link": True, "rel": rel})
-        elif (rel, scheme, normal) not in links:
-            links.append((rel, scheme, normal))
+        else:
+            # A target that is an arXiv work under its DOI (10.48550/arxiv.<id>) is stored as
+            # the arXiv id, which every such item carries; other targets are kept as given.
+            for alias_scheme, alias in expand_ids([(scheme, normal)]):
+                if alias_scheme == "arxiv" and scheme != "arxiv":
+                    scheme, normal = alias_scheme, alias
+            if (rel, scheme, normal) not in links:
+                links.append((rel, scheme, normal))
 
     return _Clean(
         record=record,
@@ -604,15 +610,45 @@ class _Writer:
         )
 
 
+def _copy(tally: _Tally) -> _Tally:
+    return dataclasses.replace(
+        tally, item_ids=list(tally.item_ids), new_item_ids=list(tally.new_item_ids)
+    )
+
+
+def _failure(exc: Exception) -> str:
+    """The reason a record failed in the store: the exception's type and message.
+
+    For a database error the driver's message is used, not SQLAlchemy's text, which repeats
+    the statement and its parameters.
+    """
+    cause = getattr(exc, "orig", None)
+    shown = cause if isinstance(cause, BaseException) else exc
+    return _clip(f"store failed: {type(shown).__name__}: {shown}", MAX_REASON_CHARS)
+
+
 def _store_records(
     s: Session, source: Source, cleaned: Sequence[_Clean], *, now: datetime, job_id: int | None
-) -> _Tally:
+) -> tuple[_Tally, list[tuple[_Clean, Rejected]]]:
+    """Rules 3 to 9, each record inside its own SAVEPOINT.
+
+    A record whose writes raise is rolled back to its savepoint and returned as failed, with
+    a ``Rejected`` holding the whole record; the tallies count only the records that stayed.
+    One record can never roll back its page.
+    """
     writer = _Writer(s, source, now=now, job_id=job_id)
+    failed: list[tuple[_Clean, Rejected]] = []
     for c in cleaned:
-        writer.store(c)
+        before = _copy(writer.tally)
+        try:
+            with s.begin_nested():
+                writer.store(c)
+        except Exception as exc:
+            writer.tally = before
+            failed.append((c, Rejected(_failure(exc), _raw_of(c.record))))
     writer.resolve_links()
     s.flush()
-    return writer.tally
+    return writer.tally, failed
 
 
 def _emit_stored(s: Session, source: Source, tally: _Tally, *, now: datetime) -> None:
@@ -658,8 +694,9 @@ def store_page(
     """Store one page in the caller's transaction (rules 1 to 10); never commits."""
     src = _attached(s, source)
     cleaned, rejected = _split(page.records)
+    tally, failed = _store_records(s, src, cleaned, now=now, job_id=job_id)
+    rejected.extend(row for _, row in failed)
     stored_rejected = _store_rejected(s, src, [*page.rejected, *rejected], now=now, run_id=run_id)
-    tally = _store_records(s, src, cleaned, now=now, job_id=job_id)
 
     # Rule 10: the positions and the validators move with the records, in this transaction.
     src.resume = _plain(page.resume)
@@ -734,9 +771,11 @@ def replay_rejected(
             continue
         cleaned.append(result)
         resolved.append(row)
-    tally = _store_records(s, src, cleaned, now=now, job_id=None)
-    for row in resolved:
-        row.resolved_at = now
+    tally, failed = _store_records(s, src, cleaned, now=now, job_id=None)
+    still_failing = {id(c) for c, _ in failed}  # they stay unresolved, visible as before
+    for c, row in zip(cleaned, resolved, strict=True):
+        if id(c) not in still_failing:
+            row.resolved_at = now
     _emit_stored(s, src, tally, now=now)
     s.flush()
     return StoreResult(
