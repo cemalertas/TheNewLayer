@@ -1,0 +1,380 @@
+# The source registry: every source of the design's two lists, built or not.
+#
+# Read by tnl.registry.load_registry and synced into the `sources` table by
+# `tnl sources sync` (and at every start). This file wins for name, role, connector, config,
+# interval and hosts; the owner's pause and the sources' positions live in the database.
+#
+# Per source: key, name, role (technology | problem | linking | attention), connector,
+# interval_hours, hosts (the hosts its requests and pages use, at least one), and optionally
+# needs ("key:<settings field>" or "contact"), blocked (the finding that blocks it), planned
+# (why it is not built yet), trial, note, and a [source.config] table that its connector reads.
+# A source whose connector is not registered shows as planned, "connector not built".
+
+# --- built in this plan (Tasks 8 to 14 fill in the config) -----------------------------------
+
+[[source]]
+key = "arxiv"
+name = "arXiv"
+role = "technology"
+connector = "arxiv"
+interval_hours = 12
+hosts = ["export.arxiv.org", "arxiv.org"]
+
+[[source]]
+key = "hf_daily_papers"
+name = "Hugging Face daily papers"
+role = "technology"
+connector = "hf_daily_papers"
+interval_hours = 6
+hosts = ["huggingface.co"]
+
+[[source]]
+key = "biorxiv"
+name = "bioRxiv"
+role = "technology"
+connector = "biorxiv"
+interval_hours = 12
+hosts = ["api.biorxiv.org", "www.biorxiv.org"]
+[source.config]
+server = "biorxiv"
+
+[[source]]
+key = "medrxiv"
+name = "medRxiv"
+role = "technology"
+connector = "biorxiv"
+interval_hours = 12
+hosts = ["api.biorxiv.org", "www.medrxiv.org"]
+[source.config]
+server = "medrxiv"
+
+[[source]]
+key = "github_releases"
+name = "GitHub releases"
+role = "technology"
+connector = "github_releases"
+interval_hours = 6
+hosts = ["api.github.com", "github.com"]
+
+[[source]]
+key = "ietf_drafts"
+name = "IETF drafts"
+role = "technology"
+connector = "ietf_drafts"
+interval_hours = 12
+hosts = ["datatracker.ietf.org"]
+
+[[source]]
+key = "nsf_awards"
+name = "NSF awards"
+role = "technology"
+connector = "nsf_awards"
+interval_hours = 24
+hosts = ["api.nsf.gov", "www.nsf.gov"]
+
+[[source]]
+key = "nih_reporter"
+name = "NIH RePORTER"
+role = "technology"
+connector = "nih_reporter"
+interval_hours = 24
+hosts = ["api.reporter.nih.gov", "reporter.nih.gov"]
+
+[[source]]
+key = "github_issues"
+name = "GitHub issues"
+role = "problem"
+connector = "github_issues"
+interval_hours = 6
+hosts = ["api.github.com", "github.com"]
+
+[[source]]
+key = "stackexchange"
+name = "Stack Exchange"
+role = "problem"
+connector = "stackexchange"
+interval_hours = 6
+hosts = [
+    "api.stackexchange.com",
+    "electronics.stackexchange.com",
+    "robotics.stackexchange.com",
+    "iot.stackexchange.com",
+    "arduino.stackexchange.com",
+    "raspberrypi.stackexchange.com",
+    "engineering.stackexchange.com",
+    "dsp.stackexchange.com",
+    "3dprinting.stackexchange.com",
+]
+
+[[source]]
+key = "federal_register"
+name = "Federal Register"
+role = "problem"
+connector = "federal_register"
+interval_hours = 24
+hosts = ["www.federalregister.gov"]
+
+[[source]]
+key = "cpsc_recalls"
+name = "CPSC recalls"
+role = "problem"
+connector = "cpsc_recalls"
+interval_hours = 24
+hosts = ["www.saferproducts.gov", "www.cpsc.gov"]
+
+[[source]]
+key = "hackernews"
+name = "Hacker News"
+role = "attention"
+connector = "hackernews"
+interval_hours = 1
+hosts = ["hn.algolia.com", "hacker-news.firebaseio.com", "news.ycombinator.com"]
+
+# --- blocked: the step 0 finding ---------------------------------------------------------------
+
+[[source]]
+key = "openreview"
+name = "OpenReview"
+role = "technology"
+connector = "openreview"
+interval_hours = 24
+hosts = ["openreview.net", "api2.openreview.net"]
+blocked = "HTTP 403 without a token"
+
+[[source]]
+key = "sbir_awards"
+name = "SBIR/STTR awards"
+role = "technology"
+connector = "sbir_awards"
+interval_hours = 24
+hosts = ["api.www.sbir.gov", "www.sbir.gov"]
+blocked = "HTTP 403"
+
+[[source]]
+key = "sbir_solicitations"
+name = "SBIR/STTR solicitation topics"
+role = "problem"
+connector = "sbir_solicitations"
+interval_hours = 24
+hosts = ["api.www.sbir.gov", "www.sbir.gov"]
+blocked = "HTTP 403"
+
+[[source]]
+key = "fcc_eas"
+name = "FCC equipment authorisations"
+role = "technology"
+connector = "fcc_eas"
+interval_hours = 24
+hosts = ["apps.fcc.gov"]
+blocked = "HTTP 403, bot wall"
+
+[[source]]
+key = "dblp"
+name = "DBLP"
+role = "linking"
+connector = "dblp"
+interval_hours = 24
+hosts = ["dblp.org"]
+blocked = "HTTP 202, bot wall"
+
+[[source]]
+key = "eur_lex"
+name = "EUR-Lex"
+role = "problem"
+connector = "eur_lex"
+interval_hours = 24
+hosts = ["eur-lex.europa.eu"]
+blocked = "HTTP 202, bot wall"
+
+# --- planned: why it is not built yet --------------------------------------------------------
+
+[[source]]
+key = "fda_maude"
+name = "FDA device reports (MAUDE)"
+role = "problem"
+connector = "fda_maude"
+interval_hours = 24
+hosts = ["api.fda.gov"]
+planned = "needs a choice of device areas"
+
+[[source]]
+key = "eu_funding"
+name = "EU funding calls"
+role = "problem"
+connector = "eu_funding"
+interval_hours = 24
+hosts = ["api.tech.ec.europa.eu", "ec.europa.eu"]
+planned = "request shape unverified, 0 records"
+
+[[source]]
+key = "arxiv_oai"
+name = "arXiv OAI-PMH"
+role = "technology"
+connector = "arxiv_oai"
+interval_hours = 24
+hosts = ["oaipmh.arxiv.org", "export.arxiv.org"]
+planned = "arrives with the step that reads it"
+
+[[source]]
+key = "openalex"
+name = "OpenAlex"
+role = "linking"
+connector = "openalex"
+interval_hours = 24
+hosts = ["api.openalex.org", "openalex.org"]
+planned = "arrives with the step that reads it"
+
+[[source]]
+key = "crossref"
+name = "Crossref"
+role = "linking"
+connector = "crossref"
+interval_hours = 24
+hosts = ["api.crossref.org", "doi.org"]
+planned = "arrives with the step that reads it"
+
+[[source]]
+key = "semantic_scholar"
+name = "Semantic Scholar"
+role = "linking"
+connector = "semantic_scholar"
+interval_hours = 24
+hosts = ["api.semanticscholar.org", "www.semanticscholar.org"]
+planned = "arrives with the step that reads it"
+
+[[source]]
+key = "pypi"
+name = "PyPI"
+role = "linking"
+connector = "pypi"
+interval_hours = 24
+hosts = ["pypi.org"]
+planned = "arrives with the step that reads it"
+
+[[source]]
+key = "crates_io"
+name = "crates.io"
+role = "linking"
+connector = "crates_io"
+interval_hours = 24
+hosts = ["crates.io"]
+planned = "arrives with the step that reads it"
+
+[[source]]
+key = "gharchive"
+name = "GH Archive"
+role = "technology"
+connector = "gharchive"
+interval_hours = 24
+hosts = ["data.gharchive.org"]
+planned = "arrives with the step that reads it"
+
+[[source]]
+key = "zenodo"
+name = "Zenodo"
+role = "linking"
+connector = "zenodo"
+interval_hours = 24
+hosts = ["zenodo.org"]
+planned = "arrives with the step that reads it"
+
+[[source]]
+key = "openfda_510k"
+name = "openFDA 510(k) clearances"
+role = "linking"
+connector = "openfda_510k"
+interval_hours = 24
+hosts = ["api.fda.gov"]
+planned = "arrives with the step that reads it"
+
+[[source]]
+key = "nasa_t2"
+name = "NASA technology transfer"
+role = "technology"
+connector = "nasa_t2"
+interval_hours = 24
+hosts = ["technology.nasa.gov"]
+planned = "answered or listed in step 0; not in the design's source lists"
+
+[[source]]
+key = "clinicaltrials"
+name = "ClinicalTrials.gov"
+role = "problem"
+connector = "clinicaltrials"
+interval_hours = 24
+hosts = ["clinicaltrials.gov"]
+planned = "answered or listed in step 0; not in the design's source lists"
+
+[[source]]
+key = "grants_gov"
+name = "Grants.gov"
+role = "problem"
+connector = "grants_gov"
+interval_hours = 24
+hosts = ["www.grants.gov", "api.grants.gov"]
+planned = "answered or listed in step 0; not in the design's source lists"
+
+# --- needs a key or a contact address --------------------------------------------------------
+
+[[source]]
+key = "sam_gov"
+name = "SAM.gov notices"
+role = "problem"
+connector = "sam_gov"
+interval_hours = 24
+hosts = ["api.sam.gov", "sam.gov"]
+needs = "key:sam_key"
+
+[[source]]
+key = "regulations_gov"
+name = "Regulations.gov comments"
+role = "problem"
+connector = "regulations_gov"
+interval_hours = 24
+hosts = ["api.regulations.gov", "www.regulations.gov"]
+needs = "key:regulations_key"
+
+[[source]]
+key = "uspto_odp"
+name = "USPTO Open Data Portal"
+role = "technology"
+connector = "uspto_odp"
+interval_hours = 24
+hosts = ["api.uspto.gov", "data.uspto.gov"]
+needs = "key:uspto_key"
+
+[[source]]
+key = "epo_ops"
+name = "EPO Open Patent Services"
+role = "technology"
+connector = "epo_ops"
+interval_hours = 24
+hosts = ["ops.epo.org", "worldwide.espacenet.com"]
+needs = "key:epo_key"
+
+[[source]]
+key = "nexar"
+name = "Nexar parts data"
+role = "problem"
+connector = "nexar"
+interval_hours = 24
+hosts = ["api.nexar.com", "octopart.com"]
+needs = "key:nexar_key"
+
+[[source]]
+key = "crossref_polite"
+name = "Crossref (polite pool)"
+role = "linking"
+connector = "crossref_polite"
+interval_hours = 24
+hosts = ["api.crossref.org", "doi.org"]
+needs = "contact"
+
+[[source]]
+key = "sec_edgar"
+name = "SEC EDGAR Form D"
+role = "linking"
+connector = "sec_edgar"
+interval_hours = 24
+hosts = ["efts.sec.gov", "www.sec.gov"]
+needs = "contact"

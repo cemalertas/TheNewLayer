@@ -19,13 +19,14 @@ from typing import IO
 from alembic.migration import MigrationContext
 from sqlalchemy.orm import Session
 
-from tnl import events, queue
+from tnl import events, intake, queue
 from tnl.clock import utcnow
 from tnl.config import Settings
 from tnl.db import Database, run_db
 from tnl.db.migrate import head_revision, upgrade
 from tnl.fetch.client import Fetcher
 from tnl.queue import Job
+from tnl.registry import load_registry, sync_registry
 from tnl.scheduler import Scheduler, ScheduleSpec, sync_schedules
 from tnl.worker import Handler, JobControl, Worker, selftest_handlers
 
@@ -118,11 +119,16 @@ class Runtime:
 
     def recover(self) -> None:
         """Clean up after a process that ended without shutting down. Call it only while
-        holding :func:`instance_lock`: it ends every lease but this worker's own."""
+        holding :func:`instance_lock`: it ends every lease but this worker's own, and closes
+        every source run still marked running as interrupted."""
         with self.db.write() as s:
-            ended = queue.release_stale(s, now=utcnow(), keep_owner=self.worker.owner)
+            now = utcnow()
+            ended = queue.release_stale(s, now=now, keep_owner=self.worker.owner)
+            closed = intake.close_orphaned_runs(s, now=now)
         if ended:
             log.info("recover: %s leases of an ended process were given back", ended)
+        if closed:
+            log.info("recover: %s source runs of an ended process were closed", closed)
 
     async def aclose(self) -> None:
         """Close what needs an event loop to close: the fetcher's connections. The caller
@@ -131,25 +137,31 @@ class Runtime:
 
 
 def build_runtime(settings: Settings) -> Runtime:
-    """Open and migrate the database, register the handlers and sync the schedules.
+    """Open and migrate the database, register the handlers, sync the source registry and
+    then the schedules (in one transaction).
 
     It does not recover: the caller takes the instance lock first, then calls ``recover``.
     """
     db = Database(settings.db_path)
     try:
         upgrade(db)
+        entries = load_registry()
+        fetcher = Fetcher(db=db, github_token=settings.github_token)
         handlers = selftest_handlers(db)
         handlers["events.prune"] = _prune_handler(db)
+        handlers.update(intake.make_handlers(db, fetcher, settings))
         runtime = Runtime(
             settings=settings,
             db=db,
             handlers=handlers,
             worker=Worker(db, handlers, concurrency=settings.worker_concurrency),
             scheduler=Scheduler(db),
-            fetcher=Fetcher(db=db, github_token=settings.github_token),
+            fetcher=fetcher,
         )
         with db.write() as s:
-            sync_schedules(s, all_schedules(runtime, s), now=utcnow())
+            now = utcnow()
+            sync_registry(s, entries, settings, now=now)
+            sync_schedules(s, all_schedules(runtime, s), now=now)
     except BaseException:
         db.dispose()
         raise
@@ -158,7 +170,16 @@ def build_runtime(settings: Settings) -> Runtime:
 
 def all_schedules(runtime: Runtime, s: Session) -> list[ScheduleSpec]:
     """Every schedule of the application: the one list ``sync_schedules`` ever receives."""
-    return [ScheduleSpec(key="events.prune", job_kind="events.prune", payload={}, interval_s=3600)]
+    return wanted_schedules(s)
+
+
+def wanted_schedules(s: Session) -> list[ScheduleSpec]:
+    """The schedules, read from the database: events.prune and one per runnable source.
+
+    Commands that sync the registry without a runtime (``tnl sources sync``) use it too.
+    """
+    prune = ScheduleSpec(key="events.prune", job_kind="events.prune", payload={}, interval_s=3600)
+    return [prune, *intake.source_schedules(s)]
 
 
 def _prune_handler(db: Database) -> Handler:

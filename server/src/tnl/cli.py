@@ -24,6 +24,7 @@ COMMAND_MODULES = (
     "tnl.db.migrate",
     "tnl.worker",
     "tnl.fetch.client",
+    "tnl.intake",
 )
 
 
