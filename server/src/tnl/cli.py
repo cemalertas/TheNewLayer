@@ -15,7 +15,7 @@ Handler = Callable[[argparse.Namespace], int]
 Configure = Callable[[argparse.ArgumentParser], None]
 
 # Modules that call register() at import time. One that does not exist yet is skipped.
-COMMAND_MODULES = ("tnl.smoke", "tnl.e0", "tnl.probe", "tnl.bench_screen")
+COMMAND_MODULES = ("tnl.smoke", "tnl.e0", "tnl.probe", "tnl.bench_screen", "tnl.labelling")
 
 
 @dataclass(frozen=True)

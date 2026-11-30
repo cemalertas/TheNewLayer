@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper review</title>
+<style>
+:root {
+  --bg: #f6f6f4; --panel: #ffffff; --text: #16181c; --muted: #5d636e; --line: #dcdfe4;
+  --accent: #1f5fd6; --yes: #15803d; --no: #b42318; --unsure: #a15c07; --pick: #7c3aed; --focus: #1f5fd6;
+  --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --serif: Charter, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111317; --panel: #191c22; --text: #e8eaee; --muted: #9aa1ad; --line: #2c313a;
+    --accent: #7aa7ff; --yes: #4ade80; --no: #f97066; --unsure: #fbbf24; --pick: #c4b5fd; --focus: #7aa7ff; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--sans); }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+kbd { font: 600 .78em var(--sans); padding: 1px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--bg); }
+
+header { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+  padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+header h1 { margin: 0; font-size: 1rem; }
+.bar { flex: 1 1 180px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; min-width: 120px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+#count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#saved { color: var(--muted); font-size: .85rem; min-width: 9.5em; }
+#saved.bad { color: var(--no); font-weight: 600; }
+.btn { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .btn.primary { color: #0b1220; } }
+
+.layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; }
+nav { position: sticky; top: 53px; height: calc(100vh - 53px); overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
+nav label { display: block; padding: 8px 14px; font-size: .85rem; color: var(--muted); border-bottom: 1px solid var(--line); }
+nav ol { list-style: none; margin: 0; padding: 0; }
+nav li button { display: grid; grid-template-columns: 2.1em 2em 1fr; gap: 4px; width: 100%; padding: 7px 12px; text-align: left;
+  border: 0; border-bottom: 1px solid var(--line); background: none; font-size: .86rem; line-height: 1.3; }
+nav li button[aria-current="true"] { background: var(--bg); box-shadow: inset 3px 0 0 var(--accent); }
+nav li .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+nav li .t { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mark.relevant { color: var(--yes); } .mark.not_relevant { color: var(--no); } .mark.uncertain { color: var(--unsure); }
+
+main { padding: 22px clamp(16px, 4vw, 48px) 80px; max-width: 980px; }
+#paper { scroll-margin-top: 70px; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: .9rem; }
+.meta a { color: var(--accent); }
+h2 { margin: 6px 0 14px; font: 600 1.55rem/1.25 var(--sans); letter-spacing: -.01em; }
+.abstract { max-width: 72ch; font: 1.06rem/1.6 var(--serif); white-space: pre-wrap; margin: 0 0 22px; }
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 14px 0; }
+legend { padding: 0 8px 0 0; font-weight: 600; font-size: .9rem; }
+.hint { color: var(--muted); font-weight: 400; font-size: .84rem; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.choice { padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--panel); }
+.choice[aria-pressed="true"] { border-color: currentColor; font-weight: 600; box-shadow: inset 0 0 0 1px currentColor; }
+.choice.relevant[aria-pressed="true"] { color: var(--yes); }
+.choice.not_relevant[aria-pressed="true"] { color: var(--no); }
+.choice.uncertain[aria-pressed="true"] { color: var(--unsure); }
+.choice.pick[aria-pressed="true"] { color: var(--pick); }
+.chip { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: .86rem; }
+.chip[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--bg); }
+.facet { display: grid; grid-template-columns: 11em max-content; gap: 6px 12px; align-items: center; margin-bottom: 6px; }
+.facet .q { font-size: .9rem; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-right: 1px solid var(--line); background: var(--panel); padding: 4px 10px; font-size: .86rem; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+textarea { width: 100%; max-width: 72ch; min-height: 64px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); resize: vertical; }
+.pager { display: flex; gap: 8px; margin-top: 18px; }
+
+.box { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 14px 18px; margin: 0 0 20px; max-width: 80ch; }
+.box h3 { margin: 0 0 6px; font-size: 1rem; }
+.box p, .box li { font-size: .92rem; }
+.box ul { margin: 6px 0; padding-left: 1.2em; }
+.box table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.box th, .box td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .86rem; color: var(--muted); }
+.warn { border-color: var(--no); }
+.reveal { border-left: 3px solid var(--accent); }
+[hidden] { display: none !important; }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  nav { position: static; height: auto; max-height: 34vh; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Paper review</h1>
+  <span id="count">– / –</span>
+  <div class="bar" role="progressbar" aria-label="Papers decided" aria-valuemin="0"><i id="fill"></i></div>
+  <span id="saved" role="status">Loading…</span>
+  <button class="btn" id="criteria-toggle" type="button" aria-expanded="true">Criteria <kbd>?</kbd></button>
+  <button class="btn primary" id="lock" type="button" disabled>Submit and lock</button>
+</header>
+
+<div class="layout">
+  <nav aria-label="Papers">
+    <label><input type="checkbox" id="only-open"> Show undecided only</label>
+    <ol id="list"></ol>
+  </nav>
+
+  <main>
+    <section class="box warn" id="lock-confirm" hidden>
+      <h3>Lock your labels?</h3>
+      <p>After this your labels cannot be changed, and the page shows what the models decided for each paper. Do it only when you are satisfied with all 60 decisions.</p>
+      <div class="row"><button class="btn primary" id="lock-yes" type="button">Lock and show the models' verdicts</button><button class="btn" id="lock-no" type="button">Not yet</button></div>
+    </section>
+
+    <section class="box reveal" id="results" hidden></section>
+
+    <section class="box" id="criteria">
+      <h3>What counts as relevant</h3>
+      <p><strong>Relevant</strong> means: <em>I would want this on my daily shortlist for a closer look, because it may be a real advance that a product could be built on.</em> Judge from the title and abstract only, as you would on the day it appeared. Do not open the paper to decide unless the abstract is unreadable.</p>
+      <p>Three questions are kept apart, because the system must not learn your taste by accident:</p>
+      <ul>
+        <li><strong>Technical advance</strong> — does it claim something newly possible, or much better (not a few percent), with some evidence?</li>
+        <li><strong>Product potential</strong> — could a product or a company be built on it within a few years, by someone?</li>
+        <li><strong>Personal interest</strong> — would <em>you</em> want to work on it?</li>
+      </ul>
+      <p>The main decision follows the first two. A paper can be <strong>relevant</strong> without interesting you, and interesting without being relevant. Record interest separately; do not let it decide.</p>
+      <table>
+        <tr><th>Decision</th><th>Use it when</th><th>Example</th></tr>
+        <tr><td>Relevant <kbd>1</kbd></td><td>A practical limit is removed or moved a lot: power, cost, size, memory, speed, availability, or something not possible before.</td><td>"Wake-up receiver at 40 nW, measured on silicon." "Keyword spotting in 14 kB on a Cortex-M0."</td></tr>
+        <tr><td>Not relevant <kbd>2</kbd></td><td>Incremental gain, survey, benchmark, pure theory with no path to use, or not a technology.</td><td>"2% better accuracy with a larger model." "A survey of federated learning." "A complexity bound."</td></tr>
+        <tr><td>Uncertain <kbd>3</kbd></td><td>You cannot tell: evidence too thin, or the field is outside what you can judge. This is a real answer; do not force a guess.</td><td>"New battery chemistry, simulation only." A result in a field you do not know.</td></tr>
+        <tr><td>Top pick <kbd>S</kbd></td><td>On top of "relevant": one of the few you would put in a top-ten list for that day.</td><td>Used to measure ranking, not only screening.</td></tr>
+      </table>
+      <p class="hint">Reasons and notes are optional. A reason for "not relevant" helps most when the abstract sounded impressive.</p>
+      <div class="keys">
+        <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> decide</span><span><kbd>S</kbd> top pick</span>
+        <span><kbd>T</kbd> <kbd>P</kbd> <kbd>I</kbd> technical / product / interest</span>
+        <span><kbd>J</kbd> or <kbd>→</kbd> next</span><span><kbd>K</kbd> or <kbd>←</kbd> back</span>
+        <span><kbd>U</kbd> next undecided</span><span><kbd>N</kbd> note, <kbd>Esc</kbd> to leave it</span>
+        <span><kbd>O</kbd> open paper</span><span><kbd>?</kbd> this panel</span>
+      </div>
+    </section>
+
+    <article id="paper" hidden>
+      <div class="meta"><span id="pos"></span><span id="date"></span><span id="field"></span><a id="link" target="_blank" rel="noopener noreferrer">Open on arXiv ↗</a></div>
+      <h2 id="title"></h2>
+      <p class="abstract" id="abstract"></p>
+
+      <section class="box reveal" id="model-view" hidden></section>
+
+      <fieldset>
+        <legend>Decision</legend>
+        <div class="row" id="decisions"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Three separate questions <span class="hint">optional</span></legend>
+        <div id="facets"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Why not <span class="hint">optional</span></legend>
+        <div class="row" id="reasons"></div>
+      </fieldset>
+      <fieldset>
+        <legend><label for="note">Note</label> <span class="hint">optional</span></legend>
+        <textarea id="note" placeholder="Anything you want to remember about this paper"></textarea>
+      </fieldset>
+      <div class="pager">
+        <button class="btn" id="prev" type="button">← Back</button>
+        <button class="btn" id="next" type="button">Next →</button>
+        <button class="btn" id="next-open" type="button">Next undecided</button>
+      </div>
+    </article>
+  </main>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const DECISIONS = [["relevant", "Relevant", "1"], ["not_relevant", "Not relevant", "2"], ["uncertain", "Uncertain", "3"]];
+  const FACETS = [["technical_advance", "Technical advance", "T"], ["product_potential", "Product potential", "P"], ["personal_interest", "Personal interest", "I"]];
+  const FACET_VALUES = [["yes", "Yes"], ["no", "No"], ["unsure", "Unsure"]];
+  const REASONS = [["incremental", "Incremental"], ["theory_only", "Theory only, no path to use"], ["survey_or_benchmark", "Survey or benchmark"],
+    ["weak_evidence", "Evidence too weak"], ["not_a_technology", "Not a technology"], ["cannot_judge", "Outside what I can judge"], ["other", "Other"]];
+  const MARK = { relevant: "●", not_relevant: "×", uncertain: "?" };
+  const FIELDS = { "cs.AR": "Hardware architecture", "cs.CV": "Computer vision", "cs.LG": "Machine learning", "cs.RO": "Robotics", "cs.CR": "Security",
+    "cs.SE": "Software engineering", "cs.NI": "Networking", "cs.DC": "Distributed computing", "cs.CL": "Language", "cs.AI": "Artificial intelligence",
+    "cs.ET": "Emerging technologies", "cs.HC": "Human-computer interaction", "cs.SY": "Systems and control", "eess.SP": "Signal processing",
+    "eess.SY": "Systems and control", "eess.IV": "Image and video", "eess.AS": "Audio and speech", "quant-ph": "Quantum physics",
+    "cond-mat.mtrl-sci": "Materials science", "cond-mat.mes-hall": "Nanoscale physics", "physics.app-ph": "Applied physics",
+    "physics.optics": "Optics", "physics.ins-det": "Instruments and detectors", "math.PR": "Probability", "stat.ML": "Machine learning (statistics)" };
+
+  let state = null;
+  let index = 0;
+  let pending = 0;
+  let noteTimer = null;
+
+  const label = (id) => state.labels[id] || { decision: null, top_pick: false, facets: {}, reasons: [], note: "" };
+  const current = () => state.papers[index];
+  const undecided = () => state.papers.filter((p) => !label(p.id).decision).length;
+  const text = (tag, value, cls) => { const el = document.createElement(tag); el.textContent = value; if (cls) el.className = cls; return el; };
+  const pct = (v) => (v === null || v === undefined ? "–" : Math.round(v * 100) + "%");
+  const num = (v) => (v === null || v === undefined ? "–" : (Math.round(v * 10) / 10).toString());
+
+  // ── saving ──
+  const setSaved = (message, bad) => { $("saved").textContent = message; $("saved").classList.toggle("bad", !!bad); };
+  async function save(id, change) {
+    Object.assign((state.labels[id] = { ...label(id) }), change, change.facets ? { facets: { ...label(id).facets, ...change.facets } } : {});
+    pending += 1;
+    setSaved("Saving…");
+    render();
+    try {
+      const response = await fetch("/api/label", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, ...change }) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || response.statusText);
+      state.labels[id] = body.label;
+      pending -= 1;
+      if (pending === 0) setSaved("Saved " + new Date().toLocaleTimeString());
+      renderHeader();
+    } catch (error) {
+      pending -= 1;
+      setSaved("NOT SAVED: " + error.message + ". Is the program still running?", true);
+    }
+  }
+
+  // ── drawing ──
+  function renderHeader() {
+    const total = state.papers.length, done = total - undecided();
+    $("count").textContent = `${done} / ${total} decided`;
+    $("fill").style.width = (100 * done / total) + "%";
+    const bar = $("fill").parentElement; bar.setAttribute("aria-valuemax", total); bar.setAttribute("aria-valuenow", done);
+    $("lock").disabled = state.locked || done < total;
+    $("lock").textContent = state.locked ? "Locked" : "Submit and lock";
+    $("lock").title = state.locked ? "" : done < total ? `${total - done} still undecided` : "";
+  }
+
+  function renderList() {
+    const onlyOpen = $("only-open").checked;
+    const list = $("list");
+    list.replaceChildren();
+    state.papers.forEach((paper, i) => {
+      const decision = label(paper.id).decision;
+      if (onlyOpen && decision && i !== index) return;
+      const li = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("aria-current", String(i === index));
+      button.append(text("span", String(i + 1), "n"), text("span", (decision ? MARK[decision] : "") + (label(paper.id).top_pick ? "★" : ""), "mark " + (decision || "")), text("span", paper.title, "t"));
+      button.title = decision ? decision.replace("_", " ") : "undecided";
+      button.addEventListener("click", () => go(i));
+      li.append(button);
+      list.append(li);
+    });
+    const active = list.querySelector('[aria-current="true"]');
+    if (active) active.scrollIntoView({ block: "nearest" });
+  }
+
+  function pressed(container, isOn) {
+    container.querySelectorAll("button").forEach((b) => { b.setAttribute("aria-pressed", String(isOn(b.dataset.value))); b.disabled = state.locked; });
+  }
+
+  function renderPaper() {
+    const paper = current(), mine = label(paper.id);
+    $("paper").hidden = false;
+    $("pos").textContent = `Paper ${index + 1} of ${state.papers.length}`;
+    $("date").textContent = paper.published ? "Published " + paper.published : "";
+    $("field").textContent = paper.discipline ? `${FIELDS[paper.discipline] || paper.discipline} (${paper.discipline})` : "";
+    $("link").href = paper.url || "#";
+    $("link").hidden = !paper.url;
+    $("title").textContent = paper.title;
+    $("abstract").textContent = paper.abstract;
+    pressed($("decisions"), (value) => (value === "top_pick" ? mine.top_pick : mine.decision === value));
+    document.querySelectorAll("#facets .seg").forEach((seg) => pressed(seg, (value) => (mine.facets || {})[seg.dataset.facet] === value));
+    pressed($("reasons"), (value) => (mine.reasons || []).includes(value));
+    if (document.activeElement !== $("note")) $("note").value = mine.note || "";
+    $("note").disabled = state.locked;
+    $("prev").disabled = index === 0;
+    $("next").disabled = index === state.papers.length - 1;
+    $("next-open").disabled = undecided() === 0;
+
+    const view = $("model-view");
+    view.hidden = !state.locked;
+    if (state.locked) {
+      view.replaceChildren(text("h3", "What the models did (shown after your lock)"));
+      const table = document.createElement("table");
+      for (const [name, runs] of Object.entries(paper.models || {})) {
+        const row = document.createElement("tr");
+        const verdicts = (paper.verdicts || {})[name] || [];
+        row.append(text("td", name), text("td", `kept in ${runs.filter(Boolean).length} of ${runs.length} runs`), text("td", verdicts.join(", ")));
+        table.append(row);
+      }
+      view.append(table, text("p", "Extracted claim: " + (paper.claimed_delta || "none"), "hint"), text("p", "Sampling group: " + String(paper.stratum).replace(/_/g, " ") + `, stands for ${num(paper.weight)} papers`, "hint"));
+    }
+  }
+
+  function renderResults() {
+    const box = $("results");
+    box.hidden = !state.locked;
+    if (!state.locked) return;
+    box.replaceChildren(text("h3", "Your labels are locked. Estimates for all " + Object.values(state.estimates)[0].population + " recent papers"));
+    const counts = { relevant: 0, not_relevant: 0, uncertain: 0, top: 0 };
+    state.papers.forEach((p) => { counts[label(p.id).decision] += 1; if (label(p.id).top_pick) counts.top += 1; });
+    box.append(text("p", `You marked ${counts.relevant} relevant (${counts.top} top picks), ${counts.not_relevant} not relevant, ${counts.uncertain} uncertain.`));
+    const table = document.createElement("table");
+    const head = document.createElement("tr");
+    ["Model, first run", "Kept", "Precision", "Recall", "Relevant papers missed", "Relevant in all papers"].forEach((h) => head.append(text("th", h)));
+    table.append(head);
+    for (const [name, e] of Object.entries(state.estimates)) {
+      const alt = e.if_uncertain_is_relevant, row = document.createElement("tr");
+      row.append(text("td", name), text("td", num(e.kept_in_population)), text("td", `${pct(e.precision)} – ${pct(alt.precision)}`), text("td", `${pct(alt.recall)} – ${pct(e.recall)}`),
+        text("td", `${num(e.missed_in_population)} – ${num(alt.missed_in_population)}`), text("td", `${num(e.relevant_in_population)} – ${num(alt.relevant_in_population)}`));
+      table.append(row);
+    }
+    box.append(table, text("p", "Each range runs from counting your \"uncertain\" labels as not relevant to counting them as relevant. These are estimates from 60 labelled papers, weighted by sampling group; with so few papers the true values can differ by ten points or more.", "hint"),
+      text("p", "The labels are in server/bench/labels/recent_v0.labels.json.", "hint"));
+  }
+
+  function render() { renderHeader(); renderList(); renderPaper(); renderResults(); }
+  function go(i) { flushNote(); index = Math.max(0, Math.min(state.papers.length - 1, i)); try { localStorage.setItem("label-index", String(index)); } catch { /* optional */ } render(); $("paper").scrollIntoView({ block: "start" }); }
+  function nextOpen() { const n = state.papers.length; for (let step = 1; step <= n; step += 1) { const i = (index + step) % n; if (!label(state.papers[i].id).decision) return go(i); } }
+
+  // ── actions ──
+  const decide = (value) => { if (!state.locked) save(current().id, { decision: value }); };
+  const togglePick = () => { if (!state.locked) save(current().id, { top_pick: !label(current().id).top_pick }); };
+  const setFacet = (name, value) => { if (!state.locked) save(current().id, { facets: { [name]: (label(current().id).facets || {})[name] === value ? null : value } }); };
+  const cycleFacet = (name) => { const order = [undefined, "yes", "no", "unsure"]; const now = (label(current().id).facets || {})[name]; const next = order[(order.indexOf(now) + 1) % order.length]; if (!state.locked) save(current().id, { facets: { [name]: next || null } }); };
+  const toggleReason = (value) => { if (state.locked) return; const have = new Set(label(current().id).reasons || []); have.has(value) ? have.delete(value) : have.add(value); save(current().id, { reasons: [...have] }); };
+  function flushNote() { if (noteTimer === null) return; clearTimeout(noteTimer); noteTimer = null; if (state && !state.locked) save(current().id, { note: $("note").value }); }
+
+  function build() {
+    for (const [value, name, key] of DECISIONS) { const b = text("button", `${name}  `, "choice " + value); b.type = "button"; b.dataset.value = value; b.append(text("kbd", key)); b.addEventListener("click", () => decide(value)); $("decisions").append(b); }
+    const pick = text("button", "★ Top pick  ", "choice pick"); pick.type = "button"; pick.dataset.value = "top_pick"; pick.append(text("kbd", "S")); pick.addEventListener("click", togglePick); $("decisions").append(pick);
+    for (const [name, title, key] of FACETS) {
+      const row = document.createElement("div"); row.className = "facet";
+      const q = text("span", title + "  ", "q"); q.append(text("kbd", key));
+      const seg = document.createElement("span"); seg.className = "seg"; seg.dataset.facet = name; seg.setAttribute("role", "group"); seg.setAttribute("aria-label", title);
+      for (const [value, shown] of FACET_VALUES) { const b = text("button", shown); b.type = "button"; b.dataset.value = value; b.addEventListener("click", () => setFacet(name, value)); seg.append(b); }
+      row.append(q, seg); $("facets").append(row);
+    }
+    for (const [value, name] of REASONS) { const b = text("button", name, "chip"); b.type = "button"; b.dataset.value = value; b.addEventListener("click", () => toggleReason(value)); $("reasons").append(b); }
+    $("note").addEventListener("input", () => { clearTimeout(noteTimer); noteTimer = setTimeout(flushNote, 600); setSaved("Typing…"); });
+    $("note").addEventListener("blur", flushNote);
+    $("prev").addEventListener("click", () => go(index - 1));
+    $("next").addEventListener("click", () => go(index + 1));
+    $("next-open").addEventListener("click", nextOpen);
+    $("only-open").addEventListener("change", renderList);
+    const toggleCriteria = () => { const box = $("criteria"); box.hidden = !box.hidden; $("criteria-toggle").setAttribute("aria-expanded", String(!box.hidden)); try { localStorage.setItem("label-criteria", box.hidden ? "0" : "1"); } catch { /* optional */ } };
+    $("criteria-toggle").addEventListener("click", toggleCriteria);
+    $("lock").addEventListener("click", () => { $("lock-confirm").hidden = false; $("lock-confirm").scrollIntoView({ block: "center" }); $("lock-no").focus(); });
+    $("lock-no").addEventListener("click", () => { $("lock-confirm").hidden = true; });
+    $("lock-yes").addEventListener("click", async () => {
+      flushNote();
+      const response = await fetch("/api/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const body = await response.json();
+      if (!response.ok) { setSaved("Not locked: " + body.error, true); return; }
+      state = body; $("lock-confirm").hidden = true; setSaved("Locked " + new Date().toLocaleTimeString()); render(); window.scrollTo({ top: 0 });
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || !state) return;
+      if (event.target === $("note")) { if (event.key === "Escape") $("note").blur(); return; }
+      if (event.target instanceof HTMLInputElement) return;
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      const actions = { "1": () => decide("relevant"), "2": () => decide("not_relevant"), "3": () => decide("uncertain"), s: togglePick,
+        t: () => cycleFacet("technical_advance"), p: () => cycleFacet("product_potential"), i: () => cycleFacet("personal_interest"),
+        j: () => go(index + 1), ArrowRight: () => go(index + 1), k: () => go(index - 1), ArrowLeft: () => go(index - 1), u: nextOpen,
+        n: () => $("note").focus(), o: () => { if (current().url) window.open(current().url, "_blank", "noopener"); }, "?": toggleCriteria };
+      if (actions[key]) { event.preventDefault(); actions[key](); }
+    });
+    window.addEventListener("beforeunload", flushNote);
+  }
+
+  async function start() {
+    build();
+    try {
+      state = await (await fetch("/api/state")).json();
+    } catch (error) {
+      setSaved("Cannot reach the program: " + error.message, true);
+      return;
+    }
+    let saved = null, criteria = null;
+    try { saved = localStorage.getItem("label-index"); criteria = localStorage.getItem("label-criteria"); } catch { /* optional */ }
+    const firstOpen = state.papers.findIndex((p) => !label(p.id).decision);
+    index = saved !== null && Number(saved) < state.papers.length ? Number(saved) : Math.max(0, firstOpen);
+    if (criteria === "0" || state.locked) { $("criteria").hidden = true; $("criteria-toggle").setAttribute("aria-expanded", "false"); }
+    setSaved(state.locked ? "Locked " + String(state.locked_at).slice(0, 10) : "Ready. Every change is saved.");
+    render();
+  }
+  start();
+})();
+</script>
+</body>
+</html>
