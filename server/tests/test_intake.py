@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -14,7 +15,7 @@ import pytest
 from sqlalchemy import func, select
 
 from tests.conftest import NOW
-from tnl import cli, queue
+from tnl import cli, ingest, intake, queue
 from tnl.config import Settings
 from tnl.connectors import CONNECTORS
 from tnl.connectors.base import SourceError, convert_rows
@@ -501,6 +502,162 @@ async def test_error_text_never_holds_a_key_or_the_contact_address(
         assert text is not None
         assert "SAMKEY123" not in text
         assert "owner@example.org" not in text
+
+
+async def test_all_records_failing_in_the_store_fail_the_run_and_hold_the_position(
+    db: Database, fetcher: Fetcher, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def faulty(self: Any, c: Any) -> None:
+        raise RuntimeError("injected")
+
+    monkeypatch.setattr(ingest._Writer, "store", faulty)
+    page = Page(
+        records=[_rec(1), _rec(2)],
+        cursor={"c": 9},
+        resume=None,
+        validators=(("https://example.org/list", "e", None),),
+    )
+    _install(monkeypatch, Scripted([page]))
+    _source(db, cursor={"c": 0}, resume={"p": 2})
+    with pytest.raises(SourceError, match="no record of page 1 could be stored"):
+        await _run(db, fetcher, settings)
+    [run] = _runs(db)
+    assert (run.outcome, run.complete, run.rejected, run.items_new) == ("failed", False, 2, 0)
+    assert _count(db, RejectedRecord) == 2
+    assert _count(db, HttpCache) == 0
+    src = _stored(db)
+    assert (src.cursor, src.resume, src.consecutive_failures) == ({"c": 0}, {"p": 2}, 1)
+    # The same rows again (none of them new) still fail the run: nothing moves.
+    _install(monkeypatch, Scripted([page]))
+    with pytest.raises(SourceError):
+        await _run(db, fetcher, settings)
+    assert (_stored(db).cursor, _runs(db)[-1].outcome) == ({"c": 0}, "failed")
+
+
+@pytest.mark.parametrize("cap", ["bad", 0, -1, True, 2.5])
+async def test_a_bad_page_cap_closes_the_run_as_failed(
+    db: Database,
+    fetcher: Fetcher,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    cap: Any,
+) -> None:
+    connector = _install(monkeypatch, Scripted([Page(records=[_rec(1)])]))
+    _source(db, config={"max_pages": cap})
+    with pytest.raises(SourceError, match="max_pages"):
+        await _run(db, fetcher, settings)
+    [run] = _runs(db)
+    assert (run.outcome, run.complete) == ("failed", False)
+    assert connector.calls == []
+    assert _stored(db).consecutive_failures == 1
+
+
+async def test_a_pause_committed_after_the_page_write_stops_before_the_next_page(
+    db: Database, fetcher: Fetcher, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = intake._store
+
+    def store_then_pause(*args: Any, **kwargs: Any) -> Any:
+        result = real(*args, **kwargs)
+        with db.write() as s:  # the owner's pause commits right after the page
+            row = s.scalars(select(Source).where(Source.key == "s")).one()
+            row.owner_state = "paused"
+            row.state = "paused"
+        return result
+
+    monkeypatch.setattr(intake, "_store", store_then_pause)
+    connector = _install(
+        monkeypatch,
+        Scripted([Page(records=[_rec(1)], resume={"p": 1}), Page(records=[_rec(2)])]),
+    )
+    _source(db)
+    run = await _run(db, fetcher, settings)
+    assert connector.asked == 1
+    assert (run.outcome, run.complete, run.error, run.pages) == ("partial", False, "paused", 1)
+    assert _stored(db).resume == {"p": 1}
+
+
+async def test_a_queued_failure_holds_no_key_or_contact_address(
+    db: Database,
+    fetcher: Fetcher,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    secret = Settings(data_dir=tmp_path, contact_email="owner@example.org", sam_key="SAMKEY123")
+    message = "GET https://api.example/x?k=SAMKEY123&mail=owner@example.org failed"
+    _install(monkeypatch, Scripted([SourceError(message)]))
+    _source(db)
+    with db.write() as s:
+        queue.enqueue(s, "source.fetch", {"source_key": "s"}, now=NOW - timedelta(seconds=1))
+    worker = Worker(db, make_handlers(db, fetcher, secret), clock=lambda: NOW)
+    with caplog.at_level(logging.DEBUG):
+        assert await worker.run_until_idle() == 1
+    with db.read() as s:
+        job = s.execute(select(WorkJob.state, WorkJob.attempts, WorkJob.last_error)).one()
+    assert (job.state, job.attempts) == ("queued", 1)
+    assert job.last_error is not None and "failed" in job.last_error
+    logged = caplog.text
+    for text in (job.last_error, logged, _runs(db)[0].error, _stored(db).last_error):
+        assert text is not None
+        assert "SAMKEY123" not in text
+        assert "owner@example.org" not in text
+
+
+async def test_a_queued_deferral_keeps_its_delay_and_holds_no_secret(
+    db: Database,
+    fetcher: Fetcher,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    secret = Settings(data_dir=tmp_path, contact_email="owner@example.org", sam_key="SAMKEY123")
+    budget = BudgetExhaustedError(
+        "quota for SAMKEY123 / owner@example.org is spent", url="https://x", retry_in_s=600
+    )
+    _install(monkeypatch, Scripted([budget]))
+    _source(db)
+    with db.write() as s:
+        queue.enqueue(s, "source.fetch", {"source_key": "s"}, now=NOW - timedelta(seconds=1))
+    worker = Worker(db, make_handlers(db, fetcher, secret), clock=lambda: NOW)
+    with caplog.at_level(logging.DEBUG):
+        assert await worker.run_until_idle() == 1
+    with db.read() as s:
+        job = s.execute(
+            select(
+                WorkJob.state,
+                WorkJob.attempts,
+                WorkJob.deferrals,
+                WorkJob.run_after,
+                WorkJob.last_error,
+            )
+        ).one()
+    assert (job.state, job.attempts, job.deferrals) == ("queued", 0, 1)
+    assert job.run_after == NOW + timedelta(seconds=600)
+    for text in (job.last_error, caplog.text):
+        assert text is not None
+        assert "SAMKEY123" not in text
+        assert "owner@example.org" not in text
+
+
+async def test_rejection_reasons_of_a_run_hold_no_secret(
+    db: Database, fetcher: Fetcher, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    secret = Settings(data_dir=tmp_path, contact_email="owner@example.org", sam_key="SAMKEY123")
+    page = Page(
+        records=[_rec(1)],
+        rejected=[Rejected("bad row for owner@example.org with SAMKEY123", {"n": "x"})],
+    )
+    _install(monkeypatch, Scripted([page, Page(rejected=[Rejected("SAMKEY123", {"n": "y"})])]))
+    _source(db)
+    with pytest.raises(SourceError):
+        await _run(db, fetcher, secret)
+    with db.read() as s:
+        reasons = list(s.scalars(select(RejectedRecord.reason)))
+    assert len(reasons) == 2
+    for reason in reasons:
+        assert "SAMKEY123" not in reason
+        assert "owner@example.org" not in reason
 
 
 async def test_source_fetch_job_runs_the_source(

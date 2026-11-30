@@ -66,6 +66,12 @@ def test_kill_during_ingest_stores_each_identity_once(tmp_path: Path) -> None:
             time.sleep(0.02)
         first.wait(timeout=TIMEOUT_S)
         assert killed_at is not None, f"the run ended before it could be killed\n{log.read_text()}"
+        assert db is not None
+        with db.read() as s:  # what the killed run committed
+            saved = s.scalar(select(Source.resume).where(Source.key == "selftest"))
+            first_pages = s.scalar(select(SourceRun.pages).order_by(SourceRun.id).limit(1))
+        assert saved is not None and first_pages is not None
+        assert saved["page"] == first_pages  # the resume names the page after the last stored
 
         # Windows frees a dead process's file lock after a while (see test_restart.py).
         for _ in range(50):
@@ -75,8 +81,6 @@ def test_kill_during_ingest_stores_each_identity_once(tmp_path: Path) -> None:
             time.sleep(0.1)
         assert code == 0, log.read_text()
 
-        if db is None:
-            db = Database(path)
         with db.read() as s:
             items = s.scalar(select(func.count()).select_from(Item))
             links = s.scalar(select(func.count()).select_from(ItemSource))
@@ -84,9 +88,9 @@ def test_kill_during_ingest_stores_each_identity_once(tmp_path: Path) -> None:
                 select(ItemId.value, ItemId.item_id).where(ItemId.scheme == "arxiv")
             ).all()
             runs = s.execute(
-                select(SourceRun.outcome, SourceRun.error, SourceRun.complete).order_by(
-                    SourceRun.id
-                )
+                select(
+                    SourceRun.outcome, SourceRun.error, SourceRun.complete, SourceRun.pages
+                ).order_by(SourceRun.id)
             ).all()
             cursor, resume = s.execute(
                 select(Source.cursor, Source.resume).where(Source.key == "selftest")
@@ -105,6 +109,10 @@ def test_kill_during_ingest_stores_each_identity_once(tmp_path: Path) -> None:
     assert {value for value, _ in arxiv} == expected
     assert len(arxiv) == total
     assert set(Counter(item_id for _, item_id in arxiv).values()) == {1}
-    assert [tuple(r) for r in runs] == [("failed", "interrupted", False), ("ok", None, True)]
+    assert [tuple(r) for r in runs] == [
+        ("failed", "interrupted", False, first_pages),
+        # The restarted run went on from the saved resume: it read only the pages left.
+        ("ok", None, True, PAGES - first_pages),
+    ]
     assert resume is None
     assert cursor == {"done": True}

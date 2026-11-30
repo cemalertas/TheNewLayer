@@ -483,6 +483,104 @@ def test_a_record_that_fails_in_the_store_is_rejected_and_the_page_commits(
     assert event == {"source": "a", "count": 2, "item_ids": [first, second]}
 
 
+def test_when_no_record_survives_the_page_position_is_held(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = _source(db)
+    _store(db, src, cursor={"c": 0}, resume={"p": 0})
+
+    def faulty(self: Any, c: Any) -> None:
+        raise RuntimeError("injected")
+
+    monkeypatch.setattr(ingest._Writer, "store", faulty)
+    page = Page(
+        records=(_rec("p1"), _rec("p2")),
+        cursor={"c": 1},
+        resume={"p": 1},
+        validators=(("https://example.org/list", "e1", None),),
+    )
+    with db.write() as s:
+        result = store_page(s, src, page, now=NOW)
+    assert (result.new, result.rejected, result.held) == (0, 2, True)
+    assert _count(db, RejectedRecord) == 2
+    assert _count(db, HttpCache) == 0
+    with db.read() as s:
+        stored = s.get(Source, src.id)
+        assert stored is not None
+        assert (stored.cursor, stored.resume) == ({"c": 0}, {"p": 0})
+    # Rows that were rejected already hold the position too, although none of them is new.
+    with db.write() as s:
+        again = store_page(s, src, page, now=NOW)
+    assert (again.rejected, again.held) == (0, True)
+    # A page of rejected rows only is held as well; an empty page is not.
+    only_rejected = Page(rejected=(Rejected("r", {"n": 1}),), cursor={"c": 2})
+    with db.write() as s:
+        assert store_page(s, src, only_rejected, now=NOW).held
+    monkeypatch.undo()
+    with db.write() as s:
+        assert not store_page(s, src, Page(cursor={"c": 3}), now=NOW).held
+    with db.read() as s:
+        stored = s.get(Source, src.id)
+        assert stored is not None and stored.cursor == {"c": 3}
+
+
+def test_rejection_reasons_never_hold_a_secret(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = _source(db)
+    secrets = ("SAMKEY123", "owner@example.org")
+
+    def faulty(self: Any, item_id: int, obs: Obs) -> None:
+        raise RuntimeError("failed for owner@example.org with SAMKEY123")
+
+    monkeypatch.setattr(ingest._Writer, "observe", faulty)
+    page = Page(
+        records=(_rec("ok"), _rec("bad", observations=(Obs("x", 1.0),))),
+        rejected=(Rejected("KeyError at ?key=SAMKEY123 from owner@example.org", {"n": 1}),),
+    )
+    with db.write() as s:
+        result = store_page(s, src, page, now=NOW, secrets=secrets)
+    assert (result.new, result.rejected) == (1, 2)
+    with db.read() as s:
+        reasons = list(s.scalars(select(RejectedRecord.reason)))
+    assert len(reasons) == 2
+    for reason in reasons:
+        assert "SAMKEY123" not in reason
+        assert "owner@example.org" not in reason
+
+
+def test_lone_surrogates_never_fail_the_page(db: Database) -> None:
+    src = _source(db)
+    # JSON may carry escaped lone surrogates; Python accepts them, UTF-8 does not.
+    raw = json.loads('{"id": "s1", "title": "A\\ud800B", "body": "x\\udfff"}')
+    good = _rec(
+        "s1",
+        title=raw["title"],
+        body=raw["body"],
+        url="https://example.org/s" + chr(0xDC00),
+        ids=(("doi", "10.1000/a" + chr(0xD800)),),
+        evidence=Evidence(quote="q" + chr(0xD800)),
+        raw=raw,
+    )
+    bad = Rejected("bad row", {"t": chr(0xD800)})
+    result = _store(db, src, good, _rec("plain"), rejected=(bad,), cursor={"c": 1})
+    assert (result.new, result.rejected, result.held) == (2, 1, False)
+    with db.read() as s:
+        item = s.get(Item, result.item_ids[0])
+        assert item is not None
+        replacement = chr(0xFFFD)
+        assert (item.title, item.body) == (f"A{replacement}B", f"x{replacement}")
+        source_raw = s.scalars(select(ItemSource.raw).where(ItemSource.external_id == "s1")).one()
+        rejected_raw, raw_hash = s.execute(
+            select(RejectedRecord.raw, RejectedRecord.raw_hash)
+        ).one()
+        stored = s.get(Source, src.id)
+        assert stored is not None and stored.cursor == {"c": 1}
+    assert json.loads(zlib.decompress(source_raw)) == raw
+    assert json.loads(zlib.decompress(rejected_raw)) == {"t": chr(0xD800)}
+    assert raw_hash == _sha('{"t":"\\ud800"}')
+
+
 def test_a_failing_version_of_a_known_item_leaves_it_as_it_was(
     db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -663,7 +761,8 @@ def test_replay_stores_a_rejected_row_once_the_parser_can_read_it(db: Database) 
     src = _source(db)
     readable = Rejected(reason="KeyError: 'title'", raw={"id": "r1", "name": "Now readable"})
     unreadable = Rejected(reason="KeyError: 'title'", raw={"id": "r2"})
-    _store(db, src, rejected=(readable, unreadable), cursor={"c": 1})
+    # A stored record lets the page move its cursor; a page of rejected rows only would not.
+    _store(db, src, _rec("ok"), rejected=(readable, unreadable), cursor={"c": 1})
     later = NOW + timedelta(days=1)
     with db.write() as s:
         result = replay_rejected(s, src, _to_record, now=later)

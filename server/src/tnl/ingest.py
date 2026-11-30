@@ -15,9 +15,10 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import re
 import unicodedata
 import zlib
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, cast
@@ -51,6 +52,7 @@ MAX_DETAIL_CHARS = 500
 MAX_REASON_CHARS = 2000
 
 Id = tuple[str, str]
+_SURROGATE = re.compile("[\ud800-\udfff]")
 
 
 def _require_aware(value: datetime | None, name: str) -> None:
@@ -133,6 +135,9 @@ class StoreResult:
     versions: int
     rejected: int  # rejected rows stored by this call; one already stored is not counted (A9)
     item_ids: tuple[int, ...]  # the item of every stored record, in page order, once each
+    # True when the page had rows and none of its records could be stored: its rejected rows
+    # are kept, but its cursor, resume and validators are not written.
+    held: bool = False
 
 
 # --- canonical JSON -------------------------------------------------------------------------
@@ -151,9 +156,13 @@ def _json_default(value: Any) -> Any:
 
 
 def canonical_json(value: Any) -> str:
-    """Compact JSON with sorted keys: what a raw record is stored and hashed as."""
+    """Compact JSON with sorted keys: what a raw record is stored and hashed as.
+
+    ASCII-escaped, so that a lone surrogate (which JSON may carry and Python accepts) stays an
+    escape: the text always encodes as UTF-8 and reads back to the same value.
+    """
     return json.dumps(
-        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=_json_default
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, default=_json_default
     )
 
 
@@ -170,8 +179,22 @@ def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _clip(text: str, limit: int = MAX_DETAIL_CHARS) -> str:
+def _safe(text: str) -> str:
+    """``text`` with every lone surrogate replaced by U+FFFD: SQLite stores only UTF-8."""
+    return _SURROGATE.sub("\ufffd", text)
+
+
+def _mask(text: str, secrets: Collection[str] = ()) -> str:
+    """``text`` without secret query values and without any of ``secrets`` (keys, address)."""
     text = redact(text)
+    for secret in secrets:
+        if secret:
+            text = text.replace(secret, "***")
+    return text
+
+
+def _clip(text: str, limit: int = MAX_DETAIL_CHARS, secrets: Collection[str] = ()) -> str:
+    text = _safe(_mask(text, secrets))
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
@@ -179,7 +202,7 @@ def _clip(text: str, limit: int = MAX_DETAIL_CHARS) -> str:
 
 
 def _nfc(text: str) -> str:
-    return unicodedata.normalize("NFC", text)
+    return unicodedata.normalize("NFC", _safe(text))
 
 
 @dataclass
@@ -228,12 +251,12 @@ def _clean_fields(record: RawRecord) -> _Clean | Rejected:
     if not title:
         return Rejected("empty title", _raw_of(record))
     body = _nfc(str(record.body or "")).strip()
-    url = str(record.url).strip()
+    url = _safe(str(record.url)).strip()
 
     invalid: list[dict[str, Any]] = []
     valid: list[Id] = []
     for scheme, value in record.ids:
-        normal = normalize_id(scheme, value) if isinstance(value, str) else None
+        normal = normalize_id(scheme, _safe(value)) if isinstance(value, str) else None
         if normal is None:
             invalid.append({"scheme": scheme, "value": _clip(str(value)), "link": False})
         else:
@@ -246,8 +269,9 @@ def _clean_fields(record: RawRecord) -> _Clean | Rejected:
         ids.append(("url", page_url))
 
     links: list[tuple[str, str, str]] = []
-    for rel, scheme, value in record.links:
-        normal = normalize_id(scheme, value) if isinstance(value, str) else None
+    for given_rel, scheme, value in record.links:
+        rel = _safe(str(given_rel))
+        normal = normalize_id(scheme, _safe(value)) if isinstance(value, str) else None
         if normal is None:
             invalid.append({"scheme": scheme, "value": _clip(str(value)), "link": True, "rel": rel})
         else:
@@ -287,7 +311,13 @@ def rejects_every_row(page: Page) -> bool:
 
 
 def _store_rejected(
-    s: Session, source: Source, rows: Iterable[Rejected], *, now: datetime, run_id: int | None
+    s: Session,
+    source: Source,
+    rows: Iterable[Rejected],
+    *,
+    now: datetime,
+    run_id: int | None,
+    secrets: Collection[str] = (),
 ) -> int:
     """Keep each row whole; a row whose (source, raw_hash) is stored already is skipped (A9)."""
     stored = 0
@@ -299,7 +329,7 @@ def _store_rejected(
                 source_id=source.id,
                 run_id=run_id,
                 at=now,
-                reason=_clip(str(row.reason), MAX_REASON_CHARS),
+                reason=_clip(str(row.reason), MAX_REASON_CHARS, secrets),
                 raw=_pack(text),
                 raw_hash=_sha256(text),
                 resolved_at=None,
@@ -454,7 +484,7 @@ class _Writer:
         record = c.record
         item = Item(
             source_id=self.source.id,
-            kind=record.kind,
+            kind=_safe(str(record.kind)),
             url=c.url,
             title=c.title,
             body=c.body,
@@ -471,14 +501,15 @@ class _Writer:
         self.trace(item.id, "stored", {"source": self.source.key, "external_id": c.external_id})
         if record.evidence is not None:
             ev = record.evidence
+            quote = _safe(ev.quote)  # word for word; only a lone surrogate cannot be stored
             self.s.add(
                 DemandEvidence(
                     item_id=item.id,
                     kind=ev.kind,
-                    quote=ev.quote,
+                    quote=quote,
                     url=c.url,
-                    content_hash=_sha256(ev.quote),
-                    author_key=ev.author_key,
+                    content_hash=_sha256(quote),
+                    author_key=None if ev.author_key is None else _safe(ev.author_key),
                     domain=urlsplit(c.url).hostname or "",
                     observed_at=record.published_at or self.now,
                     quantity_value=None,
@@ -616,7 +647,7 @@ def _copy(tally: _Tally) -> _Tally:
     )
 
 
-def _failure(exc: Exception) -> str:
+def _failure(exc: Exception, secrets: Collection[str]) -> str:
     """The reason a record failed in the store: the exception's type and message.
 
     For a database error the driver's message is used, not SQLAlchemy's text, which repeats
@@ -624,11 +655,17 @@ def _failure(exc: Exception) -> str:
     """
     cause = getattr(exc, "orig", None)
     shown = cause if isinstance(cause, BaseException) else exc
-    return _clip(f"store failed: {type(shown).__name__}: {shown}", MAX_REASON_CHARS)
+    return _clip(f"store failed: {type(shown).__name__}: {shown}", MAX_REASON_CHARS, secrets)
 
 
 def _store_records(
-    s: Session, source: Source, cleaned: Sequence[_Clean], *, now: datetime, job_id: int | None
+    s: Session,
+    source: Source,
+    cleaned: Sequence[_Clean],
+    *,
+    now: datetime,
+    job_id: int | None,
+    secrets: Collection[str] = (),
 ) -> tuple[_Tally, list[tuple[_Clean, Rejected]]]:
     """Rules 3 to 9, each record inside its own SAVEPOINT.
 
@@ -645,7 +682,7 @@ def _store_records(
                 writer.store(c)
         except Exception as exc:
             writer.tally = before
-            failed.append((c, Rejected(_failure(exc), _raw_of(c.record))))
+            failed.append((c, Rejected(_failure(exc, secrets), _raw_of(c.record))))
     writer.resolve_links()
     s.flush()
     return writer.tally, failed
@@ -690,15 +727,39 @@ def store_page(
     now: datetime,
     job_id: int | None = None,
     run_id: int | None = None,
+    secrets: Collection[str] = (),
 ) -> StoreResult:
-    """Store one page in the caller's transaction (rules 1 to 10); never commits."""
+    """Store one page in the caller's transaction (rules 1 to 10); never commits.
+
+    ``secrets`` (the configured keys and contact address) never reach a stored reason.
+    When the page has rows and none of its records could be stored, the rejected rows are
+    kept and the page's position is held: ``held`` is true and neither cursor, resume nor
+    validators are written, so the run can fail with its prior position intact.
+    """
     src = _attached(s, source)
     cleaned, rejected = _split(page.records)
-    tally, failed = _store_records(s, src, cleaned, now=now, job_id=job_id)
+    tally, failed = _store_records(s, src, cleaned, now=now, job_id=job_id, secrets=secrets)
     rejected.extend(row for _, row in failed)
-    stored_rejected = _store_rejected(s, src, [*page.rejected, *rejected], now=now, run_id=run_id)
+    rows = [*page.rejected, *rejected]
+    stored_rejected = _store_rejected(s, src, rows, now=now, run_id=run_id, secrets=secrets)
+    held = bool(page.records or page.rejected) and len(cleaned) == len(failed)
 
-    # Rule 10: the positions and the validators move with the records, in this transaction.
+    _emit_stored(s, src, tally, now=now)
+    if not held:
+        _move(s, src, page, now=now)
+    s.flush()
+    return StoreResult(
+        new=tally.new,
+        seen_again=tally.seen_again,
+        versions=tally.versions,
+        rejected=stored_rejected,
+        item_ids=tuple(tally.item_ids),
+        held=held,
+    )
+
+
+def _move(s: Session, src: Source, page: Page, *, now: datetime) -> None:
+    """Rule 10: the positions and the validators move with the records, in this transaction."""
     src.resume = _plain(page.resume)
     if page.cursor is not None:
         src.cursor = _plain(page.cursor)
@@ -716,19 +777,16 @@ def store_page(
                 },
             )
         )
-    _emit_stored(s, src, tally, now=now)
-    s.flush()
-    return StoreResult(
-        new=tally.new,
-        seen_again=tally.seen_again,
-        versions=tally.versions,
-        rejected=stored_rejected,
-        item_ids=tuple(tally.item_ids),
-    )
 
 
 def store_rejected_only(
-    s: Session, source: Source, page: Page, *, now: datetime, run_id: int | None = None
+    s: Session,
+    source: Source,
+    page: Page,
+    *,
+    now: datetime,
+    run_id: int | None = None,
+    secrets: Collection[str] = (),
 ) -> int:
     """Rule 2 alone, for a page whose every row is rejected: no cursor, resume or validators.
 
@@ -738,7 +796,8 @@ def store_rejected_only(
     if cleaned:
         raise ValueError("store_rejected_only was given a page with records it can store")
     src = _attached(s, source)
-    return _store_rejected(s, src, [*page.rejected, *rejected], now=now, run_id=run_id)
+    rows = [*page.rejected, *rejected]
+    return _store_rejected(s, src, rows, now=now, run_id=run_id, secrets=secrets)
 
 
 def replay_rejected(
@@ -747,6 +806,7 @@ def replay_rejected(
     to_record: Callable[[Mapping[str, Any]], RawRecord],
     *,
     now: datetime,
+    secrets: Collection[str] = (),
 ) -> StoreResult:
     """Run every unresolved rejected row of ``source`` through ``to_record`` again.
 
@@ -771,7 +831,7 @@ def replay_rejected(
             continue
         cleaned.append(result)
         resolved.append(row)
-    tally, failed = _store_records(s, src, cleaned, now=now, job_id=None)
+    tally, failed = _store_records(s, src, cleaned, now=now, job_id=None, secrets=secrets)
     still_failing = {id(c) for c, _ in failed}  # they stay unresolved, visible as before
     for c, row in zip(cleaned, resolved, strict=True):
         if id(c) not in still_failing:

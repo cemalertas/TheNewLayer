@@ -14,7 +14,7 @@ import asyncio
 import json
 import logging
 import sys
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from functools import partial
@@ -30,7 +30,14 @@ from tnl.connectors import CONNECTORS, Connector, SourceError
 from tnl.db import Database, run_db
 from tnl.db.models import ItemSource, RejectedRecord, Source, SourceRun
 from tnl.fetch.client import BudgetExhaustedError, Fetcher, redact
-from tnl.ingest import Page, rejects_every_row, replay_rejected, store_page, store_rejected_only
+from tnl.ingest import (
+    Page,
+    StoreResult,
+    rejects_every_row,
+    replay_rejected,
+    store_page,
+    store_rejected_only,
+)
 from tnl.queue import Job
 from tnl.registry import RUNNABLE_STATES, is_runnable, load_registry, sync_registry
 from tnl.scheduler import ScheduleSpec, dedupe_key, sync_schedules
@@ -59,14 +66,33 @@ _SECRET_SETTINGS = (
 )
 
 
+def secrets_of(settings: Settings) -> tuple[str, ...]:
+    """The configured keys and the contact address: values no stored or logged text holds."""
+    values = (getattr(settings, name, None) for name in _SECRET_SETTINGS)
+    return tuple(v for v in values if isinstance(v, str) and v)
+
+
 def scrub(text: str, settings: Settings) -> str:
     """``text`` without secret query values, any configured key or the contact address."""
     out = redact(text)
-    for name in _SECRET_SETTINGS:
-        secret = getattr(settings, name, None)
-        if secret:
-            out = out.replace(secret, "***")
+    for secret in secrets_of(settings):
+        out = out.replace(secret, "***")
     return out if len(out) <= MAX_ERROR_CHARS else out[: MAX_ERROR_CHARS - 1] + "…"
+
+
+class SourceRunError(Exception):
+    """A failed source run as the job queue sees it: the scrubbed text of the real error.
+
+    The worker logs and stores a handler's error message, so the original exception (which
+    may name a key or the contact address) never reaches it.
+    """
+
+
+def _page_cap(config: Mapping[str, Any], default: int) -> int:
+    value = config.get("max_pages", default)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise SourceError(f"max_pages must be a positive whole number, not {value!r}")
+    return value
 
 
 def _describe(exc: BaseException) -> str:
@@ -136,6 +162,7 @@ class _Run:
     key: str
     cursor: Any
     resume: Any
+    secrets: tuple[str, ...] = ()
     warnings: list[str] = field(default_factory=list)
     stored: int = 0  # pages stored by this run
     rejected: int = 0  # rejected rows this run stored for the first time (A9)
@@ -226,15 +253,26 @@ def _close(
 
 def _store(
     db: Database, state: _Run, page: Page, *, job_id: int | None, now: datetime
-) -> str | None:
-    """Rule 3 (and rule 5): store one page with the run's counters; returns the state of
-    the source as read again after the store when it may no longer run, else None."""
+) -> StoreResult:
+    """Rule 3: store one page with the run's counters, in one transaction.
+
+    A page none of whose records could be stored is ``held``: its rejected rows are kept and
+    counted, nothing else of it is written, and it does not count as a stored page.
+    """
     with db.write() as s:
         source = s.get(Source, state.source_id)
         run = s.get(SourceRun, state.run_id)
         assert source is not None and run is not None
-        result = store_page(s, source, page, now=now, job_id=job_id, run_id=state.run_id)
-        run.pages += 1
+        result = store_page(
+            s,
+            source,
+            page,
+            now=now,
+            job_id=job_id,
+            run_id=state.run_id,
+            secrets=state.secrets,
+        )
+        run.pages += 0 if result.held else 1
         run.records_seen += len(page.records) + len(page.rejected)
         run.items_new += result.new
         run.items_seen_again += result.seen_again
@@ -245,9 +283,14 @@ def _store(
         s.flush()
         state.cursor, state.resume = source.cursor, source.resume
         state.rejected += result.rejected
-        # Read in this transaction, which began after the previous one committed: a pause
-        # the owner saved meanwhile is seen here.
-        return None if is_runnable(source) else source.state
+        return result
+
+
+def _state_now(db: Database, source_id: int) -> str:
+    """Rule 5: the source's state, read after the page committed, before the next page."""
+    with db.read() as s:
+        state = s.scalar(select(Source.state).where(Source.id == source_id))
+    return "retired" if state is None else state
 
 
 def _store_rejected(db: Database, state: _Run, page: Page, *, now: datetime) -> int:
@@ -256,7 +299,9 @@ def _store_rejected(db: Database, state: _Run, page: Page, *, now: datetime) -> 
         source = s.get(Source, state.source_id)
         run = s.get(SourceRun, state.run_id)
         assert source is not None and run is not None
-        stored = store_rejected_only(s, source, page, now=now, run_id=state.run_id)
+        stored = store_rejected_only(
+            s, source, page, now=now, run_id=state.run_id, secrets=state.secrets
+        )
         run.records_seen += len(page.records) + len(page.rejected)
         run.rejected += stored
         state.rejected += stored
@@ -290,15 +335,17 @@ async def run_source(
         key=source.key,
         cursor=source.cursor,
         resume=source.resume,
+        secrets=secrets_of(settings),
     )
     start = (source.cursor, source.resume)
-    config = dict(source.config or {})
-    cap = int(config.get("max_pages", max_pages))
 
     async def close(**kwargs: Any) -> SourceRun:
         return await run_db(lambda: _close(db, state, settings, now=clock(), **kwargs))
 
     try:
+        # Inside the try: a bad config closes the run as failed instead of leaving it running.
+        config = dict(source.config or {})
+        cap = _page_cap(config, max_pages)
         ending = await _drive(
             db,
             connector.pages(
@@ -375,11 +422,19 @@ async def _drive(
                     f"{kept} new); they are kept in rejected_records and nothing moved"
                 )
             store = partial(_store, db, state, page, job_id=job_id, now=clock())
-            stopped = await run_db(store)
+            result = await run_db(store)
+            if result.held:
+                rows = len(page.records) + len(page.rejected)
+                raise SourceError(
+                    f"no record of page {state.stored + 1} could be stored ({rows} rows, "
+                    f"{result.rejected} new rejected); they are kept in rejected_records and "
+                    "nothing moved"
+                )
             state.stored += 1
             state.warnings.extend(page.warnings)
-            if stopped is not None:
-                return "paused" if stopped == "paused" else f"not runnable: {stopped}"
+            current = await run_db(partial(_state_now, db, state.source_id))
+            if current not in RUNNABLE_STATES:
+                return "paused" if current == "paused" else f"not runnable: {current}"
             if ctl is not None:
                 await ctl.heartbeat()
     finally:
@@ -393,7 +448,14 @@ def make_handlers(db: Database, fetcher: Fetcher, settings: Settings) -> dict[st
 
     async def fetch(job: Job, control: JobControl) -> None:
         key = str(job.payload["source_key"])
-        await run_source(db, fetcher, settings, key, job=job, ctl=control)
+        # The worker logs and stores the message of whatever is raised here: only scrubbed
+        # text leaves. A deferral keeps its delay, so it still spends no attempt.
+        try:
+            await run_source(db, fetcher, settings, key, job=job, ctl=control)
+        except RetryLater as deferred:
+            raise RetryLater(deferred.delay_s, scrub(deferred.reason, settings)) from None
+        except Exception as exc:
+            raise SourceRunError(scrub(_describe(exc), settings)) from None
 
     return {JOB_KIND: fetch}
 
@@ -635,7 +697,9 @@ def _replay(settings: Settings, key: str) -> int:
             if connector is None:
                 print(f"{key}: connector {source.connector} is not built")
                 return 1
-            result = replay_rejected(s, source, connector.to_record, now=utcnow())
+            result = replay_rejected(
+                s, source, connector.to_record, now=utcnow(), secrets=secrets_of(settings)
+            )
     finally:
         db.dispose()
     print(
