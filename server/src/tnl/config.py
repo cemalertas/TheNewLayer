@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -21,14 +21,14 @@ class Settings:
     db_path: Path = _DEFAULT_DATA_DIR / "tnl.db"
     port: int = 8600
     worker_concurrency: int = 4
-    contact_email: str | None = None
-    github_token: str | None = None
-    stackexchange_key: str | None = None
-    sam_key: str | None = None
-    regulations_key: str | None = None
-    uspto_key: str | None = None
-    epo_key: str | None = None
-    nexar_key: str | None = None
+    contact_email: str | None = field(default=None, repr=False)
+    github_token: str | None = field(default=None, repr=False)
+    stackexchange_key: str | None = field(default=None, repr=False)
+    sam_key: str | None = field(default=None, repr=False)
+    regulations_key: str | None = field(default=None, repr=False)
+    uspto_key: str | None = field(default=None, repr=False)
+    epo_key: str | None = field(default=None, repr=False)
+    nexar_key: str | None = field(default=None, repr=False)
     claude_billing_confirmed: bool = False
     codex_daily_calls: int = 5
     codex_daily_items: int = 50
