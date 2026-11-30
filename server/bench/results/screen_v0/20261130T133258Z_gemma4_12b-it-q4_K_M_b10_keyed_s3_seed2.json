@@ -1,0 +1,1816 @@
+{
+ "config": {
+  "label": "gemma4:12b-it-q4_K_M|b10|keyed|think=off",
+  "model": "gemma4:12b-it-q4_K_M",
+  "batch_size": 10,
+  "schema_mode": "keyed",
+  "think": false,
+  "num_ctx": 16384
+ },
+ "seed": 2,
+ "calls": 27,
+ "failed_calls": 0,
+ "model_seconds": 158.96,
+ "wall_seconds": 159.52,
+ "seconds_per_item": 0.598,
+ "items_per_minute": 100.1,
+ "input_tokens": 83247,
+ "output_tokens": 21156,
+ "vram_peak_mib": 12393,
+ "gpu_fraction": 1.0,
+ "score": {
+  "items": 266,
+  "pos": 80,
+  "pos_retained": 78,
+  "pos_unresolved": 0,
+  "recall": 0.975,
+  "recall_ci": [
+   0.9133539994467789,
+   0.9931172511018748
+  ],
+  "strict_recall": 0.95,
+  "neg": 50,
+  "neg_pass_rate": 0.08,
+  "unlabelled": 136,
+  "unlabelled_pass_rate": 0.3971,
+  "unresolved": 0,
+  "first_try_completeness": 1.0,
+  "deltas": 190,
+  "deltas_verbatim": 170,
+  "deltas_with_invented_number": 0,
+  "by": {
+   "subset": {
+    "constructed": {
+     "pos": 50,
+     "retained": 50,
+     "recall": 1.0
+    },
+    "real_known": {
+     "pos": 30,
+     "retained": 28,
+     "recall": 0.9333
+    }
+   },
+   "style": {
+    "hyped": {
+     "pos": 8,
+     "retained": 8,
+     "recall": 1.0
+    },
+    "plain": {
+     "pos": 12,
+     "retained": 12,
+     "recall": 1.0
+    },
+    "real": {
+     "pos": 30,
+     "retained": 28,
+     "recall": 0.9333
+    },
+    "understated": {
+     "pos": 30,
+     "retained": 30,
+     "recall": 1.0
+    }
+   },
+   "discipline": {
+    "bio_healthtech": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "cs.CL": {
+     "pos": 4,
+     "retained": 4,
+     "recall": 1.0
+    },
+    "cs.CV": {
+     "pos": 10,
+     "retained": 9,
+     "recall": 0.9
+    },
+    "cs.GR": {
+     "pos": 1,
+     "retained": 1,
+     "recall": 1.0
+    },
+    "cs.LG": {
+     "pos": 9,
+     "retained": 9,
+     "recall": 1.0
+    },
+    "cs.RO": {
+     "pos": 3,
+     "retained": 3,
+     "recall": 1.0
+    },
+    "cs.SD": {
+     "pos": 1,
+     "retained": 1,
+     "recall": 1.0
+    },
+    "edge_ai": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "eess.AS": {
+     "pos": 1,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "electronics_semiconductors": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "embedded_iot": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "manufacturing": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "materials_energy": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "robotics": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "sensing_photonics": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "software_systems": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "stat.ML": {
+     "pos": 1,
+     "retained": 1,
+     "recall": 1.0
+    },
+    "wireless_networking": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    }
+   },
+   "kind": {
+    "cost": {
+     "pos": 9,
+     "retained": 9,
+     "recall": 1.0
+    },
+    "energy": {
+     "pos": 9,
+     "retained": 9,
+     "recall": 1.0
+    },
+    "latency": {
+     "pos": 6,
+     "retained": 6,
+     "recall": 1.0
+    },
+    "memory_compute": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "new_on_cheap_hardware": {
+     "pos": 8,
+     "retained": 8,
+     "recall": 1.0
+    },
+    "new_process_or_material": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "newly_available_component": {
+     "pos": 2,
+     "retained": 2,
+     "recall": 1.0
+    },
+    "real": {
+     "pos": 30,
+     "retained": 28,
+     "recall": 0.9333
+    },
+    "size_weight": {
+     "pos": 6,
+     "retained": 6,
+     "recall": 1.0
+    }
+   }
+  }
+ },
+ "outcomes": {
+  "C009": {
+   "verdict": "yes",
+   "claimed_delta": "2.53 GB CPU execution weight file, while decoding at 32.19 tokens/s on an Intel Core Ultra 5 laptop and 51.85 tokens/s on Apple M6",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C071": {
+   "verdict": "yes",
+   "claimed_delta": "null",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A002": {
+   "verdict": "no",
+   "claimed_delta": "less than 3 days",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C088": {
+   "verdict": "no",
+   "claimed_delta": "null",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C107": {
+   "verdict": "no",
+   "claimed_delta": "approaches superlinear convergence",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C106": {
+   "verdict": "no",
+   "claimed_delta": "null",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C019": {
+   "verdict": "yes",
+   "claimed_delta": "null",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C045": {
+   "verdict": "no",
+   "claimed_delta": "null",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C037": {
+   "verdict": "yes",
+   "claimed_delta": "reduces average uplink bandwidth by 86%, while raising the hazard-detection rate from 0.69 to 0.88, and 6x higher detection throughput",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C132": {
+   "verdict": "no",
+   "claimed_delta": "null",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C077": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C095": {
+   "verdict": "no",
+   "claimed_delta": "82.8-99.8% of evaluated gene-cell type pairs",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B032": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C041": {
+   "verdict": "yes",
+   "claimed_delta": "0.98-1.04x their step time",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C053": {
+   "verdict": "yes",
+   "claimed_delta": "reduce memory use for training a 7B model by 84%",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C078": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C023": {
+   "verdict": "no",
+   "claimed_delta": "improves the average success rate from 6.7% to 76.7%",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A023": {
+   "verdict": "yes",
+   "claimed_delta": "reducing the memory usage by 2.7x",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C017": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B009": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A026": {
+   "verdict": "yes",
+   "claimed_delta": "1.45x speedup over GPTQ and is 1.85x faster than the cuBLAS FP16 implementation",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B001": {
+   "verdict": "yes",
+   "claimed_delta": "no part of the index has to be held in RAM",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B006": {
+   "verdict": "yes",
+   "claimed_delta": "2.7x lower than the continuous-scan baseline",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B025": {
+   "verdict": "yes",
+   "claimed_delta": "Material cost was USD 0.90 per test, compared with USD 12 for a commercial cartridge",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C025": {
+   "verdict": "no",
+   "claimed_delta": "uses about $700\\times$ fewer environment interactions than training the teacher",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B035": {
+   "verdict": "yes",
+   "claimed_delta": "3.4x more than the 12 \u00b5W per square centimetre of a commercial amorphous-silicon cell",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B069": {
+   "verdict": "yes",
+   "claimed_delta": "Powder cost per part was 44 percent lower than with the 20 percent refresh baseline",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C046": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B043": {
+   "verdict": "no",
+   "claimed_delta": "2 percent higher",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C068": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B083": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A027": {
+   "verdict": "maybe",
+   "claimed_delta": "average improvement of 46.9%",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A025": {
+   "verdict": "yes",
+   "claimed_delta": "50x fewer parameters",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B023": {
+   "verdict": "yes",
+   "claimed_delta": "Material cost is USD 0.04 per taxel, compared with USD 1.30 per taxel for a flexible-PCB array",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C111": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B076": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C050": {
+   "verdict": "yes",
+   "claimed_delta": "controls the downlink payload through low-rank compression",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B044": {
+   "verdict": "yes",
+   "claimed_delta": "index occupies 6.8 percent of the raw size, compared with 31 percent for a trigram index",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C051": {
+   "verdict": "maybe",
+   "claimed_delta": "improves the local calibration of ACI and its variants",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C083": {
+   "verdict": "yes",
+   "claimed_delta": "required 12.7% of the model evaluations of an ellipsoidal PES-grid control",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C049": {
+   "verdict": "yes",
+   "claimed_delta": "1.30x-1.84x end-to-end throughput speedups over QwenGyre, AReaL, and veRL",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C044": {
+   "verdict": "yes",
+   "claimed_delta": "median speedups of 1.6 to 2.0 over fixed partitioning with round-robin scheduling; at least 3.7 times faster than cuSOLVER's Jacobi routine gesvdj",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C048": {
+   "verdict": "yes",
+   "claimed_delta": "2.2-5.6x faster per epoch with up to an order of magnitude less GPU memory",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B082": {
+   "verdict": "yes",
+   "claimed_delta": "lowers the maximum temperature coefficient from 12 ppm/\u00b0C to 10 ppm/\u00b0C",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B008": {
+   "verdict": "yes",
+   "claimed_delta": "retained 82 percent of its capacity after 300 cycles, compared with 31 percent for a control cell",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C122": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B074": {
+   "verdict": "yes",
+   "claimed_delta": "38 percent lighter at equal stiffness",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C080": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B055": {
+   "verdict": "no",
+   "claimed_delta": "99.2 percent test accuracy",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B038": {
+   "verdict": "yes",
+   "claimed_delta": "time on air falls by approximately 25 percent relative to the base header, with a proportional reduction in transmit energy",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B026": {
+   "verdict": "no",
+   "claimed_delta": "1.8 percent below the 60-minute default",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C117": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B047": {
+   "verdict": "yes",
+   "claimed_delta": "4.4x reduction",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C116": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C036": {
+   "verdict": "no",
+   "claimed_delta": "26.0%-51.9%, 68.8%-86.7%, 2.6%-24.1%, and 37.5%-73.8%",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B070": {
+   "verdict": "yes",
+   "claimed_delta": "remove the 1 \u00b5F part normally specified at the output",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B053": {
+   "verdict": "yes",
+   "claimed_delta": "removes components from the bill of materials and frees board area",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C035": {
+   "verdict": "no",
+   "claimed_delta": "margin over the strongest baseline that widens from 1.2 to 13.9 percentage points",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C079": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B056": {
+   "verdict": "no",
+   "claimed_delta": "Reductions of 61 to 78 percent were found up to 2.5 kg",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A011": {
+   "verdict": "yes",
+   "claimed_delta": "15% end-to-end wall-clock speedup on BERT-large (seq. length 512) compared to the MLPerf 1.1 training speed record, 3$\\\\times$ speedup on GPT-2 (seq. length 1K), and 2.4$\\\\times$ speedup on long-range arena (seq. length 1K-4K).",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C008": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B062": {
+   "verdict": "no",
+   "claimed_delta": "reduced average radio energy by 0.9 percent",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B092": {
+   "verdict": "yes",
+   "claimed_delta": "2.3x faster than standard greedy decoding",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C109": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C058": {
+   "verdict": "yes",
+   "claimed_delta": "reduces model computation by 4.4-27.7-fold compared with baselines",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B094": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C011": {
+   "verdict": "yes",
+   "claimed_delta": "reducing the latency in delivering initial biological estimates from months to minutes",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C020": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C052": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C104": {
+   "verdict": "yes",
+   "claimed_delta": "verifying 8 text-vector pairs per second costs the language model 1.3% of its decoding speed instead of 23-31%",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C128": {
+   "verdict": "maybe",
+   "claimed_delta": "~100MHz at only 35uW of guided pump power",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C070": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B036": {
+   "verdict": "yes",
+   "claimed_delta": "lets you check an entire monorepo interactively on an ordinary developer laptop",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B067": {
+   "verdict": "yes",
+   "claimed_delta": "offers a rated voltage of 5.8 V instead of 5.5 V",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B021": {
+   "verdict": "yes",
+   "claimed_delta": "motor holding power fell from 74 W to 15.4 W, 4.8x lower than the same arm with active compensation only",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B045": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B086": {
+   "verdict": "yes",
+   "claimed_delta": "secure element can simply be deleted from the bill of materials",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B091": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C029": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C124": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A014": {
+   "verdict": "yes",
+   "claimed_delta": "significantly improve the acoustic model of a heavily used commercial system",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B011": {
+   "verdict": "yes",
+   "claimed_delta": "reduces height to 2.5 mm",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A012": {
+   "verdict": "yes",
+   "claimed_delta": "significantly reducing computational requirements compared to pixel-based DMs",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C136": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C096": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B078": {
+   "verdict": "yes",
+   "claimed_delta": "capital cost estimated for a 1 GWh line was 38 percent lower than for a slurry line with solvent recovery, and energy use per kWh of cell was 24 percent lower",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C031": {
+   "verdict": "yes",
+   "claimed_delta": "halves the stronger model's data calls (18.7 to 8.5 per task)",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B022": {
+   "verdict": "yes",
+   "claimed_delta": "footprint 36 percent smaller than the 1.0 mm x 1.0 mm LGA of the preceding NSP-7104",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B004": {
+   "verdict": "no",
+   "claimed_delta": "median start-up time fell from 1.84 ms to 1.79 ms, a reduction of about 2.7 percent",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B081": {
+   "verdict": "yes",
+   "claimed_delta": "costs under USD 40 in parts and fits in a 60 mm cube",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C047": {
+   "verdict": "yes",
+   "claimed_delta": "114.0x speedup on 64 cores over a single scalar core without prefetching",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B041": {
+   "verdict": "no",
+   "claimed_delta": "three orders of magnitude over standard rigid-body solvers",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B028": {
+   "verdict": "no",
+   "claimed_delta": "nearly six orders of magnitude below those of today's devices",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B010": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A004": {
+   "verdict": "yes",
+   "claimed_delta": "14x fewer GPU hours than ProxylessNAS, 16x fewer GPU hours than FBNet and, 1,142x fewer GPU hours than MnasNet",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C012": {
+   "verdict": "maybe",
+   "claimed_delta": "improves distance-based accuracy (DBA) by 0.0358 and Top-1 accuracy by 3.97% over the scene-level baseline",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C134": {
+   "verdict": "yes",
+   "claimed_delta": "reducing token usage and interaction turns by 31.8% and 32.2%, respectively",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B007": {
+   "verdict": "yes",
+   "claimed_delta": "RAM use is fixed at 312 bytes for a 16 MB partition, against roughly 6.4 KB for a block-map design",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C007": {
+   "verdict": "yes",
+   "claimed_delta": "formal proofs finish within 70 ms",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B080": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C118": {
+   "verdict": "yes",
+   "claimed_delta": "63 metamorphic relations from 100 exploration attempts",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B051": {
+   "verdict": "no",
+   "claimed_delta": "fell from 38 to 21 percent",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B049": {
+   "verdict": "no",
+   "claimed_delta": "reduced by more than four orders of magnitude",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C015": {
+   "verdict": "yes",
+   "claimed_delta": "significantly reduced",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C115": {
+   "verdict": "yes",
+   "claimed_delta": "median of 7 minutes",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A005": {
+   "verdict": "yes",
+   "claimed_delta": "operate in a few kilobytes of memory",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C026": {
+   "verdict": "yes",
+   "claimed_delta": "0.91 and 0.60 across mild and severe mapchange benchmarks",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B002": {
+   "verdict": "yes",
+   "claimed_delta": "58 percent lower than the on-demand baseline",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B072": {
+   "verdict": "no",
+   "claimed_delta": "falls below 10^-12",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B097": {
+   "verdict": "yes",
+   "claimed_delta": "fits in 6 KB of flash and 1 KB of RAM on an 8-bit microcontroller, compared with 190 KB of flash for the reference stack",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B046": {
+   "verdict": "no",
+   "claimed_delta": "4.1 mm, compared with 4.3 mm for the strongest published method",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B020": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A001": {
+   "verdict": "yes",
+   "claimed_delta": "allow high-quality real-time (>= 30 fps) novel-view synthesis at 1080p resolution",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B059": {
+   "verdict": "yes",
+   "claimed_delta": "31 percent lower for volumes above 10,000 wafers per year",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B037": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A024": {
+   "verdict": "yes",
+   "claimed_delta": "combined speedup of several orders of magnitude",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B065": {
+   "verdict": "yes",
+   "claimed_delta": "runs within the memory and compute of the 64 MHz microcontroller that already sits on the patch",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A021": {
+   "verdict": "maybe",
+   "claimed_delta": "increase success rates by up to 90%",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C032": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A017": {
+   "verdict": "yes",
+   "claimed_delta": "2.7%/4.3% accuracy boost over preceding 125M/350M state-of-the-art models",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B003": {
+   "verdict": "yes",
+   "claimed_delta": "becomes conductive by a brief solvent-vapour exposure at room temperature in ordinary air, with no oven and no inert-gas atmosphere",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B018": {
+   "verdict": "yes",
+   "claimed_delta": "cycle time was 9.2 seconds, compared with 13.5 seconds for the same tool with conventional constant-temperature heating",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C024": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B088": {
+   "verdict": "no",
+   "claimed_delta": "1,200 Wh/kg",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C027": {
+   "verdict": "yes",
+   "claimed_delta": "Aligned on only 2.2 hours of reconstructed camera views... it already beats the best camera planner on AlpaSim PAI, a model trained on 1,800 hours of driving",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A006": {
+   "verdict": "yes",
+   "claimed_delta": "LoRA can reduce the number of trainable parameters by 10,000 times and the computation hardware requirement by 3 times compared to full fine-tuning",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C125": {
+   "verdict": "no",
+   "claimed_delta": "achieve dimension and minimum distance both growing as $\\Theta(n^{1/3})$",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A018": {
+   "verdict": "yes",
+   "claimed_delta": "significantly more cost-effective in terms of latency, memory, throughput, and energy consumption",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A030": {
+   "verdict": "yes",
+   "claimed_delta": "5\\times$ higher throughput than Transformers",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A022": {
+   "verdict": "yes",
+   "claimed_delta": "4-8x",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C094": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C062": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C121": {
+   "verdict": "no",
+   "claimed_delta": "10 blocking conflicts, whereas EMF Compare reports 37",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C063": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C072": {
+   "verdict": "yes",
+   "claimed_delta": "approximately 13x fewer than a calibrated feedforward-pulse scheme",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A015": {
+   "verdict": "yes",
+   "claimed_delta": "2~4-step LCM",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A009": {
+   "verdict": "yes",
+   "claimed_delta": "35x to 49x",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C105": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C033": {
+   "verdict": "yes",
+   "claimed_delta": "cuts the violation rate from 47.1% to 1.4%",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C030": {
+   "verdict": "yes",
+   "claimed_delta": "state-of-the-art asymptotic performance and sample efficiency",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B033": {
+   "verdict": "no",
+   "claimed_delta": "from 242 to 247 bytes",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C042": {
+   "verdict": "no",
+   "claimed_delta": "strictly improves the only previously known exploration algorithm for triangular grids both in visibility range and in the number of colors",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C090": {
+   "verdict": "yes",
+   "claimed_delta": "improves average PCC over the UNI baseline and the strongest baseline",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C004": {
+   "verdict": "yes",
+   "claimed_delta": "cutting hypervolume and coverage error by 31% and 52% over the strongest baselines",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C081": {
+   "verdict": "no",
+   "claimed_delta": "outperform defect graph neural networks and other models",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B029": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B040": {
+   "verdict": "yes",
+   "claimed_delta": "5.6x lower than running the detector on every frame",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A013": {
+   "verdict": "yes",
+   "claimed_delta": "80-90% success",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C018": {
+   "verdict": "no",
+   "claimed_delta": "improves gesture accuracy by 6.9-16.2 percentage points",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A016": {
+   "verdict": "yes",
+   "claimed_delta": "null",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A028": {
+   "verdict": "yes",
+   "claimed_delta": "1-4 steps",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B019": {
+   "verdict": "no",
+   "claimed_delta": "retained 91.2 percent of their capacity after 500 cycles",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A003": {
+   "verdict": "yes",
+   "claimed_delta": "8.4x smaller and 6.1x faster on inference than the best existing ConvNet",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B058": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A020": {
+   "verdict": "yes",
+   "claimed_delta": "more than doubles the compression gains relative to previously-proposed one-shot quantization methods... inference speedups over FP16, of around 2x when using high-end GPUs (NVIDIA A100) and 4x when using more cost-effective ones (NVIDIA A6000)",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C123": {
+   "verdict": "maybe",
+   "claimed_delta": "time-complexity advantage for the replica-based scheme over state tomography as well as classical shadows",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C057": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C061": {
+   "verdict": "yes",
+   "claimed_delta": "do not require additional data diversity and redundancy to separate probe and object",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B024": {
+   "verdict": "no",
+   "claimed_delta": "4.1 seconds compared with 4.2 seconds",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C133": {
+   "verdict": "no",
+   "claimed_delta": "substantially reduces camera estimation errors and delivers higher average dense-reconstruction F1 scores than feed-forward and optimization-based baselines",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B075": {
+   "verdict": "yes",
+   "claimed_delta": "customers' own boards no longer need separate intentional-radiator testing, which is typically the largest recurring cost in a small product's certification budget",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C021": {
+   "verdict": "no",
+   "claimed_delta": "achieves the highest overall success rate of 86.7%, the fewest rounds at 61.4 versus 65.3-71.7 for baselines, and the lowest interaction cost of 169.7 m",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C085": {
+   "verdict": "yes",
+   "claimed_delta": "enhance Cytc Raman signals by up to approximately 14-fold relative to noncavity porous silicon controls",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C069": {
+   "verdict": "no",
+   "claimed_delta": "demonstrate optical AM precession up to 493 GHz",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C003": {
+   "verdict": "yes",
+   "claimed_delta": "lowers geometric mean package cost by 26.9% relative to the manual references; reducing the geometric means of installed capacity and package cost by 16.8% and 2.1%, respectively",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C084": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B100": {
+   "verdict": "yes",
+   "claimed_delta": "giving a total thickness of 0.6 mm, against 2.1 mm for a comparable coin-cell patch",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B048": {
+   "verdict": "yes",
+   "claimed_delta": "Lens cost at 100,000 units is estimated at USD 0.35, compared with USD 14 for a germanium equivalent",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B050": {
+   "verdict": "yes",
+   "claimed_delta": "achieves a torque density 3.4x higher than a harmonic-drive actuator of the same diameter",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B093": {
+   "verdict": "yes",
+   "claimed_delta": "Everything runs on a development board of the kind sold to hobbyists",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C113": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C131": {
+   "verdict": "yes",
+   "claimed_delta": "reduces mean squared error over prior art by more than 10% on average",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C102": {
+   "verdict": "no",
+   "claimed_delta": "lowers the high-risk bypass rate from 63% to 18%",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C092": {
+   "verdict": "no",
+   "claimed_delta": "average gains of 2.5% in AUROC and 3.4% in Dice",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B027": {
+   "verdict": "yes",
+   "claimed_delta": "median of 8 minutes, compared with 52 minutes for the central laboratory",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C039": {
+   "verdict": "no",
+   "claimed_delta": "cloud used 827 times the backhaul traffic of fog alerts",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B095": {
+   "verdict": "yes",
+   "claimed_delta": "run on the CPU of a quad-core single-board computer; a GPU is not required",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C067": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C013": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C016": {
+   "verdict": "no",
+   "claimed_delta": "lowest normalized mean squared error (NMSE)",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B060": {
+   "verdict": "yes",
+   "claimed_delta": "No flip-chip bonding step is needed, and the detector can be fabricated at wafer scale in a standard back-end line",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C065": {
+   "verdict": "maybe",
+   "claimed_delta": "highly parallel, energy-efficient sampling",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B087": {
+   "verdict": "yes",
+   "claimed_delta": "22x lower than the 190 ms measured with the fast-transition mechanism",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C040": {
+   "verdict": "no",
+   "claimed_delta": "universal 4-approximation guarantee",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C075": {
+   "verdict": "no",
+   "claimed_delta": "0.22 and 0.31 Hz/ppm for methane and nitrous oxide",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C086": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C119": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B098": {
+   "verdict": "yes",
+   "claimed_delta": "bill of materials is USD 11, compared with USD 94 for an eight-channel concentrator reference design",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B042": {
+   "verdict": "yes",
+   "claimed_delta": "no planarisation step in the flow",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B096": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B034": {
+   "verdict": "yes",
+   "claimed_delta": "45 percent smaller than its predecessor",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C006": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C038": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B089": {
+   "verdict": "yes",
+   "claimed_delta": "removes the dependency on the neural accelerator",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C060": {
+   "verdict": "yes",
+   "claimed_delta": "5.2 GW",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C054": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B073": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C064": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B012": {
+   "verdict": "yes",
+   "claimed_delta": "4.2x lower than layer-by-layer execution",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C082": {
+   "verdict": "yes",
+   "claimed_delta": "confining neural memory to one tile",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C087": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B061": {
+   "verdict": "yes",
+   "claimed_delta": "11x lower energy per multiply-accumulate than a conventional digital MAC array",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C022": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C073": {
+   "verdict": "yes",
+   "claimed_delta": "requires approximately half the simulated pumping power of the fine parametric plate",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C108": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C066": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C100": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C059": {
+   "verdict": "no",
+   "claimed_delta": "increased mean conditional accuracy on the device from 64.39% to 85.08%",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B077": {
+   "verdict": "no",
+   "claimed_delta": "matches the preceding NRX-8 on every one of these parameters",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C074": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B085": {
+   "verdict": "no",
+   "claimed_delta": "tightened from \u00b10.10 mm to \u00b10.08 mm",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C135": {
+   "verdict": "maybe",
+   "claimed_delta": "outperforming existing methods",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C098": {
+   "verdict": "no",
+   "claimed_delta": "attaining state-of-the-art performance",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C043": {
+   "verdict": "yes",
+   "claimed_delta": "6.4% for mean request throughput, 11.9% for time to first token (TTFT), and 7.5% for time per output token (TPOT)",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C002": {
+   "verdict": "yes",
+   "claimed_delta": "reductions in area, delay, and energy",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B063": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C089": {
+   "verdict": "no",
+   "claimed_delta": "found about a quarter fewer people with disease-range values",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C120": {
+   "verdict": "no",
+   "claimed_delta": "increases from 59.4% to 62.5%",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B005": {
+   "verdict": "no",
+   "claimed_delta": "1,000 times finer than any classical system",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B015": {
+   "verdict": "yes",
+   "claimed_delta": "can be cast, cured under ultraviolet light and assembled into coin cells in laboratory air at normal room humidity",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B054": {
+   "verdict": "yes",
+   "claimed_delta": "median offset between 12 nodes was 4.8 \u00b5s, compared with 180 \u00b5s for a software-timestamped NTP-style baseline",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C112": {
+   "verdict": "no",
+   "claimed_delta": "30% to 40% fewer extra measurements",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A007": {
+   "verdict": "yes",
+   "claimed_delta": "reduces memory usage enough to finetune a 65B parameter model on a single 48GB GPU",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B030": {
+   "verdict": "yes",
+   "claimed_delta": "fits within the memory and compute of the arm's embedded controller by replacing the learned grasp-quality network with a lookup over depth-image patches",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B031": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B016": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C014": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B013": {
+   "verdict": "no",
+   "claimed_delta": "thousandfold improvement over today's networks",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C005": {
+   "verdict": "yes",
+   "claimed_delta": "lowers the finest P1 CG circuit error from 146% to 3.98% of the discretization error",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C097": {
+   "verdict": "yes",
+   "claimed_delta": "0.6% reduction in output throughput at 64 concurrent users when the probe runs on one additional GPU",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C099": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C129": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B068": {
+   "verdict": "yes",
+   "claimed_delta": "99th-percentile latency fell from 38 ms to 9 ms and allocations per request fell from 410 to 12",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C103": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C127": {
+   "verdict": "yes",
+   "claimed_delta": "extended the benchmark qubit's calculated room-temperature spin lifetime by 22-53% with iodine and 21-34% with fluorine",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B090": {
+   "verdict": "yes",
+   "claimed_delta": "lowers typical dark current at 5 V reverse bias from 1.2 nA to 1.0 nA",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B064": {
+   "verdict": "no",
+   "claimed_delta": "mean absolute error of 0.31 persons, compared with 0.52 for background subtraction",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A008": {
+   "verdict": "yes",
+   "claimed_delta": "DS-CNN achieves an accuracy of 95.4%, which is ~10% higher than the DNN model with similar number of parameters",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C093": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A010": {
+   "verdict": "yes",
+   "claimed_delta": "reduce the size of a BERT model by 40%, while retaining 97% of its language understanding capabilities and being 60% faster",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C101": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B039": {
+   "verdict": "no",
+   "claimed_delta": "0.912",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C130": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B084": {
+   "verdict": "no",
+   "claimed_delta": "0.81",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C110": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C010": {
+   "verdict": "maybe",
+   "claimed_delta": "reduced mean PC-local episode time from 90.8 to 28.5 s (68.6%)",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B066": {
+   "verdict": "no",
+   "claimed_delta": "daily energy fell by only 4 percent",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C114": {
+   "verdict": "yes",
+   "claimed_delta": "lowers the settled error of a fixed-attitude hold by 12.8%",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C001": {
+   "verdict": "yes",
+   "claimed_delta": "improves average decode throughput by 3.15% over VanillaEngram and 3.23% over PoolingEngram",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C126": {
+   "verdict": "no",
+   "claimed_delta": "qutrit critical detection efficiency of approximately 0.2779",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C056": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C076": {
+   "verdict": "yes",
+   "claimed_delta": "increased the acetone response by approximately 1.8-fold at 0.5 ppm and 2.5-fold at 20 ppm",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B071": {
+   "verdict": "yes",
+   "claimed_delta": "3.1x lower than the duty-cycled baseline",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C034": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C091": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B052": {
+   "verdict": "no",
+   "claimed_delta": "up to 1.02x the throughput of the standard library parser",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A019": {
+   "verdict": "yes",
+   "claimed_delta": "cut the memory needed for inference by half",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B079": {
+   "verdict": "yes",
+   "claimed_delta": "71 percent lower than the existing streaming profile",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B099": {
+   "verdict": "yes",
+   "claimed_delta": "resident memory never exceeds the board's budget (4 GB of RAM)",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C028": {
+   "verdict": "yes",
+   "claimed_delta": "advances the Pareto frontier of parameter efficiency among language-conditioned policies",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B057": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C055": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B014": {
+   "verdict": "no",
+   "claimed_delta": "the same as the earlier WBM-2410 on all counts",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B017": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A029": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  }
+ },
+ "error": ""
+}

@@ -1,0 +1,1815 @@
+{
+ "config": {
+  "label": "granite4.2:8b|b10|keyed|think=off",
+  "model": "granite4.2:8b",
+  "batch_size": 10,
+  "schema_mode": "keyed",
+  "think": false,
+  "num_ctx": 16384
+ },
+ "calls": 27,
+ "failed_calls": 0,
+ "model_seconds": 237.41,
+ "wall_seconds": 237.84,
+ "seconds_per_item": 0.893,
+ "items_per_minute": 67.1,
+ "input_tokens": 83809,
+ "output_tokens": 23450,
+ "vram_peak_mib": 10125,
+ "gpu_fraction": 1.0,
+ "score": {
+  "items": 266,
+  "pos": 80,
+  "pos_retained": 73,
+  "pos_unresolved": 0,
+  "recall": 0.9125,
+  "recall_ci": [
+   0.8302301722291654,
+   0.95696854535256
+  ],
+  "strict_recall": 0.6625,
+  "neg": 50,
+  "neg_pass_rate": 0.14,
+  "unlabelled": 136,
+  "unlabelled_pass_rate": 0.4338,
+  "unresolved": 0,
+  "first_try_completeness": 1.0,
+  "deltas": 17,
+  "deltas_verbatim": 14,
+  "deltas_with_invented_number": 0,
+  "by": {
+   "subset": {
+    "constructed": {
+     "pos": 50,
+     "retained": 50,
+     "recall": 1.0
+    },
+    "real_known": {
+     "pos": 30,
+     "retained": 23,
+     "recall": 0.7667
+    }
+   },
+   "style": {
+    "hyped": {
+     "pos": 8,
+     "retained": 8,
+     "recall": 1.0
+    },
+    "plain": {
+     "pos": 12,
+     "retained": 12,
+     "recall": 1.0
+    },
+    "real": {
+     "pos": 30,
+     "retained": 23,
+     "recall": 0.7667
+    },
+    "understated": {
+     "pos": 30,
+     "retained": 30,
+     "recall": 1.0
+    }
+   },
+   "discipline": {
+    "bio_healthtech": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "cs.CL": {
+     "pos": 4,
+     "retained": 3,
+     "recall": 0.75
+    },
+    "cs.CV": {
+     "pos": 10,
+     "retained": 6,
+     "recall": 0.6
+    },
+    "cs.GR": {
+     "pos": 1,
+     "retained": 1,
+     "recall": 1.0
+    },
+    "cs.LG": {
+     "pos": 9,
+     "retained": 8,
+     "recall": 0.8889
+    },
+    "cs.RO": {
+     "pos": 3,
+     "retained": 3,
+     "recall": 1.0
+    },
+    "cs.SD": {
+     "pos": 1,
+     "retained": 1,
+     "recall": 1.0
+    },
+    "edge_ai": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "eess.AS": {
+     "pos": 1,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "electronics_semiconductors": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "embedded_iot": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "manufacturing": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "materials_energy": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "robotics": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "sensing_photonics": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "software_systems": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "stat.ML": {
+     "pos": 1,
+     "retained": 1,
+     "recall": 1.0
+    },
+    "wireless_networking": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    }
+   },
+   "kind": {
+    "cost": {
+     "pos": 9,
+     "retained": 9,
+     "recall": 1.0
+    },
+    "energy": {
+     "pos": 9,
+     "retained": 9,
+     "recall": 1.0
+    },
+    "latency": {
+     "pos": 6,
+     "retained": 6,
+     "recall": 1.0
+    },
+    "memory_compute": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "new_on_cheap_hardware": {
+     "pos": 8,
+     "retained": 8,
+     "recall": 1.0
+    },
+    "new_process_or_material": {
+     "pos": 5,
+     "retained": 5,
+     "recall": 1.0
+    },
+    "newly_available_component": {
+     "pos": 2,
+     "retained": 2,
+     "recall": 1.0
+    },
+    "real": {
+     "pos": 30,
+     "retained": 23,
+     "recall": 0.7667
+    },
+    "size_weight": {
+     "pos": 6,
+     "retained": 6,
+     "recall": 1.0
+    }
+   }
+  }
+ },
+ "outcomes": {
+  "B099": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B088": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C110": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C043": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B022": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C002": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C094": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A007": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C122": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C028": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B087": {
+   "verdict": "yes",
+   "claimed_delta": "22x lower than the 190 ms measured with the fast-transition mechanism",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C082": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C133": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C102": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B067": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C050": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B012": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C044": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B042": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B065": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B053": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B010": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A002": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B059": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C128": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C066": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B089": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B066": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B011": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B005": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C129": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B064": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B017": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C020": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C045": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A020": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B003": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C053": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C013": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B001": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C076": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B068": {
+   "verdict": "yes",
+   "claimed_delta": "99th-percentile latency fell from 38 ms to 9 ms and allocations per request fell from 410 to 12",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B094": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B049": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B047": {
+   "verdict": "yes",
+   "claimed_delta": "4.4x reduction",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C123": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C136": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B036": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C036": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C116": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B034": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B098": {
+   "verdict": "yes",
+   "claimed_delta": "USD 11 compared with USD 94",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B038": {
+   "verdict": "yes",
+   "claimed_delta": "25 percent relative to the base header",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B076": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B020": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A014": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B014": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B046": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A011": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C063": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B029": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B028": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B024": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C015": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B016": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C096": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C099": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C038": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B074": {
+   "verdict": "yes",
+   "claimed_delta": "38 percent lighter at equal stiffness",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C041": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B030": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C117": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B057": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C098": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C100": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B015": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C039": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B077": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C061": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C030": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C024": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B090": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C109": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C091": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C125": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B063": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C105": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A027": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C035": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B070": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C040": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C081": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A003": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C056": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C079": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A015": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C062": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A012": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B021": {
+   "verdict": "yes",
+   "claimed_delta": "4.8x lower than the same arm with active compensation only",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B083": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C097": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B079": {
+   "verdict": "yes",
+   "claimed_delta": "71 percent lower than the existing streaming profile",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C120": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B081": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C087": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C084": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C022": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B058": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C127": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B039": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C037": {
+   "verdict": "yes",
+   "claimed_delta": "86% lower uplink bandwidth",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C113": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C131": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A006": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A029": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B060": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B080": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C106": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C019": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A013": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A008": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B075": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B025": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B013": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C008": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B072": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C135": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C065": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C006": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B040": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A005": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C072": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C032": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C048": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B095": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A030": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C070": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A022": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B062": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C074": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B086": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C017": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B078": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B026": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B031": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C089": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B041": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C005": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B071": {
+   "verdict": "yes",
+   "claimed_delta": "3.1x lower than the duty-cycled baseline",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C047": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C059": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A010": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B009": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B004": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A023": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A018": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B092": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C104": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C118": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A009": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C033": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C067": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B018": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C080": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C121": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C018": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C058": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B069": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C023": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C060": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C090": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B044": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C021": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C049": {
+   "verdict": "yes",
+   "claimed_delta": "$1.30\\times$-$1.84\\times$ end-to-end throughput speedups",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C112": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C093": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C009": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C073": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C085": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B002": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C069": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B045": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C092": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B048": {
+   "verdict": "yes",
+   "claimed_delta": "lens cost at 100,000 units is estimated at USD 0.35, compared with USD 14 for a germanium equivalent",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A028": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B096": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C001": {
+   "verdict": "maybe",
+   "claimed_delta": "improves average decode throughput by 3.15% over VanillaEngram and 3.23% over PoolingEngram",
+   "attempts": 1,
+   "first_try": true
+  },
+  "B052": {
+   "verdict": "maybe",
+   "claimed_delta": "up to 1.02x the throughput of the standard library parser",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C134": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C083": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B085": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C010": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B007": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B032": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B027": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C016": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B019": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A017": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C114": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B054": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C107": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B033": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B056": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B097": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C095": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A001": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C031": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C042": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C071": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C052": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B073": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C055": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A024": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A004": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C011": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C077": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A016": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B037": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C004": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B084": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B093": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C012": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B023": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C034": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C027": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B051": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C126": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B061": {
+   "verdict": "yes",
+   "claimed_delta": "11x lower energy per MAC",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C108": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C014": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B091": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B055": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C046": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C088": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C111": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A019": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C057": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A026": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B050": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B008": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C101": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C025": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C130": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C051": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C007": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C103": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B035": {
+   "verdict": "yes",
+   "claimed_delta": "41 \u00b5W per square centimetre at 200 lux",
+   "attempts": 1,
+   "first_try": true
+  },
+  "C075": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C029": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "A025": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C064": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C124": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B043": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B006": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B100": {
+   "verdict": "yes",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "B082": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C054": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C115": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C026": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C078": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C119": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C132": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C003": {
+   "verdict": "yes",
+   "claimed_delta": "26.9% lower geometric mean package cost relative to manual references",
+   "attempts": 1,
+   "first_try": true
+  },
+  "A021": {
+   "verdict": "maybe",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C086": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  },
+  "C068": {
+   "verdict": "no",
+   "claimed_delta": null,
+   "attempts": 1,
+   "first_try": true
+  }
+ },
+ "error": ""
+}

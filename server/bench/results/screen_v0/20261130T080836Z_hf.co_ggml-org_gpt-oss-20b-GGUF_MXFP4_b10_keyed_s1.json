@@ -1,0 +1,1815 @@
+{
+ "config": {
+  "label": "hf.co/ggml-org/gpt-oss-20b-GGUF:MXFP4|b10|keyed|think=low",
+  "model": "hf.co/ggml-org/gpt-oss-20b-GGUF:MXFP4",
+  "batch_size": 10,
+  "schema_mode": "keyed",
+  "think": "low",
+  "num_ctx": 16384
+ },
+ "calls": 505,
+ "failed_calls": 505,
+ "model_seconds": 0.0,
+ "wall_seconds": 657.08,
+ "seconds_per_item": 0.0,
+ "items_per_minute": 24.3,
+ "input_tokens": 0,
+ "output_tokens": 0,
+ "vram_peak_mib": 14266,
+ "gpu_fraction": 1.0,
+ "score": {
+  "items": 266,
+  "pos": 80,
+  "pos_retained": 0,
+  "pos_unresolved": 80,
+  "recall": 0.0,
+  "recall_ci": [
+   0.0,
+   0.0458197362645751
+  ],
+  "strict_recall": 0.0,
+  "neg": 50,
+  "neg_pass_rate": 0.0,
+  "unlabelled": 136,
+  "unlabelled_pass_rate": 0.0,
+  "unresolved": 266,
+  "first_try_completeness": 0.0,
+  "deltas": 0,
+  "deltas_verbatim": 0,
+  "deltas_with_invented_number": 0,
+  "by": {
+   "subset": {
+    "constructed": {
+     "pos": 50,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "real_known": {
+     "pos": 30,
+     "retained": 0,
+     "recall": 0.0
+    }
+   },
+   "style": {
+    "hyped": {
+     "pos": 8,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "plain": {
+     "pos": 12,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "real": {
+     "pos": 30,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "understated": {
+     "pos": 30,
+     "retained": 0,
+     "recall": 0.0
+    }
+   },
+   "discipline": {
+    "bio_healthtech": {
+     "pos": 5,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "cs.CL": {
+     "pos": 4,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "cs.CV": {
+     "pos": 10,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "cs.GR": {
+     "pos": 1,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "cs.LG": {
+     "pos": 9,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "cs.RO": {
+     "pos": 3,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "cs.SD": {
+     "pos": 1,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "edge_ai": {
+     "pos": 5,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "eess.AS": {
+     "pos": 1,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "electronics_semiconductors": {
+     "pos": 5,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "embedded_iot": {
+     "pos": 5,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "manufacturing": {
+     "pos": 5,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "materials_energy": {
+     "pos": 5,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "robotics": {
+     "pos": 5,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "sensing_photonics": {
+     "pos": 5,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "software_systems": {
+     "pos": 5,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "stat.ML": {
+     "pos": 1,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "wireless_networking": {
+     "pos": 5,
+     "retained": 0,
+     "recall": 0.0
+    }
+   },
+   "kind": {
+    "cost": {
+     "pos": 9,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "energy": {
+     "pos": 9,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "latency": {
+     "pos": 6,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "memory_compute": {
+     "pos": 5,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "new_on_cheap_hardware": {
+     "pos": 8,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "new_process_or_material": {
+     "pos": 5,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "newly_available_component": {
+     "pos": 2,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "real": {
+     "pos": 30,
+     "retained": 0,
+     "recall": 0.0
+    },
+    "size_weight": {
+     "pos": 6,
+     "retained": 0,
+     "recall": 0.0
+    }
+   }
+  }
+ },
+ "outcomes": {
+  "B099": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B088": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C110": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C043": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B022": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C002": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C094": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "A007": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C122": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C028": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B087": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C082": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C133": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C102": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B067": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C050": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B012": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C044": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B042": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B065": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B053": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B010": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "A002": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B059": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C128": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C066": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B089": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B066": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B011": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B005": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C129": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B064": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B017": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C020": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C045": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A020": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B003": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C053": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C013": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B001": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C076": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B068": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B094": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B049": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B047": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C123": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C136": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B036": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C036": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C116": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B034": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B098": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B038": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B076": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B020": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A014": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B014": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B046": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A011": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C063": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B029": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B028": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B024": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C015": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B016": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C096": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C099": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C038": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B074": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C041": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B030": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C117": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B057": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C098": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C100": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B015": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C039": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B077": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C061": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C030": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C024": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B090": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C109": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C091": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C125": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B063": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C105": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "A027": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C035": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B070": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C040": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C081": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "A003": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C056": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C079": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A015": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C062": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "A012": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B021": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B083": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C097": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B079": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C120": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B081": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C087": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C084": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C022": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B058": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C127": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B039": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C037": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C113": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C131": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A006": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A029": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B060": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B080": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C106": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C019": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A013": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A008": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B075": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B025": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B013": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C008": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B072": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C135": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C065": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C006": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B040": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A005": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C072": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C032": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C048": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B095": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A030": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C070": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "A022": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B062": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C074": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B086": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C017": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B078": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B026": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B031": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C089": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B041": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C005": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B071": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C047": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C059": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "A010": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B009": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B004": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A023": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A018": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B092": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C104": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C118": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A009": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C033": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C067": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B018": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C080": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C121": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C018": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C058": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B069": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C023": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C060": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C090": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B044": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C021": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C049": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C112": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C093": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C009": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C073": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C085": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B002": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C069": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B045": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C092": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B048": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A028": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B096": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C001": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B052": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C134": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C083": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B085": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C010": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B007": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B032": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B027": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C016": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B019": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "A017": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C114": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B054": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C107": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B033": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B056": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B097": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C095": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A001": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C031": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C042": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C071": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C052": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B073": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C055": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "A024": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A004": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C011": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C077": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "A016": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B037": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C004": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B084": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B093": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C012": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B023": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C034": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C027": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B051": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C126": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B061": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C108": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C014": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B091": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B055": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C046": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C088": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C111": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A019": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C057": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "A026": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B050": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B008": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C101": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C025": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C130": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C051": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C007": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C103": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B035": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C075": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C029": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "A025": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C064": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C124": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "B043": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B006": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B100": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "B082": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C054": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 5,
+   "first_try": false
+  },
+  "C115": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C026": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C078": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C119": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C132": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C003": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 3,
+   "first_try": false
+  },
+  "A021": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C086": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 4,
+   "first_try": false
+  },
+  "C068": {
+   "verdict": null,
+   "claimed_delta": null,
+   "attempts": 3,
+   "first_try": false
+  }
+ },
+ "error": ""
+}

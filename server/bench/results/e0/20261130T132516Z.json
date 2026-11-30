@@ -1,0 +1,28 @@
+[
+ {
+  "backend": "codex",
+  "model": "default",
+  "batch_size": 10,
+  "ok": true,
+  "error_kind": null,
+  "error_text": "",
+  "calls": 1,
+  "latency_s": 243.67,
+  "input_tokens": 22903,
+  "output_tokens": 11768,
+  "items_returned": 10,
+  "ids_match": true,
+  "verdicts": {
+   "2611.34847v1": "yes",
+   "2611.34936v1": "yes",
+   "2611.34630v1": "yes",
+   "2611.34935v1": "no",
+   "2611.34905v1": "maybe",
+   "2611.34938v1": "no",
+   "2611.34942v1": "maybe",
+   "2611.34669v1": "yes",
+   "2611.34932v1": "yes",
+   "2611.34900v1": "maybe"
+  }
+ }
+]
