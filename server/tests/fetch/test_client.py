@@ -4,6 +4,8 @@ import asyncio
 import gzip
 import json
 import logging
+import random
+import zlib
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 
@@ -286,8 +288,6 @@ async def test_small_gzip_body_is_decoded(fake: FakeTime, make: Callable[..., Fe
 
 
 async def test_deflate_bomb_is_stopped_too(fake: FakeTime, make: Callable[..., Fetcher]) -> None:
-    import zlib
-
     bomb = zlib.compress(b"\0" * 5_000_000)
     calls = Calls(fake, httpx.Response(200, content=bomb, headers={"content-encoding": "deflate"}))
     with pytest.raises(TooLargeError) as info:
@@ -305,6 +305,180 @@ async def test_a_corrupt_gzip_body_is_an_error_not_a_crash(
     with pytest.raises(FetchError) as info:
         await make(calls).get(URL)
     assert info.value.outcome == "error"
+
+
+class Chunks(httpx.AsyncByteStream):
+    """A body delivered in pieces of ``size`` bytes, as a network would."""
+
+    def __init__(self, data: bytes, size: int) -> None:
+        self.data = data
+        self.size = size
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        for start in range(0, len(self.data), self.size):
+            yield self.data[start : start + self.size]
+
+
+def encoded(data: bytes, coding: str | None, size: int = 1 << 20) -> httpx.Response:
+    """A 200 whose body is ``data`` as given (already compressed), under ``coding``.
+
+    ``stream=``, because ``content=`` would be decoded by httpx right here.
+    """
+    headers = {} if coding is None else {"content-encoding": coding}
+    return httpx.Response(200, stream=Chunks(data, size), headers=headers)
+
+
+def raw_deflate(data: bytes) -> bytes:
+    packer = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+    return packer.compress(data) + packer.flush()
+
+
+NOISE = random.Random(7).randbytes(100_000)  # does not compress: a cut stream loses real data
+
+
+async def test_every_member_of_a_multi_member_gzip_body_is_returned(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    body = gzip.compress(b"first-member|") + gzip.compress(b"second-member")
+    calls = Calls(fake, encoded(body, "gzip"))
+    assert (await make(calls).get(URL)).body == b"first-member|second-member"
+
+
+@pytest.mark.parametrize("size", [1, 3, 17])
+async def test_members_split_across_network_chunks_are_still_whole(
+    fake: FakeTime, make: Callable[..., Fetcher], size: int
+) -> None:
+    body = gzip.compress(b"first-member|") + gzip.compress(b"second|") + gzip.compress(b"third")
+    calls = Calls(fake, encoded(body, "gzip", size))
+    assert (await make(calls).get(URL)).body == b"first-member|second|third"
+
+
+async def test_the_cap_counts_bytes_across_gzip_members(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    member = gzip.compress(b"\x00" * 60_000)
+    calls = Calls(fake, encoded(member * 2, "gzip"))
+    with pytest.raises(TooLargeError):
+        await make(calls, max_bytes=100_000).get(URL)
+    calls = Calls(fake, encoded(member * 2, "gzip"))
+    assert len((await make(calls, max_bytes=200_000).get(URL)).body) == 120_000
+
+
+@pytest.mark.parametrize("coding", ["gzip", "deflate", "raw-deflate"])
+@pytest.mark.parametrize("size", [1 << 20, 1000])
+async def test_a_truncated_compressed_body_is_an_error_never_a_prefix(
+    fake: FakeTime, make: Callable[..., Fetcher], coding: str, size: int
+) -> None:
+    whole = {
+        "gzip": gzip.compress(NOISE),
+        "deflate": zlib.compress(NOISE),
+        "raw-deflate": raw_deflate(NOISE),
+    }[coding]
+    calls = Calls(fake, encoded(whole[: len(whole) // 2], coding.replace("raw-", ""), size))
+    with pytest.raises(FetchError) as info:
+        await make(calls).get(URL)
+    assert info.value.outcome == "error"
+    assert "truncated" in str(info.value)
+
+
+async def test_a_gzip_body_cut_inside_the_second_member_is_an_error(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    second = gzip.compress(NOISE)
+    body = gzip.compress(b"first-member|") + second[: len(second) // 2]
+    with pytest.raises(FetchError) as info:
+        await make(Calls(fake, encoded(body, "gzip"))).get(URL)
+    assert info.value.outcome == "error"
+    assert "truncated" in str(info.value)
+
+
+async def test_a_gzip_body_cut_inside_the_next_header_is_an_error(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    body = gzip.compress(b"first-member|") + gzip.compress(b"second")[:4]
+    with pytest.raises(FetchError) as info:
+        await make(Calls(fake, encoded(body, "gzip"))).get(URL)
+    assert info.value.outcome == "error"
+
+
+@pytest.mark.parametrize("tail", [b"junk", b"\x00\x00\x00\x00", b"\x1f"])
+@pytest.mark.parametrize("size", [1 << 20, 1])
+async def test_bytes_after_the_last_gzip_member_are_an_error(
+    fake: FakeTime, make: Callable[..., Fetcher], tail: bytes, size: int
+) -> None:
+    body = gzip.compress(b"first-member|") + tail
+    with pytest.raises(FetchError) as info:
+        await make(Calls(fake, encoded(body, "gzip", size))).get(URL)
+    assert info.value.outcome == "error"
+
+
+async def test_junk_after_a_gzip_member_says_so(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    body = gzip.compress(b"first-member|") + b"junk"
+    with pytest.raises(FetchError, match="after the end"):
+        await make(Calls(fake, encoded(body, "gzip"))).get(URL)
+
+
+@pytest.mark.parametrize("coding", ["deflate", "raw-deflate"])
+async def test_bytes_after_a_deflate_stream_are_an_error(
+    fake: FakeTime, make: Callable[..., Fetcher], coding: str
+) -> None:
+    packed = zlib.compress(b"payload") if coding == "deflate" else raw_deflate(b"payload")
+    calls = Calls(fake, encoded(packed + b"junk", "deflate"))
+    with pytest.raises(FetchError, match="after the end") as info:
+        await make(calls).get(URL)
+    assert info.value.outcome == "error"
+
+
+async def test_a_corrupt_second_gzip_member_is_an_error(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    second = bytearray(gzip.compress(b"second member, long enough to corrupt" * 20))
+    second[20:30] = b"\xff" * 10
+    body = gzip.compress(b"first-member|") + bytes(second)
+    with pytest.raises(FetchError) as info:
+        await make(Calls(fake, encoded(body, "gzip"))).get(URL)
+    assert info.value.outcome == "error"
+
+
+async def test_zlib_wrapped_deflate_is_decoded(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, encoded(zlib.compress(b"payload " * 500), "deflate", 100))
+    assert (await make(calls).get(URL)).body == b"payload " * 500
+
+
+async def test_raw_deflate_without_a_zlib_header_is_decoded(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, encoded(raw_deflate(b"payload " * 500), "deflate", 100))
+    assert (await make(calls).get(URL)).body == b"payload " * 500
+
+
+async def test_garbage_under_a_deflate_header_is_an_error_not_a_hang(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    with pytest.raises(FetchError) as info:
+        await asyncio.wait_for(
+            make(Calls(fake, encoded(b"this is not deflate", "deflate"))).get(URL), timeout=5
+        )
+    assert info.value.outcome == "error"
+
+
+async def test_a_body_without_content_encoding_is_returned_as_it_came(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    body = gzip.compress(b"looks like gzip, but nobody said so")
+    calls = Calls(fake, encoded(body, None, 5))
+    assert (await make(calls).get(URL)).body == body
+
+
+async def test_an_empty_body_under_a_gzip_header_is_an_empty_body(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, encoded(b"", "gzip"))
+    assert (await make(calls).get(URL)).body == b""
 
 
 async def test_per_call_cap_overrides_the_default(

@@ -256,12 +256,16 @@ async def _require_200(response: httpx.Response) -> None:
         raise _status_error(response.status_code, str(response.request.url))
 
 
-async def _decoded(response: httpx.Response) -> AsyncGenerator[bytes]:
+async def _decoded(response: httpx.Response, url: str) -> AsyncGenerator[bytes]:
     """The body, decoded in steps of at most ``DECODE_STEP`` bytes.
 
     httpx decodes a whole network chunk at once, so a few KB of gzip would become megabytes in
     one piece before any cap could act. Gzip and deflate are decoded here in bounded steps;
     anything else goes through httpx's own decoding.
+
+    A compressed body is whole or it is an error, never a prefix: gzip members that follow
+    each other are all decoded, a stream that ends before its end marker raises, and so do
+    bytes after the last complete stream that are not another gzip member.
     """
     codings = [c.strip().lower() for c in response.headers.get("content-encoding", "").split(",")]
     codings = [c for c in codings if c]
@@ -269,32 +273,49 @@ async def _decoded(response: httpx.Response) -> AsyncGenerator[bytes]:
         async for chunk in response.aiter_bytes():
             yield chunk
         return
-    deflate = codings == ["deflate"]
-    decoder = zlib.decompressobj(zlib.MAX_WBITS if deflate else zlib.MAX_WBITS | 16)
-    started = False
+    is_gzip = codings != ["deflate"]
+    decoder = zlib.decompressobj(zlib.MAX_WBITS | 16 if is_gzip else zlib.MAX_WBITS)
+    started = False  # the current decoder has accepted a header
+    next_member = False  # the current decoder was made for bytes after the end of a stream
+    raw_tried = False  # deflate: the headerless reading has been tried too
+    received = False
     async for raw in response.aiter_raw():
+        received = received or bool(raw)
         data = raw
         while data:
+            if decoder.eof:
+                if not is_gzip:
+                    raise _after_the_end(url)
+                decoder = zlib.decompressobj(zlib.MAX_WBITS | 16)  # the next gzip member
+                started, next_member = False, True
             try:
                 out = decoder.decompress(data, DECODE_STEP)
             except zlib.error:
-                if started or not deflate:
+                if next_member and not started:
+                    raise _after_the_end(url) from None
+                if started or is_gzip or raw_tried:
                     raise
                 decoder = zlib.decompressobj(-zlib.MAX_WBITS)  # deflate without a zlib header
-                deflate = False
+                raw_tried = True
                 continue
             started = True
             if out:
                 yield out
-            data = decoder.unconsumed_tail
+            data = decoder.unused_data if decoder.eof else decoder.unconsumed_tail
     while out := decoder.decompress(b"", DECODE_STEP):
         yield out
+    if received and not decoder.eof:
+        raise FetchError("error", "truncated compressed body", url=url)
+
+
+def _after_the_end(url: str) -> FetchError:
+    return FetchError("error", "unexpected bytes after the end of the compressed body", url=url)
 
 
 async def _read_capped(response: httpx.Response, limit: int, url: str) -> bytes:
     chunks: list[bytes] = []
     total = 0
-    async with aclosing(_decoded(response)) as stream:
+    async with aclosing(_decoded(response, url)) as stream:
         async for chunk in stream:
             total += len(chunk)
             if total > limit:
