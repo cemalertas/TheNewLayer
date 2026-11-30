@@ -28,7 +28,7 @@ Not checked: request parameters of each source beyond the one-page probe of step
 
 ## Calls I made (correct any of them)
 
-1. **22 tables now; 17 of the spec's 28 later.** I create the 11 spec tables that step 1 or step 2 writes to, plus 11 the spine needs that the spec did not name (`source_runs`, `http_cache`, `item_raw`, `rejected_records`, `embeddings`, `events`, `missed_items`, two screen batch tables, the LLM cache and backend state). Each of the other 17 is added by the step that first writes it: `benchmark_cases`, `benchmark_runs` (step 2); `problems` (with clustering, step 2 or 4); `capabilities`, `capability_params`, `evidence`, `hypotheses` (step 3); `problem_params`, `matches`, `opportunities`, `feasibility_sheets`, `ip_flags` (step 4); `theses`, `triggers`, `experiments`, `decisions`, `outcomes` (step 5). Reason: a table with no writer and no reader is an untested guess, and the gate may change those designs. Cost if wrong: one migration each.
+1. **23 tables now; 17 of the spec's 28 later.** I create the 11 spec tables that step 1 or step 2 writes to, plus 12 the spine needs that the spec did not name (`source_runs`, `http_cache`, `item_sources`, `rejected_records`, `embeddings`, `embed_failures`, `events`, `missed_items`, two screen batch tables, the LLM cache and backend state). Each of the other 17 is added by the step that first writes it: `benchmark_cases`, `benchmark_runs` (step 2); `problems` (with clustering, step 2 or 4); `capabilities`, `capability_params`, `evidence`, `hypotheses` (step 3); `problem_params`, `matches`, `opportunities`, `feasibility_sheets`, `ip_flags` (step 4); `theses`, `triggers`, `experiments`, `decisions`, `outcomes` (step 5). Reason: a table with no writer and no reader is an untested guess, and the gate may change those designs. Cost if wrong: one migration each.
 2. **The ported scrapers keep BeautifulSoup.** The spec's stack names Selectolax and Trafilatura. The ported tests call BeautifulSoup directly, so a rewrite would make "ported tests pass" meaningless. Neither library is added in step 1.
 3. **Deferred sources, each with its reason.** All of them have a registry row in state `planned`, `needs_key` or `blocked`, so the Sources screen lists them with that reason and none is silently missing:
    - *FDA MAUDE:* millions of reports a year, weeks of reporting lag, and no device area has been chosen. It is an archive, so nothing is lost by waiting. Needs your choice of device areas. Step 0's summary named openFDA among the first problem connectors, so this departs from it.
@@ -52,6 +52,17 @@ Not checked: request parameters of each source beyond the one-page probe of step
 15. **Claude stays shut for every call until you confirm billing, including calls you start yourself from the app.** Step 0 set its starting cap to 0; the caps of 6 calls and 60 items apply only after `claude_billing_confirmed` is set.
 16. **One instance at a time.** A lock file in the data folder stops a second `tnl` server or worker from starting, because a second worker would take over the first one's running jobs.
 
+## Reviews of this plan
+
+| Review | By | Found | State |
+|---|---|---|---|
+| First | Claude Opus helper, read-only | 2 blockers, 25 important, 17 minor | Fixed before the first commit |
+| Second, of those corrections | Codex (gpt-6.2-sol, high effort), read-only | 9 blockers, 42 important, 4 minor | Fixed in this revision |
+
+The second review's largest finding was structural. A cursor written only with a run's last page could be stuck for good behind a page cap or a request budget, and each repair of one connector opened the same hole in another. Task 7 now keeps two positions per source, the coverage cursor and a resume position saved with every page, and states nine paging rules that every connector follows. The queue likewise counts failures, interrupted leases and deferrals apart.
+
+This second set of corrections has had no whole-plan review. Instead, the task reviews of Tasks 3, 4, 5, 7 and of every connector use Task 7's rules as their checklist, on code and tests, where a loss path can be shown and not only argued.
+
 ## Global Constraints
 
 - CPython 3.13.18 from `server/.python-version`; `uv` only. No Docker, Redis, Celery or Postgres. One process, one SQLite file, bound to `127.0.0.1` and nothing else.
@@ -59,11 +70,11 @@ Not checked: request parameters of each source beyond the one-page probe of step
 - No pay-per-token API billing. Step 1 code makes no AI call outside tests with fake backends. The app makes no Claude CLI call, scheduled or on demand, until `claude_billing_confirmed` is true; only the owner sets it.
 - Outbound HTTP: User-Agent `tnl/0.1`. Never the owner's name, email address or the project's name in a URL, header or body. A source that requires a contact address stays in state `needs_contact` and is never called until `contact_email` is set.
 - Keys and the contact address live only in `server/var/config.toml` (git-ignored) or `TNL_*` environment variables. Never in the repository, a fixture or a log line.
-- Tests never use the network: `httpx.MockTransport` and fakes only. Real requests happen only in the capture steps (one request per source, through `tnl fetch`) and in Task 24.
+- Tests never use the network: `httpx.MockTransport` and fakes only. Real requests happen only in the capture steps (the requests a task names, at most three per source, through `tnl fetch`), in each connector task's one live run, and in Task 24.
 - No file over 100 MB is downloaded without asking the owner. Playwright browsers are not installed.
 - Nothing is discarded: no code path deletes or overwrites an item, its first text, a trace row, an observation or a run record. `events` and `http_cache` are transport copies and may be pruned.
 - A source is never retired or disabled automatically. A failing source keeps being retried with backoff and shows as failing.
-- A source cursor advances only in the transaction that stores the records it covers.
+- A source cursor advances only in the transaction that stores the records it covers, and only past what has been read completely (Task 7's paging rules).
 - All timestamps are timezone-aware UTC. Functions that depend on time take `now: datetime`.
 - TDD: the failing test first. Before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, all clean. For `web/`: `npm run check`.
 - Git: commit on branch `v2` only. No push, merge, branch creation or deletion, or history rewrite. No AI attribution in any commit message (no co-author trailer, no "Generated with" line), including commits made by helpers.
@@ -215,9 +226,9 @@ def test_reader_is_not_blocked_by_an_open_write(tmp_path): ...
 
 | Model → table | Columns (PK `id` integer unless stated) |
 |---|---|
-| `Source` → `sources` | `key` unique, `name`, `role` (technology, problem, linking, attention), `connector`, `config` JSON, `state` (active, trial, paused, planned, needs_key, needs_contact, blocked, retired), `state_reason` null, `interval_s`, `cursor` JSON null, `consecutive_failures` default 0, `last_success_at`, `last_error`, `last_error_at`, `note`, `created_at` |
-| `Item` → `items` | `source_id` FK (first source that delivered it), `kind`, `external_id`, `url`, `title`, `body`, `authors` JSON, `published_at` null, `first_seen_at`, `content_hash`; unique (`source_id`, `external_id`) |
-| `ItemRaw` → `item_raw` | PK (`item_id`, `source_id`), `fetched_at`, `raw` BLOB (zlib of the JSON record) |
+| `Source` → `sources` | `key` unique, `name`, `role` (technology, problem, linking, attention), `connector`, `config` JSON, `state` (active, trial, paused, planned, needs_key, needs_contact, blocked, retired), `state_reason` null, `owner_state` null (paused, retired), `interval_s`, `cursor` JSON null, `resume` JSON null, `consecutive_failures` default 0, `last_success_at`, `last_error`, `last_error_at`, `note`, `created_at` |
+| `Item` → `items` | `source_id` FK (first source that delivered it), `kind`, `url`, `title`, `body`, `latest_text` null (title and body of the newest version, for search only), `authors` JSON, `published_at` null, `first_seen_at`, `content_hash` |
+| `ItemSource` → `item_sources` | PK (`item_id`, `source_id`), `external_id`, `first_seen_at`, `last_hash`, `raw` BLOB (zlib of the JSON record); unique (`source_id`, `external_id`). One row per source that delivered the item |
 | `ItemId` → `item_ids` | `item_id` FK, `scheme`, `value`, `created_at`; unique (`scheme`, `value`) |
 | `Link` → `links` | `src_item_id` FK, `rel`, `dst_scheme`, `dst_value`, `dst_item_id` FK null, `source_id` FK null, `created_at`; unique (`src_item_id`, `rel`, `dst_scheme`, `dst_value`) |
 | `Observation` → `observations` | `item_id` FK, `source_id` FK, `kind`, `value_num` null, `value` JSON null, `observed_at`; index (`item_id`, `kind`, `observed_at`) |
@@ -228,18 +239,19 @@ def test_reader_is_not_blocked_by_an_open_write(tmp_path): ...
 | `LlmCall` → `llm_calls` | `backend`, `model`, `purpose`, `prompt_version`, `cache_key`, `items`, `status` (ok, cached, limit, unavailable, output, timeout, refused), `latency_s`, `input_tokens`, `output_tokens`, `error`, `started_at`, `reset_at` null |
 | `LlmCache` → `llm_cache` | PK `key`, `response` JSON, `llm_call_id`, `created_at` |
 | `LlmBackendState` → `llm_backends` | PK `backend`, `paused_until` null, `pause_reason`, `manual_resume` bool |
-| `WorkJob` → `work_queue` | `kind`, `payload` JSON, `dedupe_key` null, `state` (queued, leased, done, dead), `priority` default 0, `run_after`, `attempts` default 0, `max_attempts` default 5, `lease_owner` null, `lease_until` null, `last_error` null, `created_at`, `started_at` null, `finished_at` null; unique index on `dedupe_key` where `state` in (queued, leased); index (`state`, `run_after`, `priority`) |
+| `WorkJob` → `work_queue` | `kind`, `payload` JSON, `dedupe_key` null, `state` (queued, leased, done, dead), `priority` default 0, `run_after`, `attempts` default 0, `max_attempts` default 5, `interrupts` default 0, `deferrals` default 0, `lease_owner` null, `lease_until` null, `last_error` null, `created_at`, `started_at` null, `finished_at` null; unique index on `dedupe_key` where `state` in (queued, leased); index (`state`, `run_after`, `priority`) |
 | `Schedule` → `schedules` | `key` unique, `job_kind`, `payload` JSON, `interval_s`, `next_run_at`, `last_run_at` null, `enabled` bool |
 | `SourceRun` → `source_runs` | `source_id` FK, `job_id` null, `started_at`, `finished_at` null, `outcome` (running, ok, partial, failed), `pages`, `records_seen`, `items_new`, `items_seen_again`, `versions`, `rejected`, `available` null, `window_from` null, `window_to` null, `error` null |
-| `RejectedRecord` → `rejected_records` | `source_id` FK, `run_id` null, `at`, `reason`, `raw` BLOB (zlib of the JSON record) |
+| `RejectedRecord` → `rejected_records` | `source_id` FK, `run_id` null, `at`, `reason`, `raw` BLOB (zlib of the JSON record), `resolved_at` null |
 | `HttpCache` → `http_cache` | PK `url`, `etag`, `last_modified`, `updated_at` |
 | `Embedding` → `embeddings` | PK (`item_id`, `model`), `revision`, `dim`, `vector` BLOB (float32), `text_hash`, `created_at` |
+| `EmbedFailure` → `embed_failures` | PK (`item_id`, `model`), `failures`, `last_failed_at`, `error` |
 | `DemandEvidence` → `demand_evidence` | `item_id` FK, `kind` (statement, quantity, posted_budget, commitment), `quote`, `url`, `content_hash`, `author_key` null, `domain`, `observed_at`, `quantity_value` null, `quantity_unit` null, `entered_by` (system, owner); unique (`item_id`, `kind`, `content_hash`) |
 | `MissedItem` → `missed_items` | `reference`, `scheme` null, `value` null, `note`, `noted_at`, `failing_stage` |
 | `Event` → `events` | `id` AUTOINCREMENT, `at`, `type`, `data` JSON |
 
 Virtual tables, created by raw SQL in the migration and ignored by Alembic's autogenerate:
-- `items_fts`: `fts5(title, body, content='items', content_rowid='id', tokenize='porter unicode61 remove_diacritics 2')`, kept in step by insert, update and delete triggers on `items`.
+- `items_fts`: `fts5(title, body, latest_text, content='items', content_rowid='id', tokenize='porter unicode61 remove_diacritics 2')`, kept in step by insert, update and delete triggers on `items`.
 - `item_vec`: `vec0(item_id integer primary key, embedding float[384] distance_metric=cosine)`. Created only when `sqlite-vec` loaded; `embeddings` is the canonical store and `item_vec` an index over it (Task 15 can rebuild it).
 
 Everything specific to SQLite stays in three places, so the schema remains portable to Postgres: these two virtual tables, `tnl.db` and `tnl.search`.
@@ -247,7 +259,7 @@ Everything specific to SQLite stays in three places, so the schema remains porta
 - [ ] **Step 1: Write the failing tests** in `tests/db/test_schema.py`:
 
 ```python
-def test_upgrade_creates_every_table(tmp_path):         # the 22 names above, items_fts and item_vec
+def test_upgrade_creates_every_table(tmp_path):         # the 23 names above, items_fts and item_vec
 def test_upgrade_twice_is_a_no_op(tmp_path): ...
 def test_models_match_the_migration(db):                # alembic compare_metadata reports no difference (virtual and shadow tables excluded)
 def test_fts_follows_inserts(db):                       # insert an Item -> MATCH finds it
@@ -276,16 +288,19 @@ def test_check_reports_fts_drift(db): ...
 
 ```python
 # tnl.queue — every function takes an open write Session and never commits
+MAX_INTERRUPTS = 5; MAX_DEFERRALS = 500
 @dataclass(frozen=True)
 class Job: id: int; kind: str; payload: dict[str, Any]; attempts: int; max_attempts: int; lease_owner: str
 def enqueue(s, kind: str, payload: dict[str, Any], *, now: datetime, dedupe_key: str | None = None,
             priority: int = 0, run_after: datetime | None = None, max_attempts: int = 5) -> int | None
-def claim(s, *, owner: str, now: datetime, lease_s: float = 300.0,
-          kinds: Sequence[str] | None = None, limit: int = 1, exclude: Collection[int] = ()) -> list[Job]
+def active_job_id(s, dedupe_key: str) -> int | None                    # the queued or leased job holding that key
+def claim(s, *, owner: str, now: datetime, lease_s: float = 300.0, kinds: Sequence[str] | None = None,
+          limit: int = 1, exclude: Collection[int] = ()) -> list[Job]
 def heartbeat(s, job_id: int, *, owner: str, now: datetime, lease_s: float = 300.0) -> bool
 def complete(s, job_id: int, *, owner: str, now: datetime) -> bool
 def fail(s, job_id: int, *, owner: str, now: datetime, error: str) -> str        # "queued" | "dead" | "lost"
-def defer(s, job_id: int, *, owner: str, now: datetime, run_after: datetime, reason: str) -> bool
+def defer(s, job_id: int, *, owner: str, now: datetime, run_after: datetime, reason: str) -> str   # "queued" | "dead" | "lost"
+def release(s, job_id: int, *, owner: str, now: datetime) -> bool                 # give a job back at shutdown; counts nothing
 def release_stale(s, *, now: datetime, keep_owner: str | None = None) -> int
 def backoff_s(attempts: int) -> float                                             # min(60 * 2 ** (attempts - 1), 3600)
 def counts(s) -> dict[str, dict[str, int]]                                        # kind -> state -> n
@@ -297,20 +312,33 @@ def bounds(s) -> tuple[int, int]                                                
 def prune(s, *, now: datetime, keep_hours: int = 24, keep_rows: int = 20_000) -> int
 ```
 
-Rules: `claim` takes queued jobs with `run_after <= now`, and leased jobs whose `lease_until < now`, never an id in `exclude` (the ids the calling worker is still running, so a worker whose lease lapsed while the PC slept does not start its own job a second time); it orders by `priority` descending then `id`, raises `attempts` by one and sets `started_at`. A job claimed with `attempts` already at `max_attempts` goes to `dead` instead and emits `job.dead`. `complete`, `fail`, `heartbeat` and `defer` change nothing and return false (or `"lost"`) when the lease is no longer the caller's. `fail` requeues with `run_after = now + backoff_s(attempts)`, or, when `attempts >= max_attempts`, marks `dead` and emits `job.dead`. `defer` requeues and lowers `attempts` by one. `enqueue` returns `None` when a queued or leased job has the same `dedupe_key`. `release_stale` requeues every leased job that is not `keep_owner`'s, whatever its lease time: at start-up every lease belongs to a dead process, which the instance lock of Task 4 guarantees.
+Rules. A job has three counters, and they are never mixed:
+- **`attempts` counts handler failures.** Only `fail` raises it. `fail` adds one; at `attempts >= max_attempts` the job goes to `dead` and emits `job.dead`; otherwise it is queued again with `run_after = now + backoff_s(attempts)`.
+- **`interrupts` counts leases that ended with their process.** It rises when `release_stale` requeues a job and when `claim` takes a job whose lease has lapsed. A job that reaches `MAX_INTERRUPTS` goes to `dead` with the error `interrupted 5 times` (a job that kills the process must not run for ever). An interrupted lease never spends an attempt, so a job killed during its last attempt runs again.
+- **`deferrals` counts `defer` calls.** A job deferred `MAX_DEFERRALS` times goes to `dead` with the error `deferred 500 times`: this bounds a job that keeps continuing itself.
+- `claim` takes queued jobs with `run_after <= now`, and leased jobs whose `lease_until < now`, never an id in `exclude` (the ids the calling worker is still running, so a worker whose lease lapsed while the PC slept does not start its own job a second time). It orders by `priority` descending, then `id`, and sets `started_at`.
+- `complete`, `fail`, `heartbeat`, `defer` and `release` change nothing and return false (or `"lost"`) when the lease is no longer the caller's.
+- `enqueue` returns `None` when a queued or leased job has the same `dedupe_key`; `active_job_id` then gives that job.
+- `release_stale` requeues every leased job that is not `keep_owner`'s, whatever its lease time. Only a process that holds the instance lock of Task 4 calls it, so every such lease belongs to a dead process.
 
 - [ ] **Step 1: Write the failing tests.**
 
 ```python
 def test_claim_is_exclusive(db):                        # two owners, one job -> exactly one gets it
 def test_claim_respects_run_after_and_priority(db): ...
-def test_expired_lease_is_claimable_again(db):          # lease 300 s; claim at now+301 by another owner succeeds, attempts == 2
 def test_claim_skips_excluded_ids(db): ...
+def test_expired_lease_is_claimable_again(db):          # lease 300 s; claim at now+301 by another owner succeeds;
+    ...                                                 # interrupts == 1, attempts == 0
 def test_late_worker_cannot_complete_a_job_it_lost(db): # complete() by the first owner returns False, state stays leased
-def test_fail_requeues_with_backoff_then_dies(db):      # max_attempts=2: first fail -> "queued", run_after == now+60; second -> "dead"
-def test_poison_job_dies_at_claim_after_max_attempts(db): ...     # five expired leases -> state dead, job.dead event
-def test_defer_does_not_spend_an_attempt(db): ...
-def test_dedupe_blocks_active_duplicates_only(db):      # second enqueue -> None; after complete() a third enqueue returns an id
+def test_fail_requeues_with_backoff_then_dies(db):      # max_attempts=2: first fail -> "queued", attempts == 1,
+    ...                                                 # run_after == now+60; second -> "dead" and a job.dead event
+def test_interrupted_final_attempt_is_not_lost(db):     # attempts == max_attempts - 1, leased, release_stale ->
+    ...                                                 # claimable, attempts unchanged
+def test_poison_job_dies_after_five_interrupts(db): ...
+def test_defer_spends_no_attempt_and_is_bounded(db):    # attempts unchanged; the 500th defer -> "dead"
+def test_release_counts_nothing(db): ...                # attempts, interrupts and deferrals unchanged, state queued
+def test_dedupe_blocks_active_duplicates_only(db):      # second enqueue -> None and active_job_id gives the first;
+    ...                                                 # after complete() a third enqueue returns a new id
 def test_release_stale_requeues_other_owners(db): ...
 def test_emit_rolls_back_with_its_transaction(db): ...
 def test_read_since_is_ordered_and_bounded(db): ...
@@ -327,11 +355,11 @@ def test_prune_keeps_recent_rows(db): ...
 ### Task 4: Worker, scheduler and the restart proof
 
 **Files:**
-- Create: `server/src/tnl/worker.py`, `server/src/tnl/scheduler.py`, `server/src/tnl/runtime.py`, `server/tests/test_worker.py`, `server/tests/test_scheduler.py`, `server/tests/test_restart.py`
+- Create: `server/src/tnl/worker.py`, `server/src/tnl/scheduler.py`, `server/src/tnl/runtime.py`, `server/tests/test_worker.py`, `server/tests/test_scheduler.py`, `server/tests/test_runtime.py`, `server/tests/test_restart.py`
 - Modify: `server/src/tnl/cli.py` (`COMMAND_MODULES` gains `tnl.worker`)
 
 **Interfaces:**
-- Consumes: Task 3's queue and events functions; `Database`, `Settings`, `utcnow`.
+- Consumes: Task 3's queue and events functions; `Database`, `Settings`, `utcnow`, `upgrade`.
 - Produces:
 
 ```python
@@ -345,7 +373,7 @@ class Worker:
     def __init__(self, db: Database, handlers: Mapping[str, Handler], *, owner: str | None = None,
                  clock: Callable[[], datetime] = utcnow, concurrency: int = 4, poll_s: float = 1.0,
                  lease_s: float = 300.0, kind_limits: Mapping[str, int] | None = None) -> None
-    async def run(self, stop: asyncio.Event) -> None
+    async def run(self, stop: asyncio.Event, *, grace_s: float = 10.0) -> None
     async def run_until_idle(self) -> int                  # for tests and `tnl queue run`; returns jobs finished
 def selftest_handlers(db: Database) -> dict[str, Handler]  # {"selftest.mark": ...}
 
@@ -359,25 +387,26 @@ class Scheduler:
     async def run(self, stop: asyncio.Event) -> None
 
 # tnl.runtime
-@dataclass
-class Runtime: settings: Settings; db: Database; handlers: dict[str, Handler]; worker: Worker; scheduler: Scheduler
 class InstanceRunningError(RuntimeError): ...
-def instance_lock(data_dir: Path) -> ContextManager[None]      # exclusive OS lock on <data_dir>/tnl.lock; gone when the process ends
-def build_runtime(settings: Settings) -> Runtime          # opens the Database, migrates it, syncs schedules; later tasks add to it
+def instance_lock(db_path: Path) -> ContextManager[None]   # exclusive OS lock on "<resolved db path>.lock"; gone when the process ends
+@dataclass
+class Runtime:
+    settings: Settings; db: Database; handlers: dict[str, Handler]; worker: Worker; scheduler: Scheduler
+    def recover(self) -> None                              # release_stale; later tasks add to it
+def build_runtime(settings: Settings) -> Runtime           # opens the Database, migrates, syncs schedules; no recovery
 def all_schedules(runtime: Runtime, s) -> list[ScheduleSpec]   # the one list sync_schedules ever receives
 ```
 
-- CLI: `tnl queue run [--db PATH]` (worker only, exits when idle), `tnl queue selftest --jobs N --sleep S [--db PATH]` (enqueues `selftest.mark` jobs), `tnl queue counts`.
+- CLI: `tnl queue run [--db PATH]` (worker only, exits when idle), `tnl queue selftest --jobs N --sleep S [--db PATH]` (enqueues `selftest.mark` jobs), `tnl queue counts [--db PATH]`.
 
 Rules:
-- `run` and `run_until_idle` both call `release_stale(keep_owner=self.owner)` before their first claim.
-- A handler that returns → `complete`. `RetryLater` → `defer`. Any other exception → `fail` with the exception's type and message. No handler for the kind → the job goes to `dead` with `no handler for kind <kind>`. The worker heartbeats each running job every `lease_s / 3`.
+- **One instance.** The lock is named after the resolved database path, so two processes on one database always meet the same lock, whatever their data folders. `tnl serve`, `tnl queue run` and `tnl sources run --inline` take it before they touch the database, hold it for their whole life, and only then call `Runtime.recover()`. A second one says which lock it found and exits with code 3. Commands that only read or only enqueue take no lock and never call `recover`. The worker itself never calls `release_stale`.
+- A handler that returns → `complete`. `RetryLater` → `defer`. Any other exception → `fail` with the exception's type and message. No handler for the kind → the job goes to `dead` with `no handler for kind <kind>`. The worker heartbeats each running job every `lease_s / 3` and passes the ids it is running as `exclude` to `claim`.
+- **Shutdown.** When `stop` is set the worker claims nothing more, waits up to `grace_s` for running handlers, cancels the rest and gives their jobs back with `queue.release`. After a clean stop no job is leased.
 - `selftest.mark` payload `{"token": str, "sleep_s": float}`: emits `selftest.start` in its own transaction, sleeps outside any transaction, then in a second transaction emits `selftest.done` with the token unless one exists already.
-- `tick`: for each enabled schedule with `next_run_at <= now`, call `enqueue(job_kind, payload, dedupe_key="schedule:" + key)` and set `last_run_at = now`, `next_run_at = now + interval_s`. One job however long the gap was: catching up is the cursor's job, not the schedule's.
-- `sync_schedules` upserts by key, disables keys that are no longer wanted, and never changes `next_run_at` of an existing key. A new key gets `next_run_at = now + (crc32(key) % min(interval_s, 600))` seconds, so sources do not all start at once.
-- `build_runtime` in this task opens the `Database`, calls `upgrade(db)`, registers `selftest.mark`, defines the `events.prune` handler (it calls `events.prune`) with an hourly schedule of that name, and calls `sync_schedules` once with `all_schedules(...)`. `sync_schedules` disables every key it is not given, so it is never called with a partial list; later tasks add their schedules to `all_schedules`.
-- `tnl serve`, `tnl queue run` and `tnl sources run --inline` hold `instance_lock` for their whole life; a second one says which lock it found and exits with code 3. Commands that only read or only enqueue do not take it.
-- The worker passes the ids it is running as `exclude` to `claim`.
+- `tick`: for each enabled schedule with `next_run_at <= now`, call `enqueue(job_kind, payload, dedupe_key="schedule:" + key)`. When a job was enqueued, set `last_run_at = now`, `next_run_at = now + interval_s`. **When the key is still held by an active job the schedule is left due**, so the next tick tries again and one run follows as soon as the active one ends: a job that began before the PC slept does not swallow the run that was due after it. One job however long the gap was: catching up is the cursor's work, not the schedule's.
+- `sync_schedules` upserts by key, disables every key it is not given, and never changes `next_run_at` of an existing key. A new key gets `next_run_at = now + (crc32(key) % min(interval_s, 600))` seconds, so sources do not all start at once. Because it disables what it is not given, it is only ever called with `all_schedules(...)`; later tasks add their schedules to that function.
+- `build_runtime` in this task opens the `Database`, calls `upgrade(db)`, registers `selftest.mark`, defines the `events.prune` handler (it calls `events.prune`) with an hourly schedule of that name, and calls `sync_schedules` once.
 
 - [ ] **Step 1: Write the failing tests.**
 
@@ -390,32 +419,40 @@ async def test_unknown_kind_goes_dead_with_a_reason(db): ...
 async def test_poison_job_does_not_block_the_others(db):        # 1 always-raising job + 5 good ones -> 5 done, 1 dead
 async def test_concurrency_and_kind_limits_are_respected(db):   # kind_limits={"slow": 1}: never two "slow" at once
 async def test_long_job_keeps_its_lease_by_heartbeat(db): ...   # fake clock past lease_s; a second worker cannot claim it
-async def test_start_releases_leases_of_a_dead_owner(db): ...
-async def test_worker_does_not_reclaim_a_job_it_is_still_running(db): ...   # fake clock past the lease, no heartbeat: the handler ran once
-def test_second_instance_is_refused(tmp_path): ...                          # InstanceRunningError while the first lock is held
+async def test_worker_does_not_reclaim_a_job_it_is_still_running(db): ...   # fake clock past the lease, no heartbeat: ran once
+async def test_stop_gives_running_jobs_back(db): ...            # stop during a long handler -> state queued, nothing counted
 
 # test_scheduler.py
 def test_tick_enqueues_a_due_schedule_once(db): ...
 def test_tick_after_long_sleep_enqueues_once(db):               # interval 3600, next_run_at = T; tick(now=T+9h) -> 1 job;
     ...                                                         # next_run_at == T+9h+3600; a second tick at T+9h -> 0
-def test_tick_while_the_previous_job_is_active_does_not_duplicate(db): ...
+def test_tick_while_the_previous_job_is_active_leaves_the_schedule_due(db):
+    ...                                                         # no second job, next_run_at unchanged; after complete(),
+                                                                # the next tick enqueues one
 def test_sync_keeps_next_run_at_of_existing_keys(db): ...
 def test_sync_disables_removed_keys(db): ...
-def test_runtime_syncs_one_combined_schedule_list(tmp_path): ...            # after build_runtime every expected key is enabled
+
+# test_runtime.py
+def test_second_instance_is_refused(tmp_path): ...              # InstanceRunningError while the first lock is held
+def test_lock_follows_the_database_not_the_data_folder(tmp_path): ...   # two data folders, one db path -> refused
+def test_recover_releases_leases_of_a_dead_owner(tmp_path): ...
+def test_build_runtime_does_not_recover(tmp_path): ...          # a leased job is still leased after build_runtime
+def test_runtime_syncs_one_combined_schedule_list(tmp_path): ...
 
 # test_restart.py  (real processes, real kill)
 def test_kill_and_restart_loses_and_duplicates_nothing(tmp_path):
-    # tnl db upgrade; tnl queue selftest --jobs 40 --sleep 0.2
+    # tnl db upgrade --db X; tnl queue selftest --db X --jobs 40 --sleep 0.5
     # start the worker as [sys.executable, "-c", "from tnl.cli import main; raise SystemExit(main([...]))"],
     #   so that the killed process is the worker itself and not a `uv` wrapper
-    # poll the database; once between 4 and 30 selftest.done events exist, Popen.kill()
+    # poll the database every 20 ms; when at least 4 selftest.done events exist and there are more
+    #   selftest.start than selftest.done events (a job is inside its sleep), Popen.kill() at once
     # start the worker again and wait for exit 0
-    # then: 40 jobs in state done, 0 leased or queued, exactly 40 distinct selftest.done tokens,
-    #       and at least 41 selftest.start events (some job really ran twice)
+    # then: 40 jobs in state done, none leased or queued; exactly 40 selftest.done events, one per token;
+    #       at least 41 selftest.start events (a job really ran twice); interrupts >= 1 on at least one job
 ```
 
 - [ ] **Step 2: Run** → FAIL.
-- [ ] **Step 3: Implement.** Handlers do their database work through `run_db`.
+- [ ] **Step 3: Implement.** Handlers do their database work through `run_db`. The lock uses `msvcrt.locking` on Windows and `fcntl.flock` elsewhere.
 - [ ] **Step 4: Verify** → pass, clean. Run `test_restart.py` five times in a row; all five pass.
 - [ ] **Step 5: Commit.** `git commit -m "Add the worker, the scheduler and a kill-and-restart test"`
 
@@ -434,7 +471,8 @@ def test_kill_and_restart_loses_and_duplicates_nothing(tmp_path):
 ```python
 # tnl.fetch.throttle
 USER_AGENT = "tnl/0.1"
-class HostThrottle: ...                        # moved unchanged
+class HostThrottle: ...                        # moved; gains reserve(host) -> float, which books the host's next
+                                               # slot in one step and returns how long to wait
 class HourlyBudget:
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None
     def take(self, host: str, per_hour: int) -> float | None      # None = allowed; else seconds until a slot frees
@@ -463,6 +501,7 @@ class Fetcher:
                  sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
                  clock: Callable[[], float] = time.monotonic) -> None
     client: httpx.AsyncClient                  # shared; follow_redirects, max_redirects=5
+    strict_client: httpx.AsyncClient           # same transport; an answer that is not HTTP 200 raises FetchError
     async def get(self, url: str, *, params: Mapping[str, str] | None = None,
                   headers: Mapping[str, str] | None = None, conditional: bool = False,
                   max_bytes: int | None = None) -> FetchResult
@@ -475,9 +514,10 @@ class Fetcher:
 
 Rules:
 - `outcome` values: `http_error`, `unexpected_status`, `timeout`, `too_large`, `redirect_loop`, `budget`, `error`.
+- `PoliteTransport` calls `HostThrottle.reserve` before it sleeps, so two concurrent requests to one host never start together. `probe.py` keeps using `wait` and `mark`.
 - Only HTTP 200 is success (and 304 when `conditional`). 202 and other 2xx are `unexpected_status`: that is how the bot walls answered in step 0.
 - `max_bytes` counts **decoded** bytes read from `aiter_bytes()`, over the final response of a redirect chain; the read stops at the cap. This closes step 0's decision 22.
-- Retries: 429, 500, 502, 503, 504, connection errors and timeouts; waits 2 s, 8 s, 30 s through the injected `sleep`. `Retry-After` is honoured up to 120 s; a longer one raises `BudgetExhaustedError`. Other 4xx are not retried. GitHub's `x-ratelimit-remaining: 0` raises `BudgetExhaustedError` with the time to `x-ratelimit-reset`.
+- Retries: 429, 500, 502, 503, 504, connection errors and timeouts; waits 2 s, 8 s, 30 s through the injected `sleep`. `Retry-After` is honoured up to 120 s; a longer one raises `BudgetExhaustedError`. Other 4xx are not retried. A usable answer is always returned. When it carries GitHub's `x-ratelimit-remaining: 0`, that host's budget is closed until `x-ratelimit-reset`, and the next request to it raises `BudgetExhaustedError`.
 - `conditional=True` sends `If-None-Match` and `If-Modified-Since` from `http_cache`. The fetcher only reads that table. The answer's validators come back in `FetchResult.validators`, and `store_page` writes them in the transaction that stores the page (Task 7). Saved any earlier, a crash between the answer and the store would turn the next request into a 304, and those records would never arrive.
 - With `github_token` given, requests to `api.github.com` carry it and that host's budget is 4,000 an hour. The fetcher adds nothing else to any request.
 
@@ -489,7 +529,7 @@ async def test_200_returns_body_and_headers(): ...
 async def test_202_is_unexpected_status(): ...
 async def test_403_is_not_retried(): ...                       # handler called once
 async def test_503_then_200_retries_and_succeeds(): ...        # sleeps == [2]
-async def test_three_503s_raise_after_three_retries(): ...     # sleeps == [2, 8, 30]
+async def test_four_503s_raise_after_three_retries(): ...      # four calls, sleeps == [2, 8, 30]
 async def test_retry_after_longer_than_120s_raises_budget(): ...
 async def test_decoded_body_over_cap_raises_too_large():       # 1 KB of gzip that expands to 5 MB, max_bytes=100_000
     ...                                                        # and fewer than 300_000 decoded bytes were read
@@ -498,8 +538,10 @@ async def test_redirect_loop_is_reported(): ...
 async def test_conditional_get_sends_etag_and_returns_not_modified(db): ...
 async def test_fetcher_never_writes_http_cache(db): ...
 async def test_same_host_requests_are_spaced(): ...            # fake clock: second request waits 3.0 s
+async def test_concurrent_requests_to_one_host_do_not_start_together(): ...
+async def test_strict_client_raises_on_202(): ...
 async def test_hourly_budget_raises_instead_of_sleeping(): ... # policy budget 2 -> third call BudgetExhaustedError
-async def test_github_rate_limit_header_raises_budget(): ...
+async def test_rate_limit_zero_returns_this_answer_and_blocks_the_next(): ...
 async def test_github_token_goes_to_api_github_com_only(): ... # a request to any other host carries no Authorization header
 def test_probe_still_exports_host_throttle(): from tnl.probe import HostThrottle, USER_AGENT
 ```
@@ -528,6 +570,7 @@ def canonical_url(url: str) -> str | None
 def ids_from_url(url: str) -> list[tuple[str, str]]            # specific ids first, then ("url", canonical_url)
 def ids_from_text(text: str) -> list[tuple[str, str]]          # arXiv ids, DOIs and github.com/owner/repo found in prose
 def parse_reference(text: str) -> list[tuple[str, str]]        # what a person pastes into "Why not?"
+def expand_ids(ids: Iterable[tuple[str, str]]) -> list[tuple[str, str]]   # adds aliases: a 10.48550/arxiv.<id> DOI also gives ("arxiv", <id>)
 ```
 
 Rules: `arxiv` has no version suffix and keeps old-style ids (`hep-th/9901001`). `doi` is lower case; `10.48550/arxiv.<id>` also yields the `arxiv` id. `github` is `owner/repo` in lower case, without `.git`, a trailing slash or a path. `canonical_url` lower-cases scheme and host, drops the fragment, default ports, a trailing slash and the query keys `utm_*`, `ref`, `fbclid`, `gclid`; it returns `None` for anything that is not `http` or `https`. `ietf` is the draft name without its `-NN` revision. `gh_issue` (`owner/repo#n`) and `gh_release` (`owner/repo@tag`) lower-case the repository part. Every other scheme is the trimmed value. `ids_from_url` knows the page URL of every scheme a step 1 source produces: arXiv `abs` and `pdf`, `doi.org`, bioRxiv and medRxiv content URLs (the DOI without its `v<N>` suffix), Hugging Face `papers/<arxiv id>`, GitHub repository, issue and release URLs, Stack Exchange question URLs, Hacker News `item?id=`, IETF datatracker `doc/<name>` and Federal Register document URLs. A stored item must be findable by the address a person copies from the browser.
@@ -564,6 +607,7 @@ def test_old_style_arxiv_id(): ...                          # "hep-th/9901001v2"
 def test_canonical_url_drops_tracking_and_fragment(): ...
 def test_ids_from_text_finds_ids_inside_an_abstract(): ...  # "Code: https://github.com/a/b. See arXiv:2501.00001."
 def test_version_number_is_not_mistaken_for_an_arxiv_id(): assert ids_from_text("firmware 2024.10345 build") == []
+def test_arxiv_doi_expands_to_both_ids(): assert ("arxiv", "2611.01234") in expand_ids([("doi", "10.48550/arxiv.2611.01234")])
 def test_garbage_gives_nothing(): assert parse_reference("   ") == [] and normalize_id("doi", "not a doi") is None
 def test_non_http_url_is_rejected(): assert canonical_url("javascript:alert(1)") is None
 ```
@@ -576,8 +620,8 @@ def test_non_http_url_is_rejected(): assert canonical_url("javascript:alert(1)")
 ### Task 7: Registry, connector contract and the ingest pipeline
 
 **Files:**
-- Create: `server/src/tnl/ingest.py`, `server/src/tnl/registry.py`, `server/src/tnl/intake.py`, `server/src/tnl/connectors/__init__.py`, `server/src/tnl/connectors/base.py`, `server/src/tnl/data/sources.toml`, `server/tests/test_ingest.py`, `server/tests/test_registry.py`, `server/tests/test_intake.py`, `server/tests/connectors/__init__.py`, `server/tests/connectors/fixtures/README.md`
-- Modify: `server/src/tnl/runtime.py` (handler `source.fetch`; registry and schedule sync at start), `server/src/tnl/cli.py` (`COMMAND_MODULES` gains `tnl.intake`)
+- Create: `server/src/tnl/ingest.py`, `server/src/tnl/registry.py`, `server/src/tnl/intake.py`, `server/src/tnl/connectors/__init__.py`, `server/src/tnl/connectors/base.py`, `server/src/tnl/connectors/selftest.py`, `server/src/tnl/data/sources.toml`, `server/tests/test_ingest.py`, `server/tests/test_registry.py`, `server/tests/test_intake.py`, `server/tests/test_ingest_restart.py`, `server/tests/connectors/__init__.py`, `server/tests/connectors/fixtures/README.md`
+- Modify: `server/src/tnl/runtime.py` (handler `source.fetch`; registry sync in `build_runtime`; source schedules in `all_schedules`; orphaned runs in `Runtime.recover`), `server/src/tnl/cli.py` (`COMMAND_MODULES` gains `tnl.intake`)
 
 **Interfaces:**
 - Consumes: Tasks 1 to 6.
@@ -601,22 +645,33 @@ class RawRecord:
     evidence: Evidence | None = None                    # problem-side records
     raw: Mapping[str, Any] | None = None
 @dataclass(frozen=True)
-class StoreResult: new: int; seen_again: int; versions: int; rejected: int; item_ids: tuple[int, ...]
-def store_page(s, source: Source, records: Sequence[RawRecord], *, now: datetime,
-               job_id: int | None, new_cursor: Mapping[str, Any] | None, run_id: int | None = None,
-               validators: Sequence[tuple[str, str | None, str | None]] = ()) -> StoreResult
-
-# tnl.connectors.base
+class Rejected: reason: str; raw: Mapping[str, Any]     # a row that could not become a record
 @dataclass(frozen=True)
 class Page:
-    records: Sequence[RawRecord]; cursor: Mapping[str, Any] | None      # the whole cursor, never a part of it
+    records: Sequence[RawRecord] = ()
+    rejected: Sequence[Rejected] = ()
+    cursor: Mapping[str, Any] | None = None             # None: unchanged. Otherwise the WHOLE new cursor
+    resume: Mapping[str, Any] | None = None             # where the run goes on after this page; None on the run's last page
     available: int | None = None; warnings: tuple[str, ...] = ()
     validators: tuple[tuple[str, str | None, str | None], ...] = ()     # (url, ETag, Last-Modified) to save with this page
+@dataclass(frozen=True)
+class StoreResult: new: int; seen_again: int; versions: int; rejected: int; item_ids: tuple[int, ...]
+def store_page(s, source: Source, page: Page, *, now: datetime,
+               job_id: int | None = None, run_id: int | None = None) -> StoreResult
+def store_rejected_only(s, source: Source, page: Page, *, now: datetime, run_id: int | None = None) -> int
+def replay_rejected(s, source: Source, to_record: Callable[[Mapping[str, Any]], RawRecord], *, now: datetime) -> StoreResult
+
+# tnl.connectors.base   (re-exports Page, Rejected, RawRecord)
 class SourceError(Exception): ...          # the source answered, but not usably
+def convert_rows(rows: Iterable[Mapping[str, Any]],
+                 to_record: Callable[[Mapping[str, Any]], RawRecord]) -> tuple[list[RawRecord], list[Rejected]]
 class Connector(Protocol):
     name: str
+    snapshot: bool                         # True: no cursor; a poll that was missed cannot be made up
+    def to_record(self, raw: Mapping[str, Any]) -> RawRecord
     def pages(self, *, config: Mapping[str, Any], cursor: Mapping[str, Any] | None,
-              fetcher: Fetcher, now: datetime, settings: Settings) -> AsyncIterator[Page]: ...
+              resume: Mapping[str, Any] | None, fetcher: Fetcher, now: datetime,
+              settings: Settings) -> AsyncIterator[Page]: ...
 CONNECTORS: dict[str, Connector]
 def register(connector: Connector) -> None
 
@@ -629,135 +684,186 @@ class SourceEntry:
     hosts: tuple[str, ...] = ()                         # page hosts of this source, for "Why not?"
 def load_registry(path: Path | None = None) -> list[SourceEntry]       # packaged sources.toml (Task 10 adds outlets.txt)
 def sync_registry(s, entries: Sequence[SourceEntry], settings: Settings, *, now: datetime) -> None
+def is_runnable(source: Source) -> bool                 # state is active or trial
 
 # tnl.intake
 async def run_source(db: Database, fetcher: Fetcher, settings: Settings, source_key: str, *,
                      job: Job | None = None, ctl: JobControl | None = None,
                      clock: Callable[[], datetime] = utcnow, max_pages: int = 50) -> SourceRun
-def make_handlers(db: Database, fetcher: Fetcher, settings: Settings) -> dict[str, Handler]   # {"source.fetch": ...}
-                                                         # job payload: {"source_key": str}
-def source_schedules(s) -> list[ScheduleSpec]            # key "source:<key>", kind "source.fetch", for active and trial sources
+def make_handlers(db: Database, fetcher: Fetcher, settings: Settings) -> dict[str, Handler]
+                                                        # {"source.fetch": ...}; job payload {"source_key": str}
+def source_schedules(s) -> list[ScheduleSpec]           # key "source:<key>", kind "source.fetch", for runnable sources
+def close_orphaned_runs(s, *, now: datetime) -> int     # rows still "running" -> failed, error "interrupted"
 ```
 
-- CLI: `tnl sources sync`, `tnl sources list`, `tnl sources run KEY` (enqueues with the schedule's dedupe key `schedule:source:<key>`; a running server does the work), `tnl sources run KEY --inline` (runs in this process under the instance lock, for use while no server runs).
+- CLI: `tnl sources sync`, `tnl sources list`, `tnl sources run KEY` (enqueues with the schedule's dedupe key `schedule:source:<key>`; a running server does the work), `tnl sources run KEY --inline` (runs in this process under the instance lock, for use while no server runs), `tnl sources replay-rejected KEY`.
+
+A source keeps two positions, and the difference between them is what prevents silent loss:
+- **`cursor`: what has been read completely.** It moves only when a window, or one partition's window, has been read to its end.
+- **`resume`: where an unfinished run goes on.** It is saved with every page and cleared by the run's last page. A run that stops for any reason (a kill, a page cap, a request budget, an error on page k) continues from `resume`; it never starts its window again and can never be stuck behind a cap.
+
+**Paging rules for every connector** (the task reviewer of every connector checks these one by one):
+- **P1.** A page's `cursor` covers only what is completely read. It is always the whole cursor, with the entries of other partitions (repositories, sites, groups) copied unchanged.
+- **P2.** Every page except the run's last carries `resume`. `resume` holds everything needed to go on: the partition, the window's bounds, the position.
+- **P3.** A `resume` that does not fit the current config (a partition that is gone) is ignored and the run starts from the cursor.
+- **P4.** For a source read by date, the window ends today and the cursor never passes yesterday. So every day is read once more after it has closed, and paging by offset inside a day that is still filling can only repeat records, not lose them for good.
+- **P5.** A listing read newest first may page by offset or by "next" links: new entries push old ones down, which repeats them and skips none. A listing read oldest first, with no end bound, pages by key: the next request starts at the last record's sort value, inclusive.
+- **P6.** Boundaries are inclusive (`>=` the cursor). A record seen again costs nothing.
+- **P7.** A connector yields the page it holds before it raises an error or a deferral for the next request.
+- **P8.** In a partitioned source one partition's failure becomes a page warning; that partition's cursor entry and validators stay as they were. `BudgetExhaustedError` is never turned into a warning.
+- **P9.** A parser that does not find the list it expects (a renamed container field) raises `SourceError`; it never returns an empty list. A single row that cannot be converted becomes a `Rejected` with the whole row, through `convert_rows`; the other rows of the page are kept.
 
 **`store_page` rules** (one transaction, the caller's):
-1. Clean the record: NFC, whitespace collapsed in the title, trimmed in the body. Every id and link value goes through `normalize_id`; an invalid one is left out and named in a trace row `ingest / invalid_id`. `("url", canonical_url(record.url))` is added to the ids. An empty title or `external_id` → the record is counted in `rejected`, kept whole in `rejected_records` with the reason, and skipped; the page continues.
-2. Find the item: by any of the record's `ids` in `item_ids`; else by (`source_id`, `external_id`); else create it.
-3. If the record's ids point at two different items: use the one with the lower id, write a trace row `ingest / id_conflict` on both, merge nothing.
-4. New item: `items` row (`content_hash` = SHA-256 of title, a newline and body), `item_raw`, every id, the trace row `ingest / stored` with source key and external id. The FTS trigger indexes it.
-5. Known item: the first time this source shows it, an observation `sighting`, a trace row `ingest / seen_again` and this source's own `item_raw` row. New ids are added with `ingest / linked`. If this is the item's own source and the hash differs: an observation `version` holding the version label, hash, title and body, and a trace row `ingest / version`. **The item's own title and body are never changed.**
-6. Links are upserted. Any link whose (`dst_scheme`, `dst_value`) now matches an `item_ids` row gets `dst_item_id`, including links stored earlier.
-7. Observations are inserted; a record's `observed_at` defaults to `now`. One marked `only_on_change` is skipped when the item's latest observation of that kind from this source has the same value.
-8. A new item with `evidence`: one `demand_evidence` row with the quote word for word, its SHA-256, the URL, the URL's host as `domain`, `author_key`, `observed_at` = `published_at` or `now`, `entered_by = "system"`.
-9. `source.cursor = new_cursor` when it is not `None` (it replaces the whole cursor), and the page's `validators` are written to `http_cache`. One `items.stored` event with the source key, the count and at most 20 new item ids.
+1. Clean each record: NFC, whitespace collapsed in the title, trimmed in the body. Every id and link value goes through `normalize_id` and the ids through `expand_ids`; an invalid one is left out and named in a trace row `ingest / invalid_id`. `("url", canonical_url(record.url))` is added to the ids. A record with an empty title or `external_id` becomes a `Rejected`.
+2. Every `Rejected`, from the page or from rule 1, is stored whole in `rejected_records` with its reason, and counted.
+3. Find the item: by (`source`, `external_id`) in `item_sources`; else by any of the record's ids in `item_ids`; else create it. If these point at two different items: use the one with the lower id, write a trace row `ingest / id_conflict` on both, merge nothing.
+4. New item: the `items` row (`content_hash` = SHA-256 of title, a newline and body), its `item_sources` row (external id, raw record, `last_hash`), every id, the trace row `ingest / stored` with source key and external id. The FTS trigger indexes it.
+5. Known item, first time from this source: its own `item_sources` row (external id, raw record, `last_hash`) and a trace row `ingest / seen_again`. New ids are added with `ingest / linked`.
+6. Versions are kept per source. When a source's record hash differs from that source's `last_hash`, or a source's first record differs from the item's `content_hash`: an observation `version` holding the version label, the source, the hash, title and body; a trace row `ingest / version`; `last_hash` updated; and `items.latest_text` set to that title and body, which the FTS index reads. The same hash again writes nothing. **The item's own title and body never change.**
+7. Links are upserted. Any link whose (`dst_scheme`, `dst_value`) now matches an `item_ids` row gets `dst_item_id`, including links stored earlier.
+8. Observations are inserted; a record's `observed_at` defaults to `now`. One marked `only_on_change` is skipped when the item's latest observation of that kind from this source has the same `value_num` and the same `value`.
+9. A new item with `evidence`: one `demand_evidence` row with the quote word for word, its SHA-256, the URL, the URL's host as `domain`, `author_key`, `observed_at` = `published_at` or `now`, `entered_by = "system"`.
+10. `source.resume = page.resume` (so `None` clears it); `source.cursor = page.cursor` when it is not `None`; the page's `validators` are written to `http_cache`. One `items.stored` event with the source key, the count and at most 20 new item ids.
 
-**`run_source` rules:** it does nothing but record a run with outcome `failed` and the state as the error for a source that is not `active` or `trial`. It opens a `source_runs` row (`window_from` = the old cursor as text, `window_to` = now), emits `source.run.started`, iterates `pages`, and stores each page in its own transaction with that page's cursor. **Any** exception closes the run as `failed`, sets `last_error`, raises `consecutive_failures` and is re-raised, so the queue retries with backoff: a parser's `KeyError` is a failed run like a `SourceError`, never a run left `running`. A page whose records are all rejected raises `SourceError` before it is stored; a page with some rejected makes the outcome `partial`. `BudgetExhaustedError` closes the run as `partial` and raises `RetryLater`. Reaching `max_pages` (the source's config value, else the default) with the cursor moved closes the run as `partial` and raises `RetryLater(0, …)`, so the same job continues at once. Reaching it with no cursor movement closes the run as `failed` with an error that names the page cap: it counts in the failure streak, and a run can never loop. Page warnings make the outcome `partial` and are joined into `error`. Success resets `consecutive_failures` and sets `last_success_at`. Every close emits `source.run.finished`. At start-up `build_runtime` closes every `source_runs` row still `running` as `failed` with the error `interrupted`.
+`store_rejected_only` writes rule 2 and nothing else: no cursor, no resume, no validators. `replay_rejected` runs every unresolved rejected row of a source through the connector's current `to_record`; rows that now convert are stored by the rules above and get `resolved_at`.
 
-**Cursor rule for every connector:** a page's cursor may cover only records that the source orders at or before it. Where the order is not known, only the last page of the run carries a cursor. A parser that does not find the list it expects (a renamed container field) raises `SourceError`; it never returns an empty list.
+**`run_source` rules:**
+1. A source that is not runnable gets a run row with outcome `failed` and the error `not runnable: <state>`; nothing is called.
+2. Open a `source_runs` row (`window_from` = the old cursor as text, `window_to` = now), emit `source.run.started`, and call `pages(cursor=source.cursor, resume=source.resume, …)`.
+3. Each page is stored in its own transaction by `store_page`: records, rejected rows, cursor, resume and validators together or not at all.
+4. A page that has rows, all of them rejected (`rows > 0` and every one rejected): `store_rejected_only` in its own transaction, then `SourceError`. An empty page is not this case.
+5. After a page is stored the source's state is read again. If the owner paused it, the run closes as `partial` with the error `paused` and the job ends normally.
+6. Exceptions, in this order. `BudgetExhaustedError`: the run closes as `partial` and `RetryLater(retry_in_s, …)` is raised. **Any** other exception: the run closes as `failed`, `last_error` is set, `consecutive_failures` rises, and the exception is raised again so that the queue retries with backoff. A parser's `KeyError` is a failed run like a `SourceError`; no run is left `running`.
+7. The page cap. After `max_pages` stored pages (the source's config value, else the default) the connector is asked for one more page. If there is none, the run is complete. If there is one and the cursor or the resume moved during the run: the run closes as `partial` and `RetryLater(0, …)` is raised, so the same job goes on at once. If neither moved: the run closes as `failed` and `SourceError` is raised with an error that names the cap.
+8. Outcome of a run that ends by itself: `partial` when any page had a warning or a rejected row (the warnings are joined into `error`), else `ok`. `ok` and `partial` reset `consecutive_failures` and set `last_success_at`.
+9. Every close emits `source.run.finished`. `Runtime.recover()` calls `close_orphaned_runs`.
+10. `tnl sources run KEY --inline` calls `run_source` in a loop: a `RetryLater` of 5 seconds or less runs it again; a longer one prints when the source may be tried again and exits 0; a failure exits 1.
 
-**`sync_registry` rules:** upsert by key. The file wins for name, role, connector, config, interval and note. State, first match wins: `blocked` set → `blocked`; `needs = "key:<settings field>"` and that field empty → `needs_key`; `needs = "contact"` and no `contact_email` → `needs_contact`; `planned` set, or a connector name that is not registered → `planned`; a source the owner paused or retired keeps that state; otherwise `trial` or `active`. `state_reason` holds the blocked or planned text, or the name of the missing key. The cursor is never touched. A key that disappears from the file becomes `retired` with `state_reason = "removed from the registry file"` (its items stay) and comes back when the key returns; a source the owner retired does not.
+**`sync_registry` rules:** upsert by key. The file wins for name, role, connector, config, interval, note and hosts. `owner_state` (paused or retired, set only by the owner) is never changed by a sync. The effective `state`, first match wins: `blocked` set → `blocked`; `needs = "key:<settings field>"` and that field empty → `needs_key`; `needs = "contact"` and no `contact_email` → `needs_contact`; `planned` set, or a connector name that is not registered → `planned`; `owner_state` set → that; otherwise `trial` or `active`. `state_reason` is set for every state that is not runnable (the blocked or planned text, `connector not built`, the missing key's name, `no contact address`, `paused by the owner`) and cleared when the source becomes runnable. Neither `cursor` nor `resume` is touched. A key that disappears from the file gets the state `retired` with `state_reason = "removed from the registry file"` (its items stay) and comes back when the key returns.
 
-**`sources.toml`** holds every source of the spec's two lists, including the ones not built. Per entry: `key`, `name`, `role`, `connector`, `interval_hours`, optional `needs`, `blocked`, `planned`, `trial`, `note`, `hosts`, and a `[source.config]` table. Its 40 keys:
+**`sources.toml`** holds every source of the spec's two lists, including the ones not built. Per entry: `key`, `name`, `role`, `connector`, `interval_hours`, `hosts`, optional `needs`, `blocked`, `planned`, `trial`, `note`, and a `[source.config]` table. Every row has at least one host, the blocked and planned ones too (`openreview`: `openreview.net`). Its 40 keys:
 - To be built in this plan (13; their connector tasks fill in the config): `arxiv`, `hf_daily_papers`, `biorxiv`, `medrxiv`, `github_releases`, `ietf_drafts`, `nsf_awards`, `nih_reporter`, `github_issues`, `stackexchange`, `federal_register`, `cpsc_recalls`, `hackernews`. Until its connector is registered each shows as `planned`.
 - `blocked` (6), with the step 0 finding as text: `openreview` ("HTTP 403 without a token"), `sbir_awards` and `sbir_solicitations` ("HTTP 403"), `fcc_eas` ("HTTP 403, bot wall"), `dblp` and `eur_lex` ("HTTP 202, bot wall").
 - `planned` (14), with the reason as text: `fda_maude` ("needs a choice of device areas"), `eu_funding` ("request shape unverified, 0 records"), `arxiv_oai`, `openalex`, `crossref`, `semantic_scholar`, `pypi`, `crates_io`, `gharchive`, `zenodo`, `openfda_510k` ("arrives with the step that reads it"); `nasa_t2`, `clinicaltrials`, `grants_gov` ("answered or listed in step 0; not in the design's source lists").
 - `needs = "key:<field>"` (5): `sam_gov` (`sam_key`), `regulations_gov` (`regulations_key`), `uspto_odp` (`uspto_key`), `epo_ops` (`epo_key`), `nexar` (`nexar_key`). `needs = "contact"` (2): `crossref_polite`, `sec_edgar`.
 
+**Connector `selftest`** (for tests only; `load_registry` adds its row when the environment has `TNL_SELFTEST=1`): config `{"pages": int, "per_page": int, "sleep_s": float}`. Record n has the external id `st-<n>` and the arXiv id `9901.<n as 5 digits>`, given as a bare id on even n and as an `abs` URL on odd n. Page k carries `resume = {"page": k + 1}`; the last page carries `cursor = {"done": true}`.
+
 - [ ] **Step 1: Write the failing tests.**
 
 ```python
 # test_ingest.py
-def test_new_record_creates_item_ids_raw_trace_and_fts_row(db): ...
+def test_new_record_creates_item_source_row_ids_trace_and_fts_row(db): ...
 def test_same_record_twice_is_one_item(db): ...                     # second call: new == 0, seen_again == 0, one items row
 def test_second_source_same_arxiv_id_is_one_item(db):               # arXiv stores ("arxiv","2611.01234"); another source sends
-    ...                                                             # ids=(("arxiv","2611.01234"),) -> 1 item, 1 sighting observation,
+    ...                                                             # ids=(("arxiv","2611.01234"),) -> 1 item, 2 item_sources rows,
                                                                     # a seen_again trace naming the second source
-def test_changed_text_from_own_source_is_a_version_not_an_overwrite(db):
-    ...                                                             # items.title unchanged; one observation kind "version"
-def test_id_conflict_is_traced_and_nothing_is_merged(db): ...
-def test_dangling_link_resolves_when_its_target_arrives(db): ...
-def test_empty_title_is_rejected_and_the_page_continues(db): ...    # rejected == 1, new == 1
-def test_cursor_and_items_commit_together(db):                      # an exception after store_page inside the same write block
-    ...                                                             # -> neither the items nor the new cursor exist afterwards
-def test_evidence_row_keeps_the_quote_word_for_word(db): ...        # author_key, domain, observed_at, content_hash all set
-def test_item_raw_round_trips(db): ...
-def test_second_source_raw_record_is_kept(db): ...                  # two item_raw rows for one item
-def test_ids_are_normalised_before_lookup(db): ...                  # a DOI in upper case from a second source -> the same item
+def test_second_source_is_found_again_by_its_own_external_id(db):   # joined by DOI first; later the same external_id with a
+    ...                                                             # new URL and no DOI -> still the same item
+def test_ids_are_normalised_and_expanded_before_lookup(db):         # an upper-case DOI, and a 10.48550/arxiv DOI alone,
+    ...                                                             # each meet the item stored under the arXiv id
 def test_invalid_id_is_dropped_with_a_trace_row(db): ...
 def test_every_item_gets_a_url_id(db): ...
-def test_rejected_record_is_kept_whole(db): ...
-def test_only_on_change_observation_is_not_repeated(db): ...
+def test_changed_text_is_a_version_not_an_overwrite(db):            # items.title unchanged; one "version" observation;
+    ...                                                             # items.latest_text holds the new text
+def test_same_version_replayed_writes_nothing(db): ...
+def test_reverting_to_the_first_text_is_a_version_too(db): ...
+def test_version_from_a_second_source_is_recorded(db): ...
+def test_id_conflict_is_traced_and_nothing_is_merged(db): ...
+def test_dangling_link_resolves_when_its_target_arrives(db): ...
+def test_empty_title_is_rejected_kept_whole_and_the_page_continues(db): ...    # rejected == 1, new == 1, one rejected_records row
+def test_replay_stores_a_rejected_row_once_the_parser_can_read_it(db): ...
+def test_only_on_change_compares_number_and_value(db): ...
+def test_cursor_resume_validators_and_items_commit_together(db):    # an exception after store_page inside the same write block
+    ...                                                             # -> none of the four exists afterwards
+def test_cursor_none_leaves_the_cursor_and_resume_none_clears_resume(db): ...
 def test_new_cursor_replaces_the_whole_cursor(db): ...
-def test_validators_are_saved_with_the_page_and_roll_back_with_it(db): ...
+def test_evidence_row_keeps_the_quote_word_for_word(db): ...        # author_key, domain, observed_at, content_hash all set
+def test_raw_record_round_trips_per_source(db): ...
 
 # test_registry.py
 def test_packaged_registry_loads_with_unique_keys(): ...
-def test_every_spec_source_has_a_row(): ...                         # the 40 keys listed above are all present
+def test_every_spec_source_has_a_row_and_a_host(): ...              # the 40 keys listed above
 def test_unregistered_connector_is_planned_not_scheduled(db): ...
 def test_needs_key_without_key_is_not_scheduled(db): ...
 def test_needs_key_wins_over_planned(db): ...                       # sam_gov has no connector and no key -> needs_key
-def test_removed_key_is_retired_and_returns_with_the_key(db): ...
+def test_every_non_runnable_state_has_a_reason(db): ...
 def test_blocked_source_keeps_its_reason(db): ...
-def test_owner_pause_survives_a_sync(db): ...
-def test_sync_never_touches_a_cursor(db): ...
-def test_schedules_cover_only_active_and_trial_sources(db): ...
+def test_owner_pause_survives_a_key_being_removed_and_restored(db): ...
+def test_removed_key_is_retired_and_returns_with_the_key(db): ...
+def test_sync_never_touches_cursor_or_resume(db): ...
+def test_schedules_cover_only_runnable_sources(db): ...
+def test_source_schedules_are_part_of_all_schedules(tmp_path): ...  # events.prune and the source keys are enabled together
 
 # test_intake.py  (a fake connector registered in the test)
-async def test_run_stores_each_page_with_its_cursor(db): ...
+async def test_run_stores_each_page_with_its_cursor_resume_and_validators(db): ...
 async def test_source_error_fails_run_and_keeps_cursor(db):         # page 1 ok, page 2 raises SourceError -> outcome failed,
-    ...                                                             # cursor == page 1's cursor, consecutive_failures == 1
+    ...                                                             # cursor unchanged, resume == page 1's, consecutive_failures == 1
+async def test_next_run_continues_from_resume(db):                  # after that failure the connector is called with page 1's resume
+async def test_window_longer_than_the_page_cap_finishes_over_several_runs(db):
+    ...                                                             # 120 pages, cap 50, cursor only on the last page ->
+                                                                    # RetryLater(0) twice, then ok; every record stored once
+async def test_page_cap_without_any_movement_is_a_failed_run(db): ...   # SourceError; the error names the cap
+async def test_exactly_cap_pages_is_a_complete_run(db): ...
 async def test_zero_records_with_no_error_is_ok_and_says_zero(db): ...
-async def test_budget_exhausted_is_partial_and_deferred(db): ...
-async def test_page_cap_with_progress_is_partial_and_continues_at_once(db): ...   # raises RetryLater(0, ...)
-async def test_page_cap_without_progress_is_a_failed_run(db): ...                 # the error names the cap
-async def test_unexpected_exception_closes_the_run_as_failed(db): ...             # the connector raises KeyError
-async def test_all_records_rejected_fails_the_run_and_keeps_the_cursor(db): ...
-async def test_some_records_rejected_is_a_partial_run(db): ...
-def test_orphaned_running_rows_are_closed_at_start(tmp_path): ...
+async def test_budget_exhausted_is_partial_and_deferred_after_storing_the_page_in_hand(db): ...
+async def test_unexpected_exception_closes_the_run_as_failed(db): ...   # the connector raises KeyError
+async def test_all_rows_rejected_keeps_them_fails_the_run_and_moves_nothing(db): ...
+async def test_some_rows_rejected_is_a_partial_run(db): ...
+async def test_owner_pause_stops_the_run_at_the_next_page(db): ...
 async def test_run_on_a_blocked_source_calls_nothing(db): ...       # the fake connector fails the test if called
 async def test_five_failures_do_not_disable_the_source(db): ...     # state still "active"
 async def test_run_emits_started_and_finished_events(db): ...
+def test_orphaned_running_rows_are_closed_by_recover(tmp_path): ...
+def test_convert_rows_rejects_one_bad_row_and_keeps_the_rest(): ...
+
+# test_ingest_restart.py  (real processes, real kill; TNL_SELFTEST=1; 30 pages of 20 records, 0.1 s a page)
+def test_kill_during_ingest_stores_each_identity_once(tmp_path):
+    # start `tnl sources run selftest --inline` as in Task 4's restart test; kill it once 5 to 20 pages are stored
+    # start it again and wait for exit 0
+    # then: exactly 600 items; exactly one item for each arXiv id 9901.00000 … 9901.00599;
+    #       the first source_runs row is failed "interrupted", the second ok; resume is null; cursor == {"done": true}
 ```
 
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Verify** → pass, clean. `uv run tnl sources sync && uv run tnl sources list` prints every row with its state.
+- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Verify** → pass, clean. `uv run tnl sources sync && uv run tnl sources list` prints every row with its state and reason.
 - [ ] **Step 5: Commit.** `git commit -m "Add the source registry, the connector contract and the ingest pipeline"`
 
 ---
 
 ### Connector tasks 8 to 14: the pattern
 
-Each connector module has a pure `parse(...) -> list[RawRecord]` and a `pages(...)` that builds requests and cursors. Each task has the same steps:
+Each connector module has `to_record(raw)` for one row, a pure `parse(payload) -> tuple[list[RawRecord], list[Rejected]]` that finds the rows and passes them through `convert_rows`, and a `pages(...)` that builds requests, cursors and resume positions. Each task has the same steps:
 
-- [ ] **Capture.** One real request with `uv run tnl fetch "<url>" --out tests/connectors/fixtures/<name>`. Trim the file by hand to at most 3 records and 30 KB, keeping its structure. Add a line to `tests/connectors/fixtures/README.md`: URL, date, what was trimmed. **If a field name in the capture differs from this plan, the capture wins**; note the difference in the README. If the request fails, record the answer, set the registry row to `blocked` with that text, skip the connector, and report it.
-- [ ] **Write the failing tests:** `test_parse_fixture` (the mapped fields of the first record, checked value by value), the request-shape and cursor tests named in the task, `test_error_document_raises_source_error`, and a new case in `tests/connectors/test_privacy.py` (created in Task 8): the connector runs against a mock transport with `contact_email` and every key set to marker strings; no request contains the contact marker, and a key marker appears only on its own host.
+- [ ] **Capture.** The real requests the task names, at most three per source, each with `uv run tnl fetch "<url>" --out tests/connectors/fixtures/<name>`. Trim each file by hand to at most 3 records and 30 KB, keeping its structure. Add a line to `tests/connectors/fixtures/README.md`: URL, date, what was trimmed. **If a field name in the capture differs from this plan, the capture wins**; note the difference in the README. If a request fails: record the answer and its date in the registry row's `planned` text, skip the connector and report it. A row becomes `blocked` only for a wall as in step 0 (403, or 202 with no data) seen on two different days.
+- [ ] **Write the failing tests:** `test_parse_fixture` (the mapped fields of the first record, checked value by value), `test_missing_envelope_raises_source_error`, `test_bad_row_is_rejected_and_the_rest_are_kept`, `test_resume_continues_where_the_last_page_stopped` (for every connector that pages), the request, cursor and resume tests named in the task, and a new case in `tests/connectors/test_privacy.py` (created in Task 8): the connector runs against a mock transport with `contact_email` and every key set to marker strings; no request contains the contact marker, and a key marker appears only on its own host.
 - [ ] **Run → FAIL. Implement. Run → pass**, lint and types clean.
 - [ ] **One live run**, with no server running: `uv run tnl sources run <key> --inline`; `uv run tnl sources list` shows the counts. Write them into the commit body.
 - [ ] **Commit.**
 
-Common rules: the task imports its module in `connectors/__init__.py` so that it registers, and fills its row's `[source.config]` in `sources.toml`; `kind`, ids and links as the task's table says; `links` always include `("mentions", scheme, value)` for every id that `ids_from_text` finds in the title and body; `raw` is the source record. A first run with no cursor looks back `first_lookback_days` (config, default 7). Each row names its `hosts`.
+Common rules: the task imports its module in `connectors/__init__.py` so that it registers, and fills its row's `[source.config]` in `sources.toml`; `kind`, ids and links as the task's table says; every record has the public address of its page as `url`; `links` always include `("mentions", scheme, value)` for every id that `ids_from_text` finds in the title and body; `raw` is the source record. A first run with no cursor looks back `first_lookback_days` (config, default 7). The paging rules P1 to P9 of Task 7 hold for every connector; each task below says only how they apply.
 
 ---
 
 ### Task 8: arXiv
 
-**Files:** Create `server/src/tnl/connectors/arxiv.py`, `server/tests/connectors/test_arxiv.py`, `server/tests/connectors/test_privacy.py`, fixtures `arxiv_page.atom`, `arxiv_empty_page.atom`.
+**Files:** Create `server/src/tnl/connectors/arxiv.py`, `server/tests/connectors/test_arxiv.py`, `server/tests/connectors/test_privacy.py`, fixtures `arxiv_page.atom`, `arxiv_empty_page.atom`. Modify `server/pyproject.toml` (add `feedparser>=6.0.11`; mypy `ignore_missing_imports` for `feedparser.*`).
 
 **Request:** `GET http://export.arxiv.org/api/query?search_query=cat:A+OR+cat:B…&sortBy=submittedDate&sortOrder=descending&start=N&max_results=200`. Categories come from the config as named groups of at most 12 (`[source.config.groups]`, for example `cs_1`, `eess`, `physics`), one group after another. `start` rises by the number of entries the page held. Parsed with feedparser.
 
-**Config (proposal):** every `cs.*` and `eess.*` category listed by name, plus `physics.app-ph`, `physics.ins-det`, `physics.optics`, `cond-mat.mtrl-sci`, `cond-mat.mes-hall`, `quant-ph`, `stat.ML`. `interval_hours = 12` (arXiv announces once a day), `max_pages = 2000`: a run ends by the rule below, and this cap is only a guard.
+**Config (proposal):** every `cs.*` and `eess.*` category listed by name, plus `physics.app-ph`, `physics.ins-det`, `physics.optics`, `cond-mat.mtrl-sci`, `cond-mat.mes-hall`, `quant-ph`, `stat.ML`. `interval_hours = 12` (arXiv announces once a day).
 
 | Field | From |
 |---|---|
 | `external_id`, id `arxiv` | the entry id without the version |
 | `version` | `v<N>` from the entry id |
 | `kind` | `preprint` |
+| `url` | `https://arxiv.org/abs/<id>` |
 | `title`, `body`, `authors` | `title`, `summary`, `authors[].name` |
 | `published_at` | `published` (the first version's date) |
 | id `doi` | `arxiv_doi` when present |
 | observation `categories` | primary category and all tags |
 
-**Cursor:** `{"groups": {<group name>: <ISO time of the newest "published" stored for that group>}}`. A group's entry is written with that group's last page, so a failure in a later group does not repeat the earlier ones and no group can starve another. Each group pages until a page's oldest entry is more than **5 days** older than its cursor, or `start` reaches `totalResults`: arXiv announces papers days after their submission date, so a strict cursor would lose the late ones. A paper announced more than 5 days after its submission date would still be missed; Task 24 measures how often that happens. Storing is idempotent, so the overlap costs only requests: roughly 50 pages a run at one request every 3 seconds (an estimate; Task 24 measures it).
+**Paging** (newest first, so P5 allows offsets). The partition is the group. Cursor: `{"groups": {<group name>: <ISO time of the newest "published" stored for that group>}}`. Resume: `{"group": <name>, "start": <N>, "newest": <newest "published" seen in this group so far>}`. A group ends when a page's oldest entry is more than **5 days** older than the group's cursor, or `start` reaches `totalResults`; its last page carries the whole cursor with that group's entry set to `newest`, and a resume that names the next group. The 5 days are there because arXiv announces papers days after their submission date, so a strict cursor would lose the late ones. A paper announced more than 5 days after its submission date would still be missed: Task 24 checks that against arXiv's own announcement feed. Storing is idempotent, so the overlap costs only requests: roughly 50 pages a run at one request every 3 seconds (an estimate; Task 24 measures it).
 
 **Task tests:**
 
@@ -765,14 +871,15 @@ Common rules: the task imports its module in `connectors/__init__.py` so that it
 def test_parse_fixture(): ...
 def test_a_group_of_more_than_twelve_categories_is_a_config_error(): ...
 async def test_first_run_looks_back_seven_days(): ...
-async def test_paging_stops_five_days_past_the_cursor(): ...
+async def test_paging_stops_five_days_past_the_group_cursor(): ...
 async def test_run_after_gap_pages_back_to_cursor():          # cursor 9 days old -> pages are requested until entries
-    ...                                                       # are older than cursor - 5 days; cursor ends at the newest entry
+    ...                                                       # are older than cursor - 5 days; the group's entry ends at the newest
 async def test_empty_page_while_total_says_more_raises_source_error(): ...   # fixture arxiv_empty_page.atom
-async def test_each_group_writes_its_own_cursor_on_its_last_page(): ...
+async def test_each_group_writes_the_whole_cursor_on_its_last_page(): ...    # the other groups' entries are still in it
+async def test_every_page_but_the_last_carries_resume(): ...
+async def test_resume_continues_in_the_same_group_at_the_same_start(): ...
 async def test_failure_in_the_second_group_keeps_the_first_groups_cursor(): ...
 async def test_short_page_continues_from_start_plus_its_count(): ...
-async def test_thirty_day_gap_is_paged_to_its_end_in_one_run(): ...   # pages until older than cursor - 5 days, well past 120 pages
 def test_replaced_version_keeps_the_same_external_id(): ...   # v2 entry -> same external_id, version "v2"
 ```
 
@@ -782,24 +889,29 @@ Commit: `git commit -m "Add the arXiv connector"`
 
 ### Task 9: Hugging Face daily papers, bioRxiv and medRxiv
 
-**Files:** Create `connectors/hf_papers.py`, `connectors/biorxiv.py`, tests `test_hf_papers.py`, `test_biorxiv.py`, fixtures `hf_daily.json`, `biorxiv_page.json`, `biorxiv_error.json`, `biorxiv_empty_day.json`.
+**Files:** Create `connectors/hf_papers.py`, `connectors/biorxiv.py`, tests `test_hf_papers.py`, `test_biorxiv.py`, fixtures `hf_daily.json`, `hf_daily_undated.json`, `biorxiv_page.json`, `biorxiv_error.json`, `biorxiv_empty_day.json`.
 
-**Hugging Face.** `GET https://huggingface.co/api/daily_papers?date=YYYY-MM-DD`. The `date` parameter was not probed: the capture step requests yesterday's date and checks that the answer differs from the undated one. If it does not, the connector reads the undated listing only and the registry note says "snapshot source, no backfill". Fields: `paper.id` → `external_id` and id `arxiv`; `paper.title`, `paper.summary`; `publishedAt`; observation `upvotes` from `paper.upvotes`. `kind = "preprint"`. Cursor `{"date": <last date read>}`; a run reads every date from the cursor's date to today, oldest first, one page per date. `interval_hours = 6`. This source failed once in two probe runs; the fetcher's retries cover that.
+**Hugging Face.** `GET https://huggingface.co/api/daily_papers?date=YYYY-MM-DD`. The `date` parameter was not probed: the capture requests yesterday's date and the undated listing and checks that the two differ. Fields: `paper.id` → `external_id` and id `arxiv`; `url` = `https://huggingface.co/papers/<id>`; `paper.title`, `paper.summary`; `publishedAt`; observation `upvotes` from `paper.upvotes` with `only_on_change`. `kind = "preprint"`. `interval_hours = 6`. This source failed once in two probe runs; the fetcher's retries cover that.
+- *Dated mode:* one page per date, oldest first, from the cursor's date minus **3 days** to today (a listing still receives papers after its day). Each page carries the cursor `{"date": <that date, at most yesterday>}` and a resume naming the next date.
+- *Snapshot mode*, if the capture shows that `date` is ignored: the undated listing only, no cursor, `snapshot = True`, and the registry note says "snapshot source, no backfill".
 
-**bioRxiv and medRxiv.** One connector, two registry rows (`server = "biorxiv"` or `"medrxiv"`). `GET https://api.biorxiv.org/details/{server}/{from}/{to}/{offset}` with **both dates as `YYYY-MM-DD`**: the short interval form answers HTTP 200 with an error text (step 0). The offset rises by the page's record count until `messages[0].total` is reached. Fields: `doi` → `external_id` and id `doi`; `version`; `title`, `abstract`, `authors` (split on `;`), `date` → `published_at`; observation `category`; a `published` value other than `NA` → link `("published_as", "doi", value)`. `kind = "preprint"`. Cursor `{"date": <day>}`, carried by the last page of the window only; the window is the cursor's day minus one to today. `interval_hours = 12`.
+**bioRxiv and medRxiv.** One connector, two registry rows (`server = "biorxiv"` or `"medrxiv"`). `GET https://api.biorxiv.org/details/{server}/{from}/{to}/{offset}` with **both dates as `YYYY-MM-DD`**: the short interval form answers HTTP 200 with an error text (step 0). The offset rises by the page's record count until `messages[0].total` is reached. Fields: `doi` → `external_id` and id `doi`; `url` = `https://www.biorxiv.org/content/<doi>v<version>` (the server's host); `version`; `title`, `abstract`, `authors` (split on `;`), `date` → `published_at`; observation `category`; a `published` value other than `NA` → link `("published_as", "doi", value)`. `kind = "preprint"`. `interval_hours = 12`. Paging by P4: the window is the cursor's day to today; every page but the last carries the resume `{"from", "to", "offset"}`; the last page carries the cursor `{"date": <yesterday>}`.
 
 **Task tests:**
 
 ```python
 def test_parse_hf_fixture(): ...
-async def test_hf_reads_each_missing_day_once(): ...
+async def test_hf_rereads_three_days_before_its_cursor(): ...
+async def test_hf_cursor_never_passes_yesterday(): ...
+async def test_hf_snapshot_mode_has_no_cursor(): ...
 def test_parse_biorxiv_fixture(): ...
 async def test_biorxiv_always_sends_two_full_dates(): ...                 # the request path matches /\d{4}-\d{2}-\d{2}/\d{4}-\d{2}-\d{2}/\d+$
 async def test_biorxiv_error_text_with_http_200_raises_source_error(): ...  # fixture biorxiv_error.json
-async def test_biorxiv_empty_day_is_ok_with_zero_records(): ...           # fixture biorxiv_empty_day.json: the capture step
+async def test_biorxiv_empty_day_is_ok_with_zero_records(): ...           # fixture biorxiv_empty_day.json: the capture
                                                                           # requests one past Sunday to record that wording
 async def test_biorxiv_pages_until_total(): ...
-async def test_biorxiv_cursor_is_only_on_the_last_page(): ...             # a failure on page 2 leaves the old cursor
+async def test_biorxiv_cursor_is_only_on_the_last_page_and_is_yesterday(): ...
+async def test_biorxiv_resume_continues_the_same_window_at_its_offset(): ...
 def test_published_doi_becomes_a_link(): ...
 ```
 
@@ -811,7 +923,7 @@ Commit: `git commit -m "Add the Hugging Face daily papers and bioRxiv connectors
 
 **Files:**
 - Create: `server/src/tnl/scrapers/__init__.py`, `base.py`, `extraction.py`, `rss_scraper.py`, `html_scraper.py`, `seed.py` (from `Backend/app/scrapers/*` and `Backend/app/core/seed.py`, the database part of `seed.py` left out); `server/src/tnl/connectors/scraper.py`; `server/src/tnl/data/outlets.txt`; `server/tests/scrapers/__init__.py`, `conftest.py`, `test_extraction.py`, `test_rss_scraper.py`, `test_html_scraper.py`, `test_scraper_registry.py`, `test_seed.py`, `fixtures/*` (the ten files of `Backend/tests/fixtures/` and a copy of `Backend/thenewlayer_sources.txt` as `legacy_sources.txt`); `server/tests/connectors/test_scraper_connector.py`
-- Modify: `server/pyproject.toml` (add `feedparser>=6.0.11`, `beautifulsoup4>=4.12`; mypy overrides), `server/src/tnl/registry.py` (`load_registry` also reads `outlets.txt`)
+- Modify: `server/pyproject.toml` (add `beautifulsoup4>=4.12`; mypy overrides for the three ported modules; `feedparser` came with Task 8), `server/src/tnl/registry.py` (`load_registry` also reads `outlets.txt`)
 
 **Interfaces:**
 - Produces: `tnl.scrapers.get_scraper(source, *, client: httpx.AsyncClient | None = None) -> BaseScraper`, `ScrapedArticle`, `tnl.scrapers.extraction` (its `html_to_text` is used by Task 13), `tnl.scrapers.seed.parse_seed_line`, `load_seed_sources(path: Path) -> list[dict[str, Any]]` (the path is required); connector `scraper`.
@@ -822,11 +934,11 @@ Commit: `git commit -m "Add the Hugging Face daily papers and bioRxiv connectors
 - Both `DEFAULT_HEADERS` are replaced by `{"User-Agent": "tnl/0.1"}`: the old RSS header named the project and its repository.
 - `get_scraper` raises `ValueError("playwright scraper is not part of this build")` for `playwright`.
 - Test files change only at the top: imports (`app.scrapers` → `tnl.scrapers`, `tests.conftest` → `tests.scrapers.conftest`, `app.core.seed` → `tnl.scrapers.seed`); `conftest.py` loses its `sys.path` and environment lines, which served the old layout; `test_seed.py` defines `SEED_FILE = FIXTURES_DIR / "legacy_sources.txt"` and `load_seed_sources = functools.partial(seed.load_seed_sources, SEED_FILE)`. **No assertion changes its meaning**: below the top of each file only the formatter and the automatic fixes touch it. `test_playwright_method` skips itself, as it does today.
-- mypy: `feedparser.*` gets `ignore_missing_imports`; `tnl.scrapers.extraction`, `rss_scraper` and `html_scraper` get `disallow_untyped_defs = false`, `disallow_untyped_calls = false`, `disallow_incomplete_defs = false`, `warn_return_any = false`. Cleaning their types is not this step's work.
+- mypy: `tnl.scrapers.extraction`, `rss_scraper` and `html_scraper` get `disallow_untyped_defs = false`, `disallow_untyped_calls = false`, `disallow_incomplete_defs = false`, `warn_return_any = false`. Cleaning their types is not this step's work.
 
 **`outlets.txt`** uses the legacy pipe format and holds the attention panel (proposal, all `rss`, rows copied from the legacy file): Ars Technica, The Verge, TechCrunch, WIRED, The Register, MIT Technology Review, IEEE Spectrum, Hackaday, VentureBeat, Tom's Hardware, CNX Software, Quanta Magazine. `load_registry` turns each row into a `SourceEntry` with `role = "attention"`, `connector = "scraper"`, key `outlet_<slug>` (the name in lower case, other characters as `_`), and `fetch_full_content = false` in its config.
 
-**Connector `scraper`:** builds a source object from the row's config, gets the scraper from `get_scraper(source, client=fetcher.client)`, so requests are throttled and capped, and maps each `ScrapedArticle` to a `RawRecord`: `external_id` = canonical URL, `kind = "article"`, id `url`, title, `content` as body, author, `published_at`. A snapshot source: no cursor. A scraper's `ValueError` and any `httpx.HTTPError` become `SourceError`. Known limit, stated in the module: these requests go through `fetcher.client`, so they are throttled and capped by raw size, but they do not get the fetcher's retries or its rule that only HTTP 200 is success.
+**Connector `scraper`:** builds a source object from the row's config, gets the scraper from `get_scraper(source, client=fetcher.strict_client)`, so requests are throttled, capped and refused unless they answer HTTP 200, and maps each `ScrapedArticle` to a `RawRecord`: `external_id` = canonical URL, `kind = "article"`, id `url`, title, `content` as body, author, `published_at`. A snapshot source: no cursor. A scraper's `ValueError` and any `httpx.HTTPError` become `SourceError`. A feed that yields no article at all is a `SourceError` as well: an outlet's feed is never honestly empty, and a bot wall can answer with an empty one. `snapshot = True`. Known limit, stated in the module: these requests are capped by raw size and do not get the fetcher's retries.
 
 - [ ] **Step 1: Copy the tests and fixtures, fix the imports, run.** `uv run pytest tests/scrapers -v` → FAIL (package missing).
 - [ ] **Step 2: Port the modules.** Run → **104 passed, 1 skipped** (50 + 21 + 14 + 5 + 14, and the Playwright registry test skipped).
@@ -837,7 +949,7 @@ def test_no_request_names_the_project():                   # every request of bo
 async def test_scraper_uses_a_given_client_and_leaves_it_open(): ...
 async def test_scraper_connector_maps_articles_to_records(): ... # fixture rss_full.xml -> 2 records, ids contain ("url", ...)
 async def test_article_mentioning_an_arxiv_id_gets_a_link(): ...
-async def test_scraper_errors_become_source_errors(): ...   # a malformed feed, and HTTP 500
+async def test_scraper_errors_become_source_errors(): ...   # a malformed feed, HTTP 500, HTTP 202, a valid feed with no entries
 def test_outlets_file_has_twelve_rss_rows_with_feed_urls(): ...
 def test_outlet_sources_have_role_attention(): ...
 ```
@@ -851,12 +963,12 @@ def test_outlet_sources_have_role_attention(): ...
 
 **Files:** Create `connectors/github.py` (two connectors, `github_releases` and `github_issues`), `tests/connectors/test_github.py`, fixtures `github_releases.json`, `github_issues.json`.
 
-Both read a `repos` list from the config and keep a cursor per repository: `{"repos": {"owner/repo": <ISO time>}}`. One `Page` is yielded per repository; its cursor is the whole dictionary with that repository's entry updated. Within a repository the connector follows the `Link: rel="next"` header until an entry is older than the repository's cursor, so a busy repository after a long gap is read to its end. A repository that answers 404 or 410 becomes a page warning that names it; the others continue. Anonymous use is 60 requests an hour for both sources together; the fetcher's budget is 50. `interval_hours = 6`.
+Both read a `repos` list from the config. The partition is the repository. Cursor: `{"repos": {"owner/repo": <ISO time>}}`. Resume: `{"repo": <name>, "next": <the "next" link, or null to start that repository>, "newest": <newest time seen in it so far>}`. **One `Page` per HTTP answer.** Listings are newest first, so P5 allows following the `Link: rel="next"` header. A repository ends when a whole page is older than its cursor, or there is no next link; that page carries the whole cursor with this repository's entry set to `newest`, and a resume naming the next repository. Entries at or after the cursor are yielded (P6). A repository that answers 404 or 410 becomes a page warning that names it (P8); the others continue. Anonymous use is 60 requests an hour for both sources together; the fetcher's budget is 50, and a run that meets it goes on from its resume when the budget opens. `interval_hours = 6`.
 
-**Releases.** `GET https://api.github.com/repos/{repo}/releases?per_page=100`, the first page with `conditional=True`; its validators go into the `Page`. Drafts are skipped. `external_id` and id `gh_release` = `owner/repo@tag_name`; `kind = "release"`; `name` or `tag_name` as title; `body`; `published_at`; link `("release_of", "github", "owner/repo")`; observation `prerelease` when true. Only releases newer than the repository's cursor are yielded.
+**Releases.** `GET https://api.github.com/repos/{repo}/releases?per_page=100`. The first request of a repository is sent with `conditional=True`, but only when no resume is pending for that repository; its validators go into the `Page`. A 304 ends that repository with no records. A 304 says only that the first page is unchanged: a new release always appears there, and an edit to a release further down is not seen. That limit is stated in the module. Drafts are skipped. `external_id` and id `gh_release` = `owner/repo@tag_name`; `kind = "release"`; `url` = `html_url`; `name` or `tag_name` as title; `body`; `published_at`; link `("release_of", "github", "owner/repo")`; observation `prerelease` when true.
 Proposal: `espressif/esp-idf`, `zephyrproject-rtos/zephyr`, `raspberrypi/pico-sdk`, `nrfconnect/sdk-nrf`, `apache/nuttx`, `tensorflow/tflite-micro`, `ARM-software/CMSIS-NN`, `microsoft/onnxruntime`, `ggml-org/llama.cpp`, `apache/tvm`, `pytorch/executorch`, `micropython/micropython`, `RIOT-OS/RIOT`, `lvgl/lvgl`, `embassy-rs/embassy`.
 
-**Issues.** `GET https://api.github.com/repos/{repo}/issues?state=all&sort=created&direction=desc&since=<cursor>&per_page=100`. Entries with a `pull_request` key are skipped. `external_id` and id `gh_issue` = `owner/repo#number`; `kind = "issue"`; `title`; `body` cut at 20,000 characters; `created_at` → `published_at`; observations `comments` and `reactions_plus_one`; link `("about", "github", "owner/repo")`; `evidence = Evidence(quote = title + two newlines + the first 1,000 characters of the body, author_key = "github:" + user.login)`. Role `problem`.
+**Issues.** `GET https://api.github.com/repos/{repo}/issues?state=all&sort=created&direction=desc&since=<cursor>&per_page=100`. Entries with a `pull_request` key are skipped. `external_id` and id `gh_issue` = `owner/repo#number`; `kind = "issue"`; `url` = `html_url`; `title`; `body` cut at 20,000 characters; `created_at` → `published_at`; observations `comments` and `reactions_plus_one` with `only_on_change`; link `("about", "github", "owner/repo")`; `evidence = Evidence(quote = title + two newlines + the first 1,000 characters of the body, author_key = "github:" + user.login)`. Role `problem`.
 Proposal: `zephyrproject-rtos/zephyr`, `espressif/esp-idf`, `raspberrypi/pico-sdk`, `tensorflow/tflite-micro`, `pytorch/executorch`, `ggml-org/llama.cpp`, `micropython/micropython`, `apache/nuttx`, `embassy-rs/embassy`, `lvgl/lvgl`, `RIOT-OS/RIOT`, `microsoft/onnxruntime`.
 
 **Task tests:**
@@ -864,17 +976,20 @@ Proposal: `zephyrproject-rtos/zephyr`, `espressif/esp-idf`, `raspberrypi/pico-sd
 ```python
 def test_parse_releases_fixture(): ...
 def test_drafts_are_skipped(): ...
-async def test_releases_use_conditional_requests(): ...            # second run sends If-None-Match; 304 -> zero records, run ok
+async def test_first_request_is_conditional_and_304_ends_the_repository(): ...
+async def test_no_conditional_request_while_a_resume_is_pending(): ...
+async def test_etag_is_saved_only_with_the_stored_page(db): ...    # the store fails -> the next request sends no If-None-Match
 def test_parse_issues_fixture(): ...
 def test_pull_requests_are_not_issues(): ...
 def test_issue_evidence_quote_is_verbatim_and_has_an_author_key(): ...
 async def test_issues_send_since_from_the_repo_cursor(): ...
-async def test_missing_repo_is_a_warning_and_the_rest_continue(): ...   # 404 for one repo -> warning names it, others yield
-async def test_cursor_moves_per_repository(): ...
+async def test_next_link_is_followed_until_a_whole_page_is_older(): ...   # 250 new entries -> three requests, all yielded
+async def test_entry_at_exactly_the_cursor_time_is_yielded(): ...
 async def test_page_cursor_keeps_the_other_repositories(): ...
-async def test_next_link_is_followed_until_the_cursor(): ...       # 100 new entries and a next link -> two requests, all yielded
-async def test_etag_is_saved_only_with_the_stored_page(db): ...    # the store fails -> the next request sends no If-None-Match
-async def test_rate_limit_header_stops_the_run_as_partial(): ...
+async def test_budget_stop_resumes_at_the_saved_next_link(): ...     # BudgetExhaustedError after page 2 -> the next run's
+                                                                     # first request is page 3 of the same repository
+async def test_missing_repo_is_a_warning_and_the_rest_continue(): ...   # 404 for one repo -> its cursor entry unchanged
+async def test_rate_limit_zero_stores_this_page_then_defers(): ...
 ```
 
 Commit: `git commit -m "Add GitHub release and issue connectors"`
@@ -887,20 +1002,34 @@ Commit: `git commit -m "Add GitHub release and issue connectors"`
 
 | | IETF drafts | NSF awards | NIH RePORTER |
 |---|---|---|---|
-| Request | `GET https://datatracker.ietf.org/api/v1/doc/document/?type=draft&time__gte=<ISO>&order_by=time&limit=100&offset=N&format=json` | `GET http://api.nsf.gov/services/v1/awards.json?dateStart=MM/DD/YYYY&dateEnd=MM/DD/YYYY&offset=N&rpp=25&printFields=id,title,abstractText,date,startDate,fundProgramName,awardeeName,estimatedTotalAmt` | `POST https://api.reporter.nih.gov/v2/projects/search` with `{"criteria": {"date_added": {"from_date": D, "to_date": D}}, "offset": N, "limit": 500, "sort_field": "date_added", "sort_order": "asc"}` |
-| Records in | `objects`; more pages while `meta.next` is set | `response.award`; `offset` starts at 1 | `results`; total in `meta.total` |
+| Request | `GET https://datatracker.ietf.org/api/v1/doc/document/?type=draft&time__gte=<ISO>&order_by=time&limit=100&format=json` | `GET http://api.nsf.gov/services/v1/awards.json?dateStart=MM/DD/YYYY&dateEnd=MM/DD/YYYY&offset=N&rpp=25&printFields=id,title,abstractText,date,startDate,fundProgramName,awardeeName,estimatedTotalAmt` | `POST https://api.reporter.nih.gov/v2/projects/search` with `{"criteria": {"date_added": {"from_date": D, "to_date": D}}, "offset": N, "limit": 500, "sort_field": "date_added", "sort_order": "asc"}` |
+| Records in | `objects` | `response.award`; `offset` starts at 1 | `results`; total in `meta.total` |
 | `external_id`, id | `name` without revision, `ietf` | `id`, `nsf_award` | `appl_id`, `nih_appl` |
 | `kind` | `draft` | `award` | `award` |
+| `url` | `https://datatracker.ietf.org/doc/<name>/` | `https://www.nsf.gov/awardsearch/showAward?AWD_ID=<id>` | `https://reporter.nih.gov/project-details/<appl_id>` |
 | Text | `title`, `abstract` | `title`, `abstractText` | `project_title`, `abstract_text` |
 | `published_at` | `time` | `date` | `date_added` |
 | Other | `version` = `rev` | observations `program` (`fundProgramName`), `amount` | observations `activity_code`, `amount` (`award_amount`) |
-| Cursor and overlap | `{"time": …}`, 1 hour | `{"date": …}`, 7 days | `{"date": …}`, 7 days |
-| Cursor carried by | every page (ordered by time) | the last page only (order not stated) | every page (sorted ascending) |
+| Paging | P5, by key: oldest first with no end bound. The next request's `time__gte` is the last record's `time`. If every record of a full page has the same `time`, the next request keeps that time and adds `offset` | P4: window from the cursor's day minus 7 to today, by offset | P4: window from the cursor's day minus 7 to today, by offset |
+| Cursor | `{"time": <last record's time>}` on every page; the first request of a run starts 1 hour before it | `{"date": <yesterday>}` on the last page only | `{"date": <yesterday>}` on the last page only |
+| Resume | none needed: the cursor is the position | `{"from", "to", "offset"}` | `{"from", "to", "offset"}` |
 | Interval | 12 h | 24 h | 24 h |
 
-The filter parameters (`time__gte`, `dateStart`, `date_added`) were not probed: the capture step requests a three-day window and checks that every record's date lies inside it. A filter that is ignored makes the connector `blocked` with that finding, not a full crawl.
+The filter parameters (`time__gte`, `dateStart`, `date_added`) were not probed: the capture requests a three-day window and checks that every record's date lies inside it. A filter that is ignored puts the finding in the row's `planned` text; it does not become a full crawl.
 
-**Task tests** (per connector): `test_parse_fixture`; `test_request_carries_the_cursor_window`; `test_pages_until_exhausted`; `test_error_document_raises_source_error`. Plus `test_ietf_revision_is_a_version_of_the_same_item`, `test_nsf_offset_starts_at_one`, `test_nih_activity_code_is_kept` (R43 and R44 are the SBIR codes Task 25 needs).
+**Task tests** (per connector): `test_parse_fixture`; `test_request_carries_the_cursor_window`; `test_pages_until_exhausted`; `test_error_document_raises_source_error`. Plus:
+
+```python
+def test_ietf_revision_is_a_version_of_the_same_item(): ...
+async def test_ietf_next_request_starts_at_the_last_time_inclusive(): ...
+async def test_ietf_full_page_of_one_timestamp_uses_an_offset(): ...
+def test_nsf_offset_starts_at_one(): ...
+async def test_nsf_cursor_is_yesterday_and_only_on_the_last_page(): ...
+async def test_nsf_resume_continues_the_same_window_at_its_offset(): ...
+async def test_nih_resume_continues_the_same_window_at_its_offset(): ...
+def test_nih_activity_code_is_kept(): ...        # R43 and R44 are the SBIR codes Task 25 needs
+def test_every_record_has_a_public_url(): ...    # parametrised over the three fixtures; ids_from_url gives the id back
+```
 
 Commit: `git commit -m "Add IETF, NSF and NIH connectors"`
 
@@ -910,21 +1039,24 @@ Commit: `git commit -m "Add IETF, NSF and NIH connectors"`
 
 **Files:** Create `connectors/stackexchange.py`, `connectors/federal_register.py`, `connectors/cpsc.py`, tests and fixtures (`se_page.json`, `se_backoff.json`, `fr_page.json`, `cpsc_page.json`).
 
-**Stack Exchange** (role `problem`, 6 h). `GET https://api.stackexchange.com/2.3/questions?site={site}&order=asc&sort=creation&fromdate={epoch}&pagesize=100&page=N&filter=withbody`. Sites from the config (proposal: `electronics`, `robotics`, `iot`, `arduino`, `raspberrypi`, `engineering`, `dsp`, `3dprinting`), a cursor per site (every page carries the whole dictionary; the order is ascending, so each page may move its site's entry), one site's failure a warning. `external_id` and id `se` = `site:question_id`; `kind = "question"`; `title` with HTML entities decoded; `body` through `extraction.html_to_text`; `creation_date` → `published_at`; observations `score`, `views`, `answers`; `evidence` with the title and the first 1,000 characters of the text and `author_key = "se:<site>:<owner.user_id>"`. A `backoff` field in the answer raises `BudgetExhaustedError` for that many seconds; `quota_remaining` of 5 or less ends the run as partial. Anonymous quota is 300 requests a day; the fetcher's budget of 12 an hour stays under it. With `stackexchange_key` set, the key is sent.
+**Stack Exchange** (role `problem`, 6 h). `GET https://api.stackexchange.com/2.3/questions?site={site}&order=asc&sort=creation&fromdate={epoch}&pagesize=100&page=1&filter=withbody`. Sites from the config (proposal: `electronics`, `robotics`, `iot`, `arduino`, `raspberrypi`, `engineering`, `dsp`, `3dprinting`). The partition is the site; cursor `{"sites": {<site>: <epoch of the last question read>}}`. Paging by key (P5): every page moves its site's entry to the last question's `creation_date`, and the next request starts there, inclusive; a full page of one second uses `page=2`. One site's failure is a warning (P8). `external_id` and id `se` = `site:question_id`; `kind = "question"`; `url` = `link`; `title` with HTML entities decoded; `body` through `extraction.html_to_text`; `creation_date` → `published_at`; observations `score`, `views`, `answers` with `only_on_change`; `evidence` with the title and the first 1,000 characters of the text and `author_key = "se:<site>:<owner.user_id>"`. An answer that carries `backoff`, or `quota_remaining` of 5 or less, is yielded as a page first (P7); then `BudgetExhaustedError` is raised, for the `backoff` seconds or until the next UTC midnight. Anonymous quota is 300 requests a day; the fetcher's budget of 12 an hour stays under it. With `stackexchange_key` set, the key is sent.
 
-**Federal Register** (role `problem`, 24 h). `GET https://www.federalregister.gov/api/v1/documents.json?conditions[type][]=RULE&conditions[type][]=PRORULE&conditions[publication_date][gte]=YYYY-MM-DD&order=oldest&per_page=100&page=N`. More pages while `next_page_url` is set. `external_id` and id `fr` = `document_number`; `kind` = `rule` or `proposed_rule`; `title`, `abstract`; `publication_date`; observations `effective_on` and `comments_close_on` (the date as `value`) and `agencies`. No evidence row: a rule is a trigger, not a statement of need. Cursor `{"date": …}`, overlap 2 days.
+**Federal Register** (role `problem`, 24 h). `GET https://www.federalregister.gov/api/v1/documents.json?conditions[type][]=RULE&conditions[type][]=PRORULE&conditions[publication_date][gte]=YYYY-MM-DD&order=oldest&per_page=100&page=N`. More pages while `next_page_url` is set. `external_id` and id `fr` = `document_number`; `kind` = `rule` or `proposed_rule`; `url` = `html_url`; `title`, `abstract`; `publication_date`; observations `effective_on` and `comments_close_on` (the date as `value`) and `agencies`. No evidence row: a rule is a trigger, not a statement of need. Paging by P4: the window starts at the cursor's day; resume `{"from", "page"}`; the last page carries the cursor `{"date": <yesterday>}`.
 
-**CPSC recalls** (role `problem`, 24 h). `GET https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallDateStart=YYYY-MM-DD`. The answer is one list. `external_id` and id `cpsc` = `RecallID`; `kind = "recall"`; `Title`; body = `Description`, then hazard and injury names; `RecallDate`; `URL`; `evidence` with the first hazard text and `author_key = "cpsc"`. Cursor `{"date": …}`, overlap 14 days.
+**CPSC recalls** (role `problem`, 24 h). `GET https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallDateStart=YYYY-MM-DD`. The answer is one list, so one page. `external_id` and id `cpsc` = `RecallID`; `kind = "recall"`; `url` = `URL`; `Title`; body = `Description`, then hazard and injury names; `RecallDate`; `evidence` with the first hazard text and `author_key = "cpsc"`. The request starts 14 days before the cursor; the page carries the cursor `{"date": <yesterday>}`.
 
 **Task tests:** per connector `test_parse_fixture`, `test_request_carries_the_cursor`, `test_error_document_raises_source_error`. Plus:
 
 ```python
 def test_se_title_entities_are_decoded(): ...                    # "Why doesn&#39;t ..." -> "Why doesn't ..."
-async def test_se_backoff_field_stops_the_run(): ...             # fixture se_backoff.json
-async def test_se_low_quota_ends_the_run_as_partial(): ...
-async def test_se_one_bad_site_is_a_warning(): ...
+async def test_se_next_request_starts_at_the_last_question_inclusive(): ...
+async def test_se_backoff_page_is_yielded_before_the_deferral(): ...     # fixture se_backoff.json: its records are stored
+async def test_se_low_quota_defers_until_midnight_after_yielding(): ...
+async def test_se_one_bad_site_is_a_warning_and_keeps_its_cursor(): ...
+async def test_se_budget_error_is_not_turned_into_a_warning(): ...
 def test_fr_dates_become_observations(): ...
 def test_fr_rule_has_no_evidence_row(): ...
+async def test_fr_resume_continues_the_same_window_at_its_page(): ...
 def test_cpsc_evidence_is_the_hazard_text(): ...
 def test_every_problem_record_with_evidence_has_quote_author_and_url():   # parametrised over the issue, question and recall fixtures
 ```
@@ -935,18 +1067,27 @@ Commit: `git commit -m "Add Stack Exchange, Federal Register and CPSC connectors
 
 ### Task 14: Hacker News
 
-**Files:** Create `connectors/hackernews.py`, `tests/connectors/test_hackernews.py`, fixture `hn_front_page.json`.
+**Files:** Create `connectors/hackernews.py`, `tests/connectors/test_hackernews.py`, fixture `hn_front_page.json` (and `hn_item.json` if the fallback is used).
 
-Role `attention`, snapshot, `interval_hours = 1`. `GET https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=100`. This endpoint was not probed. If the capture fails, use the probed one: `GET https://hacker-news.firebaseio.com/v0/topstories.json`, then `/v0/item/{id}.json` for the first 60 ids; record which was used in the fixture README.
+Role `attention`, `snapshot = True`, `interval_hours = 1`. `GET https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=100`. This endpoint was not probed. If its capture fails, use the probed one and record that in the fixture README: `GET https://hacker-news.firebaseio.com/v0/topstories.json`, then `/v0/item/{id}.json` for the first 60 ids.
 
-`external_id` and id `hn` = `objectID`; `kind = "story"`; `title`; body = `story_text` or empty; `created_at_i` → `published_at`; observations `points` and `comments` with `only_on_change=True`; for a story with a `url`: link `("discusses", scheme, value)` for each id of `ids_from_url(url)`.
+| Field | Algolia | Firebase fallback |
+|---|---|---|
+| `external_id`, id `hn` | `objectID` | `id` |
+| `title`, body | `title`, `story_text` | `title`, `text` |
+| `published_at` | `created_at_i` | `time` |
+| the story's target | `url` | `url` |
+| observations (`only_on_change`) | `points`, `num_comments` as `comments` | `score` as `points`, `descendants` as `comments` |
+
+`kind = "story"`. The record's own `url` is `https://news.ycombinator.com/item?id=<id>`. For a story with a target: link `("discusses", scheme, value)` for each id of `ids_from_url(target)`.
 
 **Task tests:**
 
 ```python
 def test_parse_fixture(): ...
-def test_story_about_an_arxiv_paper_links_to_it(): ...           # url https://arxiv.org/abs/2611.01234 -> ("discusses","arxiv","2611.01234")
-def test_text_post_without_url_has_no_link(): ...
+def test_story_about_an_arxiv_paper_links_to_it(): ...           # target https://arxiv.org/abs/2611.01234 -> ("discusses","arxiv","2611.01234")
+def test_text_post_without_target_has_no_link(): ...
+def test_record_url_is_the_hn_item_page(): ...
 async def test_points_are_recorded_once_per_change(db): ...      # two runs, same points -> one observation; changed -> two
 async def test_link_resolves_to_an_already_stored_item(db): ...
 ```
@@ -961,7 +1102,7 @@ Commit: `git commit -m "Add the Hacker News attention connector"`
 
 **Files:**
 - Create: `server/src/tnl/embed.py`, `server/tests/test_embed.py`
-- Modify: `server/src/tnl/smoke.py` (import `model_cache_dir`, `EMBED_MODEL`, `EMBED_DIM` from `tnl.embed`; keep the names importable from `tnl.smoke`), `server/src/tnl/runtime.py` (`Runtime.embedder`, handler `embed.missing`, schedule `embed.missing` every 600 s, `rebuild_vec_index` at start), `server/src/tnl/intake.py` (a run with new items enqueues `embed.missing` with the schedule's dedupe key, `schedule:embed.missing`, so only one such job is ever active)
+- Modify: `server/src/tnl/smoke.py` (import `model_cache_dir`, `EMBED_MODEL`, `EMBED_DIM` from `tnl.embed`; keep the names importable from `tnl.smoke`), `server/src/tnl/runtime.py` (`Runtime.embedder`, handler `embed.missing`, schedule `embed.missing` every 600 s added to `all_schedules`, `rebuild_vec_index` at start), `server/src/tnl/intake.py` (a run with new items enqueues `embed.missing` with the schedule's dedupe key, `schedule:embed.missing`, so only one such job is ever active)
 
 **Interfaces:**
 - Produces:
@@ -984,7 +1125,7 @@ def rebuild_vec_index(db: Database) -> int     # creates item_vec if absent, add
 def make_handlers(db: Database, embedder: Embedder) -> dict[str, Handler]    # {"embed.missing": ...}
 ```
 
-Rules: what is embedded is the item's own title and abstract, never a model's summary. Items of sources with role `technology` or `problem` are embedded; `attention` items are not. An item is "missing" when no `embeddings` row exists for it and the embedder's model: there is no "embedded" flag that could be wrong. Each batch is one transaction: `embeddings` rows, `item_vec` rows when `db.vec_available`, and a trace row `embed / embedded` per item. A batch that raises is embedded again one item at a time: an item that still fails gets a trace row `embed / failed` and stays missing, and the others are stored, so one bad item cannot hold back the rest. The handler runs `embed_missing` in a thread, emits `embed.progress`, raises when every item of the run failed (the model itself is broken), and raises `RetryLater(0, …)` while items remain and the run embedded at least one. Queries use FastEmbed's `query_embed`, passages `embed`.
+Rules: what is embedded is the item's own title and abstract, never a model's summary. Items of sources with role `technology` or `problem` are embedded; `attention` items are not. An item is "missing" when no `embeddings` row exists for it and the embedder's model: there is no "embedded" flag that could be wrong. Each batch is one transaction: `embeddings` rows, `item_vec` rows when `db.vec_available`, and a trace row `embed / embedded` per item. A batch that raises is embedded again one item at a time: an item that still fails gets a trace row `embed / failed` and a row in `embed_failures`, and stays missing; the others are stored. Items with a failure in the last 24 hours are passed over when the next ones are chosen, so failing items can never hold back the items behind them. The handler runs `embed_missing` in a thread, emits `embed.progress`, and raises `RetryLater(0, …)` while items remain and the run embedded at least one. It raises an error only when the embedder cannot embed a fixed probe sentence: that, and not a run of bad items, means the model itself is broken. Queries use FastEmbed's `query_embed`, passages `embed`.
 
 Known limits to state in the module docstring: bodies are cut at 2,000 characters and the model at 512 tokens; exact search over all vectors is fine for the first year (about 1.8 million vectors at 5,000 a day) and must be revisited before that.
 
@@ -997,7 +1138,9 @@ def test_attention_items_are_not_embedded(db): ...
 def test_second_run_embeds_nothing(db): ...
 def test_embed_failure_leaves_items_missing_not_marked(db):       # one item of batch 2 always fails -> only that item is
     ...                                                           # missing, with a failed trace row; every other item has a vector
-def test_broken_model_fails_the_job_and_marks_nothing(db): ...    # every item fails -> the handler raises, no embeddings row
+def test_broken_model_fails_the_job_and_marks_nothing(db): ...    # the probe sentence fails -> the handler raises, no embeddings row
+def test_failed_items_do_not_block_the_items_behind_them(db): ... # 5 always-failing items first, limit 5 -> the next run embeds the 6th
+def test_embed_schedule_is_part_of_all_schedules(tmp_path): ...
 def test_limit_reports_what_remains(db): ...
 def test_without_vec_only_the_canonical_table_is_written(tmp_path): ...   # Database(load_vec=False)
 def test_vec_index_is_rebuilt_from_the_canonical_table(tmp_path): ...     # embed without the extension, reopen with it -> same rows
@@ -1036,8 +1179,8 @@ def search(db: Database, embedder: Embedder | None, text: str, *, limit: int = 5
 
 Rules:
 - `fts_query` takes the runs of letters and digits in the text, wraps each in double quotes and joins them with `OR`. No character of the user's text reaches FTS5 unquoted. No token → `None`, and keyword search returns nothing.
-- `keyword_search` orders by `bm25(items_fts, 4.0, 1.0)`.
-- `vector_search` uses `item_vec` when `db.vec_available`, otherwise a NumPy cosine scan of `embeddings`. With a role filter it asks for four times `limit` and filters by join.
+- `keyword_search` orders by `bm25(items_fts, 4.0, 1.0, 1.0)`. The third column is `latest_text`, so a term that only a later version contains still finds the item.
+- `vector_search` uses `item_vec` when `db.vec_available`, otherwise a NumPy cosine scan of `embeddings`. With a role filter it doubles the number of neighbours asked for until `limit` eligible items are found or every vector has been seen.
 - `rrf` score is the sum over rankings of `1 / (k + rank)`, rank from 1; ties break on the lower item id.
 - `search` with no embedder, or one that raises, returns keyword results with `vector_used = False` and a `note` saying why. While items still lack a vector, `note` gives their number, so a search over a partial index does not look complete. It never raises for bad input.
 
@@ -1056,6 +1199,8 @@ def test_embedder_that_raises_degrades_instead_of_failing(db): ...
 def test_note_counts_items_without_a_vector(db): ...
 def test_numpy_fallback_matches_sqlite_vec(tmp_path): ...             # same top 10 with and without the extension
 def test_role_filter_excludes_attention_items(db): ...
+def test_role_filter_still_finds_an_eligible_neighbour_far_down_the_list(db): ...
+def test_term_only_in_a_later_version_finds_the_item(db): ...
 ```
 
 `test_search_golden.py` loads the 266 items of `server/bench/screen_v0.json` into a module-scoped database with the real embedder, then checks the five fixed queries. **The queries and the criterion are fixed here. If one fails, report it; do not change the query, the weights or the criterion.**
@@ -1100,11 +1245,12 @@ class WhyNot:
     outcome: str                                       # "found" | "candidates" | "not_ingested"
     parsed: list[tuple[str, str]]; traces: list[TraceView]
     candidates: list[tuple[int, str]]; reasons: list[str]
-SCHEME_SOURCES: dict[str, str]                         # id scheme -> registry key of the source that carries it
+    mentioned_by: list[tuple[int, str]]                # stored items whose links point at the reference
+SCHEME_SOURCES: dict[str, tuple[str, ...]]             # id scheme -> registry keys of the sources that carry it
 def build_trace(s, item_id: int) -> TraceView
 def why_not(db: Database, s, reference: str, *, now: datetime) -> WhyNot
 def record_missed(s, reference: str, note: str, *, now: datetime) -> int
-def coverage_gaps(s, source_id: int, *, now: datetime, factor: float = 3.0) -> list[tuple[datetime, datetime]]
+def coverage_gaps(s, source_id: int, *, now: datetime, factor: float | None = None) -> list[tuple[datetime, datetime]]
 def record_batch(s, item_ids: Sequence[int], *, purpose: str, backend: str, model: str, prompt_version: str,
                  schema_version: str, seed: int, now: datetime, job_id: int | None = None) -> int
 def record_screen_results(s, batch_id: int, results: Mapping[int, tuple[str, dict[str, Any]]], *, now: datetime) -> None
@@ -1113,14 +1259,14 @@ def record_screen_results(s, batch_id: int, results: Mapping[int, tuple[str, dic
 Rules:
 - `record_batch` shuffles the ids with `random.Random(seed)` and stores each position. Step 2's screen job receives only the batch id, so a retry screens the same neighbours in the same order. `record_screen_results` writes one `screen_results` row and one trace row (`screen / verdict`, with `batch_id`) per item, and refuses an id that is not a member of the batch.
 - `Status` in step 1: an item with no screen result has `fell_out_at = "screen"` and `explanation = "Not screened yet: screening starts in step 2."`. It is never blank.
-- `why_not`: parse the reference; any id found in `item_ids`, or as the target of a stored link, → `found` with one trace per item. A reference that parsed to no id is treated as text: its top 5 keyword matches → `candidates`, or `not_ingested` with the reason "Nothing stored matches this text." A reference that parsed to an id and was not found → `not_ingested`, with reasons built from local data only (no request is made for a pasted reference). Its source is found from the id's scheme (`SCHEME_SOURCES`, for example `arxiv` → `arxiv`, `ietf` → `ietf_drafts`) or, for a plain URL, from the registry rows' `hosts`:
+- `why_not`: parse the reference; any id found in `item_ids` → `found` with one trace per item. A reference that parsed to no id is treated as text: its top 5 keyword matches → `candidates`, or `not_ingested` with the reason "Nothing stored matches this text." A reference that parsed to an id and was not found → `not_ingested`, with reasons built from local data only (no request is made for a pasted reference). `mentioned_by` lists the stored items whose links point at the reference while no item for it exists: a Hacker News story about a paper that was never ingested is the strongest sign of a miss. The candidate sources come from the URL's host in the registry rows' `hosts` first, then from the id's scheme (`SCHEME_SOURCES`; a scheme can have several, as `doi` has `biorxiv` and `medrxiv`):
   - no source matches: "No source reads this kind of reference yet."
-  - its source is not active: the state and its `state_reason`;
-  - an `arxiv` id whose year and month are before the first `source_runs` row of the arXiv source: "Published before intake began on <date>.";
+  - a candidate source is not runnable: the state and its `state_reason`;
+  - an `arxiv` id whose year and month are earlier than the month in which the arXiv source's first successful run began its window: "Submitted before intake began in <month>." An id of that month or later never gets this reason;
   - coverage gaps of that source: "No successful run between <from> and <to>.";
   - none of these: "The source was running. This may be a miss: record it."
 - `record_missed` stores the reference with `failing_stage = "ingest"` when nothing was found, else the status's `fell_out_at`. Step 2 turns these rows into benchmark cases.
-- `coverage_gaps` lists every interval between two successful runs longer than `factor` times the source's interval, and the interval since the last success when it too is longer than that.
+- `coverage_gaps` lists every interval between two successful runs longer than `factor` times the source's interval, and the interval since the last success when it too is longer than that. The time from the source's creation to its first success counts as an interval. With `factor=None` a snapshot source uses 1.5, because a poll it missed is lost for good, and a cursor source uses 3.0, because it makes up its gap on the next run.
 
 - [ ] **Step 1: Write the failing tests.**
 
@@ -1136,7 +1282,10 @@ def test_result_for_a_non_member_is_refused(db): ...
 def test_unscreened_item_says_so(db): ...                 # fell_out_at == "screen", explanation mentions step 2
 def test_why_not_finds_by_any_id_form(db): ...            # stored as arxiv 2611.01234; pasted as the abs URL and as the DOI
 def test_why_not_finds_an_item_by_its_page_url(db): ...   # a stored issue, pasted as its github.com/.../issues/N address
-def test_why_not_finds_the_target_of_a_link(db): ...
+def test_unresolved_link_target_is_not_found_but_lists_who_mentions_it(db): ...
+def test_snapshot_source_shows_a_gap_after_two_missed_polls(db): ...   # hourly, successes at 00:00 and 02:30 -> one gap
+def test_time_before_the_first_success_is_a_gap(db): ...
+def test_arxiv_id_of_the_intake_month_is_never_called_too_old(db): ...
 def test_why_not_offers_title_candidates(db): ...
 def test_why_not_explains_a_blocked_source(db): ...       # an OpenReview URL -> reason carries "HTTP 403 without a token"
 def test_why_not_reports_a_coverage_gap(db): ...
@@ -1220,7 +1369,7 @@ async def test_caps_reset_at_local_midnight(db): ...
 
 **Interfaces:**
 - Consumes: everything above through `Runtime`.
-- Produces: `create_app(runtime: Runtime, *, run_background: bool = True) -> FastAPI`; CLI `tnl serve [--port N] [--no-worker]` and `tnl openapi --out FILE`.
+- Produces: `create_app(runtime: Runtime | None, *, run_background: bool = True) -> FastAPI` (`None` only for `tnl openapi`, which opens no database); CLI `tnl serve [--port N] [--no-worker]` and `tnl openapi --out FILE`.
 
 | Method and path | `operation_id` | Returns |
 |---|---|---|
@@ -1231,12 +1380,12 @@ async def test_caps_reset_at_local_midnight(db): ...
 | POST `/api/why-not` `{reference}` | `whyNot` | `WhyNotOut` |
 | POST `/api/missed` `{reference, note}` | `recordMissed` | `{id}` |
 | GET `/api/search` (`q`, `limit` ≤ 100, `role`) | `searchItems` | `SearchOut`: hits with item summary, score, both ranks; `vector_used`; `note` |
-| GET `/api/sources` | `listSources` | `SourcesOut`: per source its state, note, next run, last success, last error, failure streak, `items_total`, `items_24h`, last run, coverage gaps; and `backlog`: queue counts, dead jobs, `unembedded`, `unscreened`; and governor status |
+| GET `/api/sources` | `listSources` | `SourcesOut`: per source its state, note, next run, last success, last error, failure streak, `items_total`, `items_24h` (both counted from `item_sources`, so a source is credited for an item that another source delivered first), unresolved rejected records, last run, coverage gaps; and `backlog`: queue counts, dead jobs, `unembedded`, `unscreened`; and governor status |
 | POST `/api/sources/{key}/run` | `runSource` | 202 with the job id; 409 with the reason for a source that is not active or trial |
 | POST `/api/sources/{key}/state` `{state: "active" \| "paused"}` | `setSourceState` | the source; 409 for `planned`, `blocked`, `needs_key`, `needs_contact` |
 | POST `/api/llm/{backend}/resume` | `resumeBackend` | governor status |
 
-Rules: every response has a Pydantic model in `schemas.py`; `ItemSummary` carries `id`, `title`, `kind`, `role`, `source_key`, `url`, `published_at`, `first_seen_at`, `ids`, `embedded`, `screened`. `build_runtime` has already migrated the database and synced the registry and the schedules; the lifespan starts the worker and the scheduler as tasks and stops them on shutdown. `runSource` enqueues `source.fetch` with the dedupe key the schedule uses (`schedule:source:<key>`), so a manual and a scheduled run of one source never overlap. `setSourceState` changes the state and calls `sync_schedules` with `all_schedules` in the same transaction: a paused source is not run, and a resumed one is scheduled without a restart. `TrustedHostMiddleware` allows `127.0.0.1` and `localhost` only; there is no CORS. Uvicorn runs with `host=HOST` and one worker. When `web/dist` exists it is served at `/` with `index.html` for unknown paths; when it does not, `/` returns a plain page that says how to build it. Database work in routes runs in the thread pool (plain `def` routes).
+Rules: every response has a Pydantic model in `schemas.py`; `ItemSummary` carries `id`, `title`, `kind`, `role`, `source_key`, `url`, `published_at`, `first_seen_at`, `ids`, `embedded`, `screened`. `tnl serve` takes `instance_lock` first, then calls `build_runtime` and `Runtime.recover()`; the lifespan starts the worker and the scheduler as tasks. On shutdown the worker's stop of Task 4 runs, so no job is left leased. `runSource` enqueues `source.fetch` with the dedupe key the schedule uses (`schedule:source:<key>`), so a manual and a scheduled run of one source never overlap; when that key is already active it returns the active job's id. `setSourceState` sets `owner_state` and calls `sync_schedules` with `all_schedules` in the same transaction: a paused source is not scheduled, a run in progress stops after the page it holds (Task 7), and a resumed source is scheduled without a restart. `TrustedHostMiddleware` allows `127.0.0.1` and `localhost` only; there is no CORS. Uvicorn runs with `host=HOST` and one worker. When `web/dist` exists it is served at `/` with `index.html` for unknown paths; when it does not, `/` returns a plain page that says how to build it. Database work in routes runs in the thread pool (plain `def` routes).
 
 - [ ] **Step 1: Write the failing tests** (`TestClient` with `run_background=False` on a seeded database).
 
@@ -1252,6 +1401,8 @@ def test_sources_list_has_counts_per_connector(client):         # items_total an
 def test_sources_list_shows_blocked_sources_with_their_reason(client): ...
 def test_run_on_a_blocked_source_is_409(client): ...
 def test_pausing_disables_the_schedule_and_resuming_restores_it(client): ...
+def test_shared_item_counts_for_both_sources(client): ...
+def test_stopping_the_app_leaves_no_leased_job(tmp_path): ...    # stop while a selftest job runs -> the job is queued again
 def test_run_enqueues_one_job(client): ...                      # twice -> the second call returns the same active job
 def test_foreign_host_header_is_refused(client): ...            # Host: evil.example -> 400
 def test_root_without_a_build_explains_how_to_build(client): ...
@@ -1347,7 +1498,7 @@ it("calls onRowAction with the record on Enter", ...)
 - Consumes: generated hooks `useListItems`, `useSearchItems`, `useGetItemTrace`, `useWhyNot`, `useRecordMissed`; `useEventStream`; the primitives of Task 21.
 - Produces: routes `/` (Inbox), `/trace` (the lookup), `/trace/$itemId`.
 
-**Inbox.** A `FilterBar` (role: technology, problem, all; source; kind; a text box) over a `DataTable`. Columns: title, source, kind, published, first seen, identifiers, state (embedded, screened). An empty text box lists newest first with `before_id` paging on scroll; a filled one calls search and adds a column with the hit's keyword and vector ranks, and a `Notice` when `vector_used` is false. New items arriving over SSE raise a counter ("12 new") with a button that reloads; the list never moves under the reader. Activating a row opens its trace.
+**Inbox.** A `FilterBar` (role: technology, problem, all; source; kind; a text box) over a `DataTable`. Columns: title, source, kind, published, first seen, identifiers, state (embedded, screened). An empty text box lists newest first with `before_id` paging on scroll; a filled one calls search and adds a column with the hit's keyword and vector ranks, and a `Notice` with the search's `note` whenever it has one (keyword-only search, or vectors still missing). New items arriving over SSE raise a counter ("12 new") with a button that reloads; the list never moves under the reader. Activating a row opens its trace.
 
 **Trace / Why not?** A `TextField` that accepts any reference, with the examples as placeholder text. The three outcomes:
 - *found*: the item header, a `KeyValue` of ids and sources seen, the status line (its `explanation` as text), a `Timeline` of events oldest first, panels for versions, observations, links, evidence and screens. A screen row shows verdict, model, prompt version, batch id and the batch neighbours in order; with no screen yet the panel shows the status explanation instead of an empty table.
@@ -1362,6 +1513,7 @@ All three outcomes offer a "Record as missed" form with a note: an item that was
 it("lists items and requests the next page with before_id", ...)
 it("switches to search when text is entered and shows both ranks", ...)
 it("says when the vector half of search was not used", ...)
+it("shows the note of a search over a partial vector index", ...)
 it("shows a new-items counter instead of reordering the list", ...)
 it("opens the trace of the activated row", ...)
 it("renders the three why-not outcomes", ...)
@@ -1386,7 +1538,7 @@ it("formats UTC times in local time with the date", ...)            // format.ts
 **Interfaces:**
 - Consumes: `useListSources`, `useRunSource`, `useSetSourceState`, `useResumeBackend`, `useEventStream`, the primitives.
 
-**Content.** A table of every registry row, grouped by role: name, state (`Badge`: active, trial, paused, failing when the failure streak is 3 or more, planned, needs key, needs contact, blocked), last success, next run, items in total and in the last 24 hours, the last run's outcome and counts, and the last error or the blocked reason as text. Actions per row: run now, pause, resume; disabled with the reason for rows that cannot run. A backlog panel: queue counts by kind and state, dead jobs with their error, items without a vector, items not screened. A coverage panel: the gaps of each source. An AI backends panel: calls and items today against the caps, pause state, resume. Run progress arrives over SSE: a running source shows as running and its counts update when `source.run.finished` arrives.
+**Content.** A table of every registry row, grouped by role: name, state (`Badge`: active, trial, paused, failing when the failure streak is 3 or more, planned, needs key, needs contact, blocked), last success, next run, items in total and in the last 24 hours, unresolved rejected records, the last run's outcome and counts, and the last error or the blocked reason as text. Actions per row: run now, pause, resume; disabled with the reason for rows that cannot run. A backlog panel: queue counts by kind and state, dead jobs with their error, items without a vector, items not screened. A coverage panel: the gaps of each source. An AI backends panel: calls and items today against the caps, pause state, resume. Run progress arrives over SSE: a running source shows as running and its counts update when `source.run.finished` arrives.
 
 - [ ] **Step 1: Write the failing tests.**
 
@@ -1423,7 +1575,7 @@ it("shows that Claude is closed until billing is confirmed", ...)
   5. The five fixed search queries pass (`tests/test_search_golden.py`), with the three ranks of each expected item.
   Also: `uv run tnl label --help` and `uv run tnl smoke` still work; the 104 ported scraper tests pass.
 - [ ] **Step 3: Live run of at least 24 hours** on the owner's PC with every active source scheduled. Include one stop of at least 2 hours (the process ended and started again, or the PC asleep). No AI call is made.
-- [ ] **Step 4: Write `docs/research/step1-intake.md`:** per source, runs, failures, items per day (the first measurement of the "3,000 to 6,000 a day" estimate), duplicates seen again, versions, rejected records; how late items arrive (per source, the share first seen more than 4 days after their publication time: the test of arXiv's 5-day overlap); what happened at the stop (one catch-up run per schedule, the windows covered, any coverage gap); embedding throughput on real intake against the 55 ms measured here; database size and growth per day, raw records separately; every source that had to be marked blocked during the connector tasks; requests used against each host budget.
+- [ ] **Step 4: Write `docs/research/step1-intake.md`:** per source, runs, failures, items per day (the first measurement of the "3,000 to 6,000 a day" estimate), duplicates seen again, versions, rejected records; how late items arrive (per source, the share first seen more than 4 days after their publication time); **the arXiv never-seen check**: on three days, the ids that arXiv's own announcement feeds list for two whitelisted archives (`https://rss.arxiv.org/rss/cs` and `https://rss.arxiv.org/rss/eess`, one request each a day, not probed before) compared with the store 24 hours later, with the number and the list of ids that are absent. Only this can show a paper that the 5-day overlap lost; what happened at the stop (one catch-up run per schedule, the windows covered, any coverage gap); embedding throughput on real intake against the 55 ms measured here; database size and growth per day, raw records separately; every source that had to be marked blocked during the connector tasks; requests used against each host budget.
 - [ ] **Step 5: Write `step1-summary.md` and `step1-decisions.md`** in the form of step 0's: outcome by task, each decision the measurements forced, every departure from this plan with its cost if wrong, what step 1 did not settle, what is needed from the owner, inputs to the step 2 plan.
 - [ ] **Step 6: Commit.** `git add docs server/README.md && git commit -m "Record step 1 verification, the live intake run and decisions"`
 - [ ] **Step 7: Ask the owner to review the step.** Step 2's plan is written from the summary, not before it.
