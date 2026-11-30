@@ -40,7 +40,7 @@ Of the 50 constructed positives, 30 are "quiet": understated wording, no hype. 1
 | LFM2.5 24B | Q4_0 | 13 GB | always on |
 | gpt-oss 20B, Hugging Face file | MXFP4 | 12 GB | — returned empty answers under Ollama in every mode tried; excluded |
 
-**Runs.** Stage 1: every model once at the baseline (batch 10, per-id schema). Stage 2: batch 1 and 30, list-shaped schema, reasoning on. Stage 3: the baseline again with two other batch orderings, for four models. 32 runs in total, 31 with results. Temperature 0 throughout.
+**Runs.** Stage 1: every model once at the baseline (batch 10, per-id schema). Stage 2: batch 1 and 30, list-shaped schema, reasoning on. Stage 3: the baseline again with two other batch orderings, for four models. 31 runs in total, 30 with results. Temperature 0 throughout.
 
 ## Results: single models at the baseline
 
