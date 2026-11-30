@@ -248,6 +248,18 @@ def defer(
     return "queued"
 
 
+def bury(s: Session, job_id: int, *, owner: str, now: datetime, reason: str, error: str) -> bool:
+    """Send the caller's job to ``dead`` at once (it can never run, e.g. no handler for it).
+
+    Emits ``job.dead`` with ``reason``; false when the lease is not the caller's.
+    """
+    row = s.execute(select(WorkJob.kind).where(_held(job_id, owner))).first()
+    if row is None:
+        return False
+    _bury(s, job_id, row.kind, now=now, reason=reason, error=_clip(error))
+    return True
+
+
 def release(s: Session, job_id: int, *, owner: str, now: datetime) -> bool:
     """Give the caller's job back at shutdown, counting nothing; false when not theirs."""
     if s.execute(select(WorkJob.id).where(_held(job_id, owner))).first() is None:

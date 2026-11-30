@@ -22,6 +22,7 @@ COMMAND_MODULES = (
     "tnl.bench_screen",
     "tnl.labelling",
     "tnl.db.migrate",
+    "tnl.worker",
 )
 
 
