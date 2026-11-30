@@ -50,6 +50,26 @@ def test_every_github_form_gives_one_id(raw: str) -> None:
             "https://www.medrxiv.org/content/10.1101/2026.11.20.123456v1.full",
             ("doi", "10.1101/2026.11.20.123456"),
         ),
+        (
+            "https://www.biorxiv.org/content/10.1101/2026.11.20.123456v1.full-text",
+            ("doi", "10.1101/2026.11.20.123456"),
+        ),
+        (
+            "https://www.biorxiv.org/content/10.1101/2026.11.20.123456v1.figures-only",
+            ("doi", "10.1101/2026.11.20.123456"),
+        ),
+        (
+            "https://www.biorxiv.org/content/10.1101/2026.11.20.123456v3.full.pdf+html",
+            ("doi", "10.1101/2026.11.20.123456"),
+        ),
+        (
+            "https://www.biorxiv.org/content/10.1101/2026.11.20.123456",
+            ("doi", "10.1101/2026.11.20.123456"),
+        ),
+        (
+            "https://www.biorxiv.org/content/10.1101/2026.11.20.123456.full",
+            ("doi", "10.1101/2026.11.20.123456"),
+        ),
         ("https://huggingface.co/papers/2611.01234", ("arxiv", "2611.01234")),
         (
             "https://github.com/zephyrproject-rtos/zephyr/issues/123",
@@ -227,3 +247,21 @@ def test_parse_reference_pasted_url_without_scheme_and_other_forms() -> None:
     assert ("ietf", "draft-ietf-core-coap") in parse_reference("draft-ietf-core-coap-09")
     assert ("github", "espressif/esp-idf") in parse_reference("espressif/esp-idf")
     assert ("arxiv", "2501.00001") in parse_reference("I read arXiv:2501.00001 yesterday")
+
+
+def test_versioned_arxiv_doi_loses_its_version_other_dois_keep_theirs() -> None:
+    assert normalize_id("doi", "10.48550/arXiv.2611.01234v2") == "10.48550/arxiv.2611.01234"
+    assert ("arxiv", "2611.01234") in parse_reference("10.48550/arXiv.2611.01234v2")
+    assert normalize_id("doi", "10.1000/abcv2") == "10.1000/abcv2"
+
+
+def test_doi_in_text_balances_all_brackets_and_strips_unicode_tail() -> None:
+    assert ("doi", "10.1000/abc") in ids_from_text("see [10.1000/abc]")
+    assert ("doi", "10.1000/abc") in ids_from_text("see {10.1000/abc}.")
+    assert ("doi", "10.1000/a[1]") in ids_from_text("see 10.1000/a[1].")
+    assert ("doi", "10.1000/abc") in ids_from_text("“10.1000/abc”…")
+    assert ("doi", "10.1000/abc") in ids_from_text("it’s 10.1000/abc’")
+
+
+def test_dollar_amount_is_not_a_doi() -> None:
+    assert ids_from_text("pays $10.1000/hr") == []

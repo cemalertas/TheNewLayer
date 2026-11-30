@@ -40,11 +40,12 @@ _ARXIV_IN_TEXT = re.compile(
     rf"((?:{_ARXIV_NEW}|{_ARXIV_OLD})(?:v\d+)?)(?!\d)",
     re.IGNORECASE,
 )
+_VERSION_SUFFIX = re.compile(r"v\d+$")
 _ARXIV_DOI = re.compile(r"^10\.48550/arxiv\.(.+)$")
 
 _DOI = re.compile(r"^10\.\d{4,9}/\S+$")
 _DOI_PREFIX = re.compile(r"^(?:doi\s*:\s*|https?://(?:dx\.)?doi\.org/)", re.IGNORECASE)
-_DOI_IN_TEXT = re.compile(r"(?<![\w.])10\.\d{4,9}/[^\s<>\"'`]+")
+_DOI_IN_TEXT = re.compile(r"(?<![\w.$])10\.\d{4,9}/[^\s<>\"'`]+")
 
 _GITHUB_PREFIX = re.compile(
     r"^(?:(?:https?|ssh)://)?(?:git@)?(?:www\.)?github\.com[/:](.*)$", re.IGNORECASE
@@ -78,12 +79,13 @@ _SE_HOSTS = {
     "askubuntu.com": "askubuntu",
     "mathoverflow.net": "mathoverflow",
 }
-_BIORXIV = re.compile(
-    r"^/content/(10\.\d{4,9})/([^/]+?)(?:v\d+)?"
-    r"(?:\.(?:full(?:\.pdf)?|abstract|pdf|article-info|supplementary-material))?(?:/.*)?$"
-)
+# bioRxiv/medRxiv content URLs carry the DOI. The `/content/<server>/early/YYYY/MM/DD/<id>`
+# form carries no DOI, so it is out of scope and gives only the url id.
+_BIORXIV = re.compile(r"^/content/(10\.\d{4,9})/([^/]+)(?:/.*)?$")
+_BIORXIV_VERSION = re.compile(r"v\d+(?:\..*)?$")
+_BIORXIV_EXT = re.compile(r"\.(?:full|abstract|pdf|article-info|supplementary-material).*$")
 _FR_DOCUMENT = re.compile(r"^/(?:documents/\d{4}/\d{2}/\d{2}|d)/(\w+(?:-\w+)+)(?:/|$)")
-_TRAILING = ".,;:!?'\""
+_TRAILING = ".,;:!?'\"’”‘“…"
 
 
 def canonical_url(url: str) -> str | None:
@@ -126,6 +128,8 @@ def _normalize_doi(value: str) -> str | None:
     if value.strip() != text:
         text = unquote(text)
     text = text.strip().rstrip(".,;").lower()
+    if text.startswith("10.48550/arxiv."):
+        text = _VERSION_SUFFIX.sub("", text)
     return text if _DOI.match(text) else None
 
 
@@ -198,7 +202,11 @@ def _ids_from_parts(host: str, path: str, query: dict[str, list[str]]) -> list[I
     elif host in {"biorxiv.org", "medrxiv.org"}:
         match = _BIORXIV.match(path)
         if match:
-            found.append(("doi", normalize_id("doi", f"{match.group(1)}/{match.group(2)}") or ""))
+            seg = match.group(2)
+            stripped = _BIORXIV_VERSION.sub("", seg)
+            if stripped == seg:
+                stripped = _BIORXIV_EXT.sub("", seg)
+            found.append(("doi", normalize_id("doi", f"{match.group(1)}/{stripped}") or ""))
     elif host == "huggingface.co":
         if len(segments) >= 2 and segments[0] == "papers":
             found.append(("arxiv", normalize_id("arxiv", segments[1]) or ""))
@@ -243,9 +251,12 @@ def ids_from_url(url: str) -> list[Id]:
     return _dedupe([*specific, ("url", canonical)])
 
 
+_CLOSERS = {")": "(", "]": "[", "}": "{"}
+
+
 def _strip_doi_tail(doi: str) -> str:
     doi = doi.rstrip(_TRAILING)
-    while doi.endswith(")") and doi.count(")") > doi.count("("):
+    while doi and doi[-1] in _CLOSERS and doi.count(doi[-1]) > doi.count(_CLOSERS[doi[-1]]):
         doi = doi[:-1].rstrip(_TRAILING)
     return doi
 
