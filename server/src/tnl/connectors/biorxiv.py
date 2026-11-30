@@ -19,8 +19,11 @@ starts from the cursor (P3).
 
 Only the total of the window's first page is trusted to end it: a later page that says another
 total neither ends the window early nor extends it (the next run reads today again). An answer
-with no records is an empty window only when it says ``"no posts found"`` at offset 0. An empty
-page under status ``ok`` and an empty page at an offset below the total are failures (P9): the
+with no records is an empty window only when it says ``"no posts found"`` at offset 0 and the
+window spans at most two days (yesterday and today). A longer window answering that way is a
+page with a warning and no cursor: the run is ``partial`` and the cursor stays, so that a wrong
+answer cannot make the next run skip the days between the cursor and yesterday. An empty page
+under status ``ok`` and an empty page at an offset below the total are failures (P9): the
 run raises ``SourceError`` after the pages before it and the cursor stays. An error text with
 HTTP 200 is a ``SourceError`` as well. ``BudgetExhaustedError`` passes through unchanged (P8).
 """
@@ -46,6 +49,7 @@ DEFAULT_LOOKBACK_DAYS = 7
 MAX_WINDOW_DAYS = 366
 RESUME_MAX_AGE_DAYS = 7
 MAX_WARNING_CHARS = 300
+MAX_EMPTY_WINDOW_DAYS = 1  # yesterday and today: "no posts found" is believed for these
 NO_POSTS = "no posts found"
 
 _ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -267,8 +271,20 @@ class BiorxivConnector:
 
             if parsed.rows == 0:
                 if parsed.empty_window and offset == 0:
-                    # A window with no posts at all: the one honest empty answer.
-                    yield Page(cursor=whole, available=0, validators=validators)
+                    if (end - begin).days <= MAX_EMPTY_WINDOW_DAYS:
+                        # Yesterday and today with no posts: the one honest empty answer.
+                        yield Page(cursor=whole, available=0, validators=validators)
+                    else:
+                        # A longer window with no posts at all is more likely a wrong answer.
+                        # The cursor must not jump over the days it would skip: it stays.
+                        yield Page(
+                            warnings=(
+                                f"{server} {begin}..{end}: no posts found for a window of "
+                                f"{(end - begin).days + 1} days; the cursor stays",
+                            ),
+                            available=0,
+                            validators=validators,
+                        )
                     return
                 known = first_total if first_total is not None else parsed.total
                 raise SourceError(

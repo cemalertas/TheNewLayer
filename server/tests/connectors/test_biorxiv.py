@@ -427,7 +427,9 @@ async def test_the_cursor_never_passes_yesterday_even_with_papers_dated_today() 
     fake = FakeBio([paper(n, TODAY) for n in range(1, 4)], size=5)
     pages = await pages_of(fake, cursor={"date": YESTERDAY.isoformat()})
     assert pages[-1].cursor == {"date": YESTERDAY.isoformat()}
-    fake = FakeBio([paper(n, day(5)) for n in range(1, 4)], size=5)  # dated in the future
+    # A paper dated in the future does not move it either (one dated in the window is there so
+    # that the window is not empty).
+    fake = FakeBio([paper(1, day(-3)), *[paper(n, day(5)) for n in range(2, 5)]], size=5)
     pages = await pages_of(fake)
     assert pages[-1].cursor == {"date": YESTERDAY.isoformat()}
 
@@ -597,6 +599,25 @@ async def test_biorxiv_empty_day_is_ok_with_zero_records() -> None:
     assert page.available == 0
 
 
+async def test_no_posts_found_for_a_window_longer_than_two_days_is_a_warning_without_a_cursor() -> (
+    None
+):
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=fixture("biorxiv_empty_day.json"))
+
+    for cursor, days in (
+        (None, 8),  # a first run: seven days back and today
+        ({"date": day(-2).isoformat()}, 3),
+        ({"date": day(-30).isoformat()}, 31),
+    ):
+        pages = await pages_of(answer, cursor=cursor)
+        (page,) = pages
+        assert page.cursor is None and page.resume is None and list(page.records) == []
+        assert len(page.warnings) == 1
+        assert "no posts found" in page.warnings[0] and f"{days} days" in page.warnings[0]
+        assert "biorxiv" in page.warnings[0] and TODAY.isoformat() in page.warnings[0]
+
+
 async def test_an_empty_page_while_offset_is_below_total_raises_source_error() -> None:
     fake = FakeBio([paper(n, YESTERDAY) for n in range(1, 13)], size=5)
     real = fake.__call__
@@ -741,15 +762,35 @@ async def test_a_run_stores_every_paper_and_the_next_run_stores_nothing_again(
     await fetcher.aclose()
 
 
-async def test_an_empty_window_is_an_ok_run_with_nothing_new(
+async def test_an_empty_window_of_two_days_is_an_ok_run_with_nothing_new(
     source_db: Database, tmp_path: Path
 ) -> None:
+    with source_db.write() as s:
+        next(r for r in s.scalars(select(Source)) if r.key == "biorxiv").cursor = {
+            "date": YESTERDAY.isoformat()  # the next window is yesterday and today
+        }
     fetcher = make_fetcher(lambda r: httpx.Response(200, content=fixture("biorxiv_empty_day.json")))
     settings = Settings(data_dir=tmp_path, db_path=tmp_path / "tnl.db")
     run = await intake.run_source(source_db, fetcher, settings, "biorxiv", clock=lambda: NOW)
     assert (run.outcome, run.items_new, run.available) == ("ok", 0, 0)
     row = next(s for s in stored(source_db, Source) if s.key == "biorxiv")
     assert row.cursor == {"date": YESTERDAY.isoformat()}
+    await fetcher.aclose()
+
+
+async def test_no_posts_found_for_a_longer_window_is_partial_and_the_cursor_stays(
+    source_db: Database, tmp_path: Path
+) -> None:
+    kept = {"date": day(-6).isoformat()}  # a window of seven days
+    with source_db.write() as s:
+        next(r for r in s.scalars(select(Source)) if r.key == "biorxiv").cursor = kept
+    fetcher = make_fetcher(lambda r: httpx.Response(200, content=fixture("biorxiv_empty_day.json")))
+    settings = Settings(data_dir=tmp_path, db_path=tmp_path / "tnl.db")
+    run = await intake.run_source(source_db, fetcher, settings, "biorxiv", clock=lambda: NOW)
+    assert (run.outcome, run.items_new, run.complete) == ("partial", 0, True)
+    assert "no posts found" in (run.error or "")
+    row = next(s for s in stored(source_db, Source) if s.key == "biorxiv")
+    assert row.cursor == kept and row.resume is None
     await fetcher.aclose()
 
 

@@ -1,27 +1,33 @@
 """The Hugging Face daily papers connector: one dated listing per day, read oldest first.
 
-One request is ``GET /api/daily_papers?date=YYYY-MM-DD&limit=100`` and answers a JSON list of the
-papers the community listed on that day. The capture of 2026-12-01 shows that ``date`` is
+One request is ``GET /api/daily_papers?date=YYYY-MM-DD&limit=100&p=N`` and answers a JSON list
+of the papers the community listed on that day. The capture of 2026-12-01 shows that ``date`` is
 honoured (the dated and the undated answer list different days), so this is a dated source with
-a cursor, not a snapshot. It also shows that the listing is cut at 50 papers unless ``limit``
-asks for more: the connector always asks for ``PAGE_LIMIT``, and an answer that fills the limit
-is a warning, because the day may be cut.
+a cursor, not a snapshot. It also shows that an answer holds at most 50 papers unless ``limit``
+asks for more (a day of 69 papers is cut without a word), and that ``p`` is a 0-based page index
+(``limit=50``: ``p=0`` gave 50 papers, ``p=1`` the other 19, no overlap). Whether ``limit`` has a
+maximum was not probed, so no read depends on it: each day is read with ``p = 0, 1, 2, ...``
+until an answer holds no papers, and every answer is a page of its own.
 
-Cursor: ``{"date": <ISO date>}``, the newest day that has been read to its end. It never passes
+Cursor: ``{"date": <ISO date>}``, the newest day that has been read to its end (to the empty
+answer that follows its last papers). It never passes
 yesterday (P4): a day is read again after it has closed, because a listing still receives papers
 after its day. For the same reason a run starts ``OVERLAP_DAYS`` before the cursor and reads
 every day up to and including today. A first run starts ``first_lookback_days`` (config, default
 7) before today. Storing is idempotent, so the overlap costs requests only.
 
-Resume, on every page but the run's last: ``{"date", "end"}``, the next day to read and the last
-day of the window the run began with. The last page of a run carries ``resume = None`` (P2). A
-resume that does not read as two dates in order, that ends in the future, that spans more than
-a year or that ended more than a week ago is ignored and the run starts from the cursor (P3).
+Resume, on every page but the run's last: ``{"date", "end", "p"}``, the day and the page index of
+the next request and the last day of the window the run began with. The last page of a run
+carries ``resume = None`` (P2). A resume that does not read as two dates in order, that ends in
+the future, that spans more than a year, that ended more than a week ago or whose page index is
+not a small integer is ignored and the run starts from the cursor (P3).
 
 A day that fails (an error answer, an answer that is not a list) ends the run after the pages
-before it, so the resume of the last stored page names that day and the next run goes on there.
-``BudgetExhaustedError`` passes through unchanged (P8). A weekday before today with no papers,
-and an answer that fills the limit, are warnings: the pages are kept and the run is ``partial``.
+before it, so the resume of the last stored page names that day and page and the next run goes
+on there; the day is not in the cursor until its empty answer was read. ``BudgetExhaustedError``
+passes through unchanged (P8). A weekday before today with no papers is a warning: the run is
+``partial``. An answer that repeats papers already read that day (``p`` ignored) or a day of more
+than ``MAX_DAY_PAGES`` pages is a ``SourceError``.
 """
 
 from __future__ import annotations
@@ -46,7 +52,9 @@ DEFAULT_LOOKBACK_DAYS = 7
 MAX_WINDOW_DAYS = 366
 RESUME_MAX_AGE_DAYS = 7
 MAX_WARNING_CHARS = 300
+MAX_DAY_PAGES = 30  # 3000 papers in a day: more is an API that ignores p
 
+_DAY = timedelta(days=1)
 _ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -162,20 +170,22 @@ def _day(value: Any) -> date | None:
         return None
 
 
-def _resume_window(resume: Mapping[str, Any] | None, today: date) -> tuple[date, date] | None:
-    """The days an unfinished run goes on with; a resume that does not fit is ignored (P3)."""
+def _resume_window(resume: Mapping[str, Any] | None, today: date) -> tuple[date, date, int] | None:
+    """The day, window end and page index an unfinished run goes on with; else None (P3)."""
     if not isinstance(resume, Mapping):
         return None
-    begin, end = _day(resume.get("date")), _day(resume.get("end"))
+    begin, end, page = _day(resume.get("date")), _day(resume.get("end")), resume.get("p")
     if begin is None or end is None or begin > end or end > today:
         return None
     if (end - begin).days > MAX_WINDOW_DAYS or (today - end).days > RESUME_MAX_AGE_DAYS:
         return None
-    return begin, end
+    if isinstance(page, bool) or not isinstance(page, int) or not 0 <= page < MAX_DAY_PAGES:
+        return None
+    return begin, end, page
 
 
-def _resume(begin: date, end: date) -> dict[str, Any]:
-    return {"date": begin.isoformat(), "end": end.isoformat()}
+def _resume(begin: date, end: date, page: int) -> dict[str, Any]:
+    return {"date": begin.isoformat(), "end": end.isoformat(), "p": page}
 
 
 # --- paging ---------------------------------------------------------------------------------
@@ -207,42 +217,66 @@ class HfDailyPapersConnector:
 
         window = _resume_window(resume, today)
         if window is not None:
-            current, end = window
+            current, end, page = window
         else:
             current = read_to - timedelta(days=OVERLAP_DAYS) if read_to else today - lookback
-            end = today
+            end, page = today, 0
 
         while current <= end:
-            try:
-                result = await fetcher.get(
-                    API_URL, params={"date": current.isoformat(), "limit": str(PAGE_LIMIT)}
-                )
-                parsed = parse_page(result.body)
-            except SourceError as exc:
-                raise SourceError(f"{current.isoformat()}: {exc}") from exc
+            read: set[str] = set()  # the papers of this day that this run has read
+            while True:
+                try:
+                    result = await fetcher.get(
+                        API_URL,
+                        params={
+                            "date": current.isoformat(),
+                            "limit": str(PAGE_LIMIT),
+                            "p": str(page),
+                        },
+                    )
+                    parsed = parse_page(result.body)
+                except SourceError as exc:
+                    raise SourceError(f"{current.isoformat()} p={page}: {exc}") from exc
+                etag, modified = result.validators
+                validators = ((result.cache_key, etag, modified),) if etag or modified else ()
 
-            warnings: list[str] = []
-            if parsed.rows == 0 and current < today and current.weekday() < 5:
-                warnings.append(f"no papers listed for {current.isoformat()}, a weekday")
-            if parsed.rows >= PAGE_LIMIT:
-                warnings.append(
-                    f"the listing of {current.isoformat()} holds {parsed.rows} papers, the most "
-                    f"one request asks for ({PAGE_LIMIT}): the day may be cut"
+                if parsed.rows == 0:
+                    # The empty answer ends the day: only now is it read to its end, and the
+                    # cursor never moves back or past yesterday.
+                    warnings: tuple[str, ...] = ()
+                    if page == 0 and current < today and current.weekday() < 5:
+                        warnings = (f"no papers listed for {current.isoformat()}, a weekday",)
+                    closed = min(current, yesterday)
+                    newest = max(read_to, closed) if read_to else closed
+                    following = None if current >= end else _resume(current + _DAY, end, 0)
+                    yield Page(
+                        cursor={"date": newest.isoformat()},
+                        resume=following,
+                        available=len(read),
+                        warnings=warnings,
+                        validators=validators,
+                    )
+                    break
+
+                ids = {r.external_id for r in parsed.records}
+                if ids and ids <= read:
+                    raise SourceError(
+                        f"{current.isoformat()} p={page}: the answer repeats papers already "
+                        "read that day: the API ignores p"
+                    )
+                read |= ids
+                page += 1
+                if page >= MAX_DAY_PAGES:
+                    raise SourceError(f"{current.isoformat()}: more than {MAX_DAY_PAGES} pages")
+                yield Page(
+                    records=parsed.records,
+                    rejected=parsed.rejected,
+                    resume=_resume(current, end, page),
+                    available=len(read),
+                    validators=validators,
                 )
-            # Only a closed day is read to its end, and the cursor never moves back.
-            closed = min(current, yesterday)
-            newest = max(read_to, closed) if read_to else closed
-            etag, modified = result.validators
-            yield Page(
-                records=parsed.records,
-                rejected=parsed.rejected,
-                cursor={"date": newest.isoformat()},
-                resume=None if current >= end else _resume(current + timedelta(days=1), end),
-                available=parsed.rows,
-                warnings=tuple(warnings),
-                validators=((result.cache_key, etag, modified),) if etag or modified else (),
-            )
-            current += timedelta(days=1)
+            current += _DAY
+            page = 0
 
 
 register(HfDailyPapersConnector())

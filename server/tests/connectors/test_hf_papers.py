@@ -64,22 +64,39 @@ def row_of(paper_id: str, listed: date, upvotes: int | None = 5) -> dict[str, An
 
 @dataclass
 class FakeHf:
-    """The listing as a mock transport: ``papers`` maps an ISO date to the rows it lists."""
+    """The listing as a mock transport: ``papers`` maps an ISO date to the rows it lists.
+
+    An answer holds the rows ``[p * limit, (p + 1) * limit)`` of the day; ``clamp`` makes the API
+    answer with fewer rows than the ``limit`` asked for (an unknown maximum).
+    """
 
     papers: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     broken: dict[str, int] = field(default_factory=dict)  # date -> HTTP status
+    broken_at: dict[tuple[str, int], int] = field(default_factory=dict)  # (date, p) -> status
+    clamp: int | None = None
     requests: list[httpx.Request] = field(default_factory=list)
 
     @property
+    def calls(self) -> list[tuple[str, int]]:
+        return [(r.url.params["date"], int(r.url.params["p"])) for r in self.requests]
+
+    @property
     def dates(self) -> list[str]:
-        return [r.url.params["date"] for r in self.requests]
+        """The dates requested, each once, in order."""
+        return list(dict.fromkeys(date_ for date_, _ in self.calls))
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
-        wanted = request.url.params["date"]
+        wanted, page = request.url.params["date"], int(request.url.params["p"])
         if wanted in self.broken:
             return httpx.Response(self.broken[wanted])
-        return httpx.Response(200, content=json.dumps(self.papers.get(wanted, [])).encode())
+        if (wanted, page) in self.broken_at:
+            return httpx.Response(self.broken_at[(wanted, page)])
+        limit = int(request.url.params["limit"])
+        if self.clamp is not None:
+            limit = min(limit, self.clamp)
+        rows = self.papers.get(wanted, [])[page * limit : (page + 1) * limit]
+        return httpx.Response(200, content=json.dumps(rows).encode())
 
 
 def busy_days(first: int, last: int) -> FakeHf:
@@ -255,13 +272,13 @@ def test_hf_is_a_dated_source_with_a_cursor_not_a_snapshot() -> None:
     assert HfDailyPapersConnector().snapshot is False
 
 
-async def test_the_request_names_one_date_and_asks_for_a_full_day() -> None:
+async def test_the_request_names_one_date_a_full_page_and_the_page_index() -> None:
     fake = FakeHf()
     await pages_of(fake, cursor={"date": YESTERDAY.isoformat()})
     request = fake.requests[0]
     assert request.url.scheme == "https" and request.url.host == "huggingface.co"
     assert request.url.path == "/api/daily_papers"
-    assert dict(request.url.params) == {"date": day(-4).isoformat(), "limit": "100"}
+    assert dict(request.url.params) == {"date": day(-4).isoformat(), "limit": "100", "p": "0"}
     assert request.headers["user-agent"] == "tnl/0.1"
     assert all("if-none-match" not in r.headers for r in fake.requests)
 
@@ -273,7 +290,14 @@ async def test_first_run_looks_back_seven_days_oldest_first() -> None:
     fake = busy_days(-9, 0)
     pages = await pages_of(fake)
     assert fake.dates == [day(n).isoformat() for n in range(-7, 1)]
-    assert [len(p.records) for p in pages] == [2] * 8
+    assert [len(p.records) for p in pages if p.records] == [2] * 8
+    # Every day is read to its empty answer: p=0 holds the papers, p=1 is empty.
+    assert fake.calls[:4] == [
+        (day(-7).isoformat(), 0),
+        (day(-7).isoformat(), 1),
+        (day(-6).isoformat(), 0),
+        (day(-6).isoformat(), 1),
+    ]
 
 
 async def test_first_lookback_days_comes_from_the_config() -> None:
@@ -309,15 +333,17 @@ async def test_the_cursor_does_not_move_back_while_the_reread_days_are_read() ->
     fake = busy_days(-9, 0)
     pages = await pages_of(fake, cursor={"date": day(-1).isoformat()})
     # Days -4 to -2 are read again, but the cursor stays where it was: yesterday.
-    assert cursor_dates(pages) == [YESTERDAY.isoformat()] * len(pages)
+    assert cursor_dates(pages) == [YESTERDAY.isoformat()] * 5  # one per day, on its empty answer
 
 
-async def test_a_page_of_the_first_run_moves_the_cursor_to_its_own_day() -> None:
+async def test_a_day_enters_the_cursor_only_with_its_empty_answer() -> None:
     fake = busy_days(-9, 0)
     pages = await pages_of(fake)
     assert cursor_dates(pages) == [day(n).isoformat() for n in range(-7, 0)] + [
         YESTERDAY.isoformat()
     ]
+    # The page with a day's papers carries no cursor; the empty answer after them does.
+    assert [p.cursor is None for p in pages] == [True, False] * 8
 
 
 async def test_a_cursor_in_the_future_is_not_trusted_past_yesterday() -> None:
@@ -335,15 +361,20 @@ async def test_an_unreadable_cursor_is_a_first_run() -> None:
 
 async def test_every_page_but_the_last_carries_resume() -> None:
     pages = await pages_of(busy_days(-9, 0), cursor={"date": day(-1).isoformat()})
-    assert [p.resume is None for p in pages] == [False, False, False, False, True]
+    assert [p.resume is None for p in pages] == [False] * 9 + [True]
     end = TODAY.isoformat()
-    assert pages[0].resume == {"date": day(-3).isoformat(), "end": end}
-    assert pages[3].resume == {"date": TODAY.isoformat(), "end": end}
+    # The papers of a day are followed by a request for its next page; its empty answer, by
+    # the first page of the next day.
+    assert pages[0].resume == {"date": day(-4).isoformat(), "end": end, "p": 1}
+    assert pages[1].resume == {"date": day(-3).isoformat(), "end": end, "p": 0}
+    assert pages[8].resume == {"date": TODAY.isoformat(), "end": end, "p": 1}
 
 
 async def test_hf_last_page_clears_resume() -> None:
     pages = await pages_of(busy_days(-9, 0))
-    assert pages[-1].resume is None and pages[-2].resume is not None
+    assert pages[-1].resume is None and all(p.resume is not None for p in pages[:-1])
+    # The last page of the run is the empty answer of today, never a page with papers.
+    assert not list(pages[-1].records)
     # Also when the window is one day, and when the day's page is empty.
     one = await pages_of(FakeHf(), cursor={"date": day(-1).isoformat()}, config={})
     assert one[-1].resume is None
@@ -353,20 +384,31 @@ async def test_hf_last_page_clears_resume() -> None:
 
 async def test_resume_continues_where_the_last_page_stopped() -> None:
     fake = busy_days(-9, 0)
-    first = (await pages_of(fake, cursor={"date": day(-1).isoformat()}))[:2]
+    first = (await pages_of(fake, cursor={"date": day(-1).isoformat()}))[:3]
     stopped_at = first[-1].resume
-    assert stopped_at == {"date": day(-2).isoformat(), "end": TODAY.isoformat()}
+    assert stopped_at == {"date": day(-3).isoformat(), "end": TODAY.isoformat(), "p": 1}
     fake.requests.clear()
-    pages = await pages_of(fake, cursor={"date": day(-1).isoformat()}, resume=stopped_at)
-    assert fake.dates == [day(n).isoformat() for n in range(-2, 1)]
-    assert pages[-1].resume is None
+    await pages_of(fake, cursor={"date": day(-1).isoformat()}, resume=stopped_at)
+    assert fake.calls[0] == (day(-3).isoformat(), 1)  # the page after the one read, not p=0
+    assert fake.dates == [day(n).isoformat() for n in range(-3, 1)]
+
+
+async def test_a_resume_in_the_middle_of_a_day_continues_at_its_page() -> None:
+    day_ = YESTERDAY.isoformat()
+    papers = {day_: [row_of(f"2611.{n:05d}", YESTERDAY) for n in range(120)]}
+    resume = {"date": day_, "end": TODAY.isoformat(), "p": 1}
+    fake = FakeHf(papers)
+    pages = await pages_of(fake, cursor={"date": day(-2).isoformat()}, resume=resume)
+    assert fake.calls == [(day_, 1), (day_, 2), (TODAY.isoformat(), 0)]
+    assert [len(p.records) for p in pages] == [20, 0, 0]  # p=1 holds the last 20 of 120
+    assert pages[0].cursor is None and pages[1].cursor == {"date": day_}
 
 
 async def test_a_resume_keeps_the_window_it_started_with() -> None:
     # A run that stopped goes on to the end it was given, not to today: the cursor then follows
     # the days read, and the next run reads the days after it.
     fake = busy_days(-9, 0)
-    resume = {"date": day(-3).isoformat(), "end": day(-1).isoformat()}
+    resume = {"date": day(-3).isoformat(), "end": day(-1).isoformat(), "p": 0}
     pages = await pages_of(fake, cursor={"date": day(-5).isoformat()}, resume=resume)
     assert fake.dates == [day(-3).isoformat(), day(-2).isoformat(), day(-1).isoformat()]
     assert pages[-1].resume is None
@@ -376,31 +418,37 @@ async def test_a_resume_keeps_the_window_it_started_with() -> None:
 async def test_a_resume_that_does_not_fit_is_ignored() -> None:
     cursor = {"date": day(-1).isoformat()}
     end = TODAY.isoformat()
+    begin = day(-2).isoformat()
     bad: list[dict[str, Any]] = [
         {},
-        {"date": day(-2).isoformat()},  # no end
-        {"date": "2026-11-xx", "end": end},
-        {"date": day(-2).isoformat(), "end": "soon"},
-        {"date": day(-2).isoformat(), "end": 5},
-        {"date": 5, "end": end},
-        {"date": day(-2).isoformat(), "end": day(3).isoformat()},  # an end in the future
-        {"date": day(-1).isoformat(), "end": day(-3).isoformat()},  # begins after it ends
-        {"date": day(-400).isoformat(), "end": end},  # a window no run makes
-        {"date": day(-12).isoformat(), "end": day(-10).isoformat()},  # a window long gone
-        {"date": None, "end": None},
+        {"date": begin, "p": 0},  # no end
+        {"date": begin, "end": end},  # no page index
+        {"date": "2026-11-xx", "end": end, "p": 0},
+        {"date": begin, "end": "soon", "p": 0},
+        {"date": begin, "end": 5, "p": 0},
+        {"date": 5, "end": end, "p": 0},
+        {"date": begin, "end": day(3).isoformat(), "p": 0},  # an end in the future
+        {"date": day(-1).isoformat(), "end": day(-3).isoformat(), "p": 0},  # begins after it ends
+        {"date": day(-400).isoformat(), "end": end, "p": 0},  # a window no run makes
+        {"date": day(-12).isoformat(), "end": day(-10).isoformat(), "p": 0},  # long gone
+        {"date": None, "end": None, "p": None},
+        {"date": begin, "end": end, "p": -1},
+        {"date": begin, "end": end, "p": "1"},
+        {"date": begin, "end": end, "p": True},
+        {"date": begin, "end": end, "p": 1000},
     ]
     for resume in bad:
         fake = busy_days(-20, 0)
         pages, error = await drain(fake, cursor=cursor, resume=resume)
         assert error is None
-        assert fake.dates[0] == day(-4).isoformat(), resume  # from the cursor, 3 days back
-        assert len(pages) == 5
+        assert fake.calls[0] == (day(-4).isoformat(), 0), resume  # from the cursor, 3 days back
+        assert len(pages) == 10
 
 
-async def test_available_is_the_number_of_papers_the_day_lists() -> None:
-    fake = busy_days(-1, 0)
-    pages = await pages_of(fake, config={"first_lookback_days": 1})
-    assert [p.available for p in pages] == [2, 2]
+async def test_available_is_the_number_of_papers_the_day_lists_so_far() -> None:
+    papers = {YESTERDAY.isoformat(): [row_of(f"2611.{n:05d}", YESTERDAY) for n in range(120)]}
+    pages = await pages_of(FakeHf(papers), config={"first_lookback_days": 1})
+    assert [p.available for p in pages] == [100, 120, 120, 0]  # p=0, p=1, empty; then today
 
 
 async def test_validators_use_the_cache_key_and_only_when_the_answer_has_some() -> None:
@@ -417,9 +465,12 @@ async def test_validators_use_the_cache_key_and_only_when_the_answer_has_some() 
         )
 
     pages = await pages_of(with_etag, config={"first_lookback_days": 1})
-    (url, etag, modified) = pages[0].validators[0]
-    assert url == f"{LISTING}?date={day(-1).isoformat()}&limit=100"
-    assert (etag, modified) == ('"abc"', "Mon, 30 Nov 2026 10:00:00 GMT")
+    urls = [p.validators[0][0] for p in pages[:2]]
+    assert urls == [
+        f"{LISTING}?date={day(-1).isoformat()}&limit=100&p=0",
+        f"{LISTING}?date={day(-1).isoformat()}&limit=100&p=1",
+    ]
+    assert pages[0].validators[0][1:] == ('"abc"', "Mon, 30 Nov 2026 10:00:00 GMT")
 
 
 # --- a day that fails or looks wrong ----------------------------------------------------------
@@ -430,8 +481,8 @@ async def test_a_failing_day_yields_the_days_before_it_and_names_itself_in_the_r
     fake.broken[day(-2).isoformat()] = 500
     pages, error = await drain(fake, cursor={"date": day(-1).isoformat()})
     assert isinstance(error, FetchError) and not isinstance(error, BudgetExhaustedError)
-    assert len(pages) == 2  # days -4 and -3 were read and are handed over before the error
-    assert pages[-1].resume == {"date": day(-2).isoformat(), "end": TODAY.isoformat()}
+    assert len(pages) == 4  # days -4 and -3 (papers, then the empty answer) are handed over
+    assert pages[-1].resume == {"date": day(-2).isoformat(), "end": TODAY.isoformat(), "p": 0}
     assert cursor_dates(pages) == [YESTERDAY.isoformat()] * 2
 
 
@@ -444,9 +495,9 @@ async def test_a_day_that_is_not_a_listing_is_a_source_error_after_the_days_befo
         return fake(request)
 
     pages, error = await drain(answer, cursor={"date": day(-5).isoformat()})
-    assert isinstance(error, SourceError)
-    assert len(pages) == 6  # days -8 to -3, the ones before the bad one, are handed over
-    assert pages[-1].resume == {"date": day(-2).isoformat(), "end": TODAY.isoformat()}
+    assert isinstance(error, SourceError) and day(-2).isoformat() in str(error)
+    assert len(pages) == 12  # days -8 to -3, the ones before the bad one, are handed over
+    assert pages[-1].resume == {"date": day(-2).isoformat(), "end": TODAY.isoformat(), "p": 0}
 
 
 async def test_budget_exhausted_passes_through_with_its_delay() -> None:
@@ -459,7 +510,7 @@ async def test_budget_exhausted_passes_through_with_its_delay() -> None:
 
     pages, error = await drain(answer, cursor={"date": day(-1).isoformat()})
     assert isinstance(error, BudgetExhaustedError) and error.retry_in_s == 600
-    assert len(pages) == 3 and all(p.warnings == () for p in pages)
+    assert len(pages) == 6 and all(p.warnings == () for p in pages)
 
 
 async def test_a_weekday_before_today_with_no_papers_is_a_warning_not_ok() -> None:
@@ -482,15 +533,61 @@ async def test_weekends_and_today_may_be_empty_without_a_warning() -> None:
     fake.papers[TODAY.isoformat()] = []  # the listing of today fills during the day
     pages = await pages_of(fake, cursor={"date": day(-1).isoformat()})
     assert all(p.warnings == () for p in pages)
-    assert len(pages) == 5
+    assert len(pages) == 7  # two days with papers (two answers each), three empty (one each)
 
 
-async def test_a_full_page_is_a_warning_because_the_day_may_be_cut() -> None:
-    papers = {YESTERDAY.isoformat(): [row_of(f"2611.{n:05d}", YESTERDAY) for n in range(100)]}
-    pages = await pages_of(FakeHf(papers), config={"first_lookback_days": 1})
-    page = pages[0]
-    assert len(page.records) == 100  # what came is kept
-    assert "100" in page.warnings[0] and "cut" in page.warnings[0]
+async def test_a_day_of_120_papers_is_read_over_pages_until_an_empty_answer() -> None:
+    day_ = YESTERDAY.isoformat()
+    fake = FakeHf({day_: [row_of(f"2611.{n:05d}", YESTERDAY) for n in range(120)]})
+    pages = await pages_of(fake, config={"first_lookback_days": 1})
+    assert fake.calls[:3] == [(day_, 0), (day_, 1), (day_, 2)]
+    assert [len(p.records) for p in pages[:3]] == [100, 20, 0]
+    stored_ids = {r.external_id for p in pages for r in p.records}
+    assert len(stored_ids) == 120
+    assert [p.cursor for p in pages[:3]] == [None, None, {"date": day_}]  # read after p=2
+    assert all(p.warnings == () for p in pages)
+
+
+async def test_an_api_that_clamps_limit_loses_nothing() -> None:
+    day_ = YESTERDAY.isoformat()
+    fake = FakeHf({day_: [row_of(f"2611.{n:05d}", YESTERDAY) for n in range(120)]}, clamp=80)
+    pages = await pages_of(fake, config={"first_lookback_days": 1})
+    assert len({r.external_id for p in pages for r in p.records}) == 120
+    assert all(p.warnings == () for p in pages)  # no guess about a maximum is needed
+
+
+async def test_a_failure_at_p1_yields_p0_first_and_leaves_the_day_unread() -> None:
+    day_ = YESTERDAY.isoformat()
+    fake = FakeHf({day_: [row_of(f"2611.{n:05d}", YESTERDAY) for n in range(120)]})
+    fake.broken_at[(day_, 1)] = 500
+    pages, error = await drain(fake, cursor={"date": day(-3).isoformat()}, resume=None)
+    assert isinstance(error, FetchError)
+    assert len(pages[-1].records) == 100  # p=0, handed over (P7)
+    assert pages[-1].cursor is None  # the day is not read: the cursor stays
+    assert pages[-1].resume == {"date": day_, "end": TODAY.isoformat(), "p": 1}
+    assert all(date.fromisoformat(c) < YESTERDAY for c in cursor_dates(pages))
+
+
+async def test_an_api_that_ignores_p_is_a_source_error_not_an_endless_loop() -> None:
+    rows = [row_of(f"2611.{n:05d}", YESTERDAY) for n in range(3)]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=json.dumps(rows).encode())
+
+    pages, error = await drain(answer, config={"first_lookback_days": 1})
+    assert isinstance(error, SourceError) and "ignores p" in str(error)
+    assert len(pages) == 1  # the first answer was handed over
+
+
+async def test_a_day_of_more_pages_than_the_cap_is_a_source_error() -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        page = int(request.url.params["p"])
+        rows = [row_of(f"2611.{page:03d}{k:02d}", YESTERDAY) for k in range(2)]
+        return httpx.Response(200, content=json.dumps(rows).encode())
+
+    pages, error = await drain(answer, config={"first_lookback_days": 1})
+    assert isinstance(error, SourceError) and "pages" in str(error)
+    assert len(pages) == hf_papers.MAX_DAY_PAGES - 1
 
 
 # --- end to end through run_source -------------------------------------------------------------
@@ -531,7 +628,7 @@ async def test_a_run_stores_every_paper_and_the_next_run_rereads_without_duplica
     run = await intake.run_source(
         source_db, fetcher, settings, "hf_daily_papers", clock=lambda: NOW
     )
-    assert (run.outcome, run.complete, run.pages, run.items_new) == ("ok", True, 8, 16)
+    assert (run.outcome, run.complete, run.pages, run.items_new) == ("ok", True, 16, 16)
     row = stored(source_db, Source)[0]
     assert row.resume is None and row.cursor == {"date": YESTERDAY.isoformat()}
     ids = {(i.scheme, i.value) for i in stored(source_db, ItemId)}
@@ -576,7 +673,7 @@ async def test_a_failing_day_stores_what_came_before_and_the_next_run_resumes_th
     with pytest.raises(FetchError):
         await intake.run_source(source_db, fetcher, settings, "hf_daily_papers", clock=lambda: NOW)
     row = stored(source_db, Source)[0]
-    assert row.resume == {"date": day(-5).isoformat(), "end": TODAY.isoformat()}
+    assert row.resume == {"date": day(-5).isoformat(), "end": TODAY.isoformat(), "p": 0}
     assert row.cursor == {"date": day(-6).isoformat()}  # read to the end: the day before
     assert stored(source_db, SourceRun)[0].outcome == "failed"
     assert len(stored(source_db, Item)) == 4  # days -7 and -6
@@ -589,6 +686,32 @@ async def test_a_failing_day_stores_what_came_before_and_the_next_run_resumes_th
     assert run.outcome == "ok"
     assert fake.dates[0] == day(-5).isoformat()  # not the top of the window again
     assert len(stored(source_db, Item)) == 16
+    await fetcher.aclose()
+
+
+async def test_a_day_cut_by_a_failure_at_p1_is_finished_by_the_next_run(
+    source_db: Database, tmp_path: Path
+) -> None:
+    day_ = YESTERDAY.isoformat()
+    fake = FakeHf({day_: [row_of(f"2611.{n:05d}", YESTERDAY) for n in range(120)]})
+    fake.broken_at[(day_, 1)] = 500
+    fetcher = make_fetcher(fake)
+    settings = Settings(data_dir=tmp_path, db_path=tmp_path / "tnl.db")
+    with pytest.raises(FetchError):
+        await intake.run_source(source_db, fetcher, settings, "hf_daily_papers", clock=lambda: NOW)
+    row = stored(source_db, Source)[0]
+    assert row.resume == {"date": day_, "end": TODAY.isoformat(), "p": 1}
+    assert row.cursor == {"date": day(-2).isoformat()}  # yesterday is not in it
+    assert len(stored(source_db, Item)) == 100
+
+    fake.broken_at.clear()
+    fake.requests.clear()
+    run = await intake.run_source(
+        source_db, fetcher, settings, "hf_daily_papers", clock=lambda: NOW
+    )
+    assert run.outcome == "ok" and fake.calls[0] == (day_, 1)
+    assert len(stored(source_db, Item)) == 120
+    assert stored(source_db, Source)[0].cursor == {"date": day_}
     await fetcher.aclose()
 
 
@@ -608,7 +731,7 @@ async def test_a_429_defers_the_run_and_keeps_the_position(
         await intake.run_source(source_db, fetcher, settings, "hf_daily_papers", clock=lambda: NOW)
     assert deferred.value.delay_s == 900
     row = stored(source_db, Source)[0]
-    assert row.resume == {"date": day(-3).isoformat(), "end": TODAY.isoformat()}
+    assert row.resume == {"date": day(-3).isoformat(), "end": TODAY.isoformat(), "p": 0}
     assert stored(source_db, SourceRun)[0].outcome == "partial"
     await fetcher.aclose()
 

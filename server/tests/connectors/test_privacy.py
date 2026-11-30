@@ -124,7 +124,7 @@ async def test_hf_daily_papers_sends_no_contact_address_and_no_key(tmp_path: Pat
     settings = marked_settings(tmp_path)
     fake: FakeHf = busy_days(-3, 0)
     await run_connector("hf_daily_papers", {}, fake, settings, ["huggingface.co"])
-    assert len(fake.requests) == 8  # a first run reads seven days back and today
+    assert len(fake.requests) == 12  # 8 days; the 4 with papers are read to an empty answer
     assert_private(fake.requests, settings)
     assert {r.url.host for r in fake.requests} == {"huggingface.co"}
 
