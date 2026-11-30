@@ -74,3 +74,4 @@ codex-out/
 
 # Visual concept originals: the JPEG copies are tracked, the large PNGs stay local
 spikes/visual-concepts/ref/*.png
+spikes/visual-concepts/ref/sheet-*.jpg
