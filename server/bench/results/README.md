@@ -15,7 +15,7 @@ Raw outputs of the step 0 measurements, kept so the reports can be checked and t
 
 - Hardware: RTX 5070 Ti (16 GB), Windows 11. Runtime: Ollama 0.40.19.
 - Command: `uv run tnl bench-screen --models <name> --batch <n> --schema keyed|array --think off|on|low --seed <n> --tag <tag>`.
-- Prompt and schema: `SCREEN_SYSTEM`, `SCREEN_SCHEMA` and `build_screen_prompt` in `src/tnl/e0.py`; the per-id variant `KEYED_SYSTEM` and `keyed_schema` in `src/tnl/bench_screen.py`. They have not changed since the runs (commit `cc8721b` onward).
+- Prompt and schema: `SCREEN_SYSTEM`, `SCREEN_SCHEMA` and `build_screen_prompt` in `src/tnl/e0.py`; the per-id variant `KEYED_SYSTEM` and `keyed_schema` in `src/tnl/bench_screen.py`. They have not changed since the runs (commit `192e832` onward).
 - Temperature 0, context 16,384 tokens.
 - Dataset: `../screen_v0.json` (266 items). `../set_b_constructed.json` is the source of its 100 constructed items and also holds the writer's rationale for each label.
 
