@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from tnl import cli
+from tnl.sqlite_guard import has_wal_reset_fix
 
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
 EMBED_DIM = 384
@@ -37,6 +38,7 @@ class SmokeReport:
     python: str
     sqlite_version: str
     wal: bool
+    wal_reset_fix: bool  # False: this SQLite can corrupt a WAL database (see sqlite_guard)
     fts5: bool
     vec_loaded: bool
     vec_version: str | None
@@ -51,6 +53,7 @@ class SmokeReport:
     def ok(self) -> bool:
         return (
             self.wal
+            and self.wal_reset_fix
             and self.fts5
             and self.embed_dim == EMBED_DIM
             and (self.vec_knn_ok or self.numpy_knn_ok)
@@ -212,11 +215,17 @@ def run_smoke(db_path: Path) -> SmokeReport:
         "numpy knn", lambda: _numpy_knn(probe_vectors, probe_query, 1) == ["x"], False
     )
     embed = attempt("embedding", _embed_check, None)
+    if not has_wal_reset_fix(sqlite3.sqlite_version_info):
+        errors.append(
+            f"sqlite: {sqlite3.sqlite_version} has the WAL-reset corruption bug; "
+            "need 3.51.3 or later (or 3.44.6+, 3.50.7+)"
+        )
 
     return SmokeReport(
         python=sys.version.split()[0],
         sqlite_version=sqlite3.sqlite_version,
         wal=wal,
+        wal_reset_fix=has_wal_reset_fix(sqlite3.sqlite_version_info),
         fts5=fts5,
         vec_loaded=vec_version is not None,
         vec_version=vec_version,

@@ -51,3 +51,13 @@ def test_failure_is_reported_not_raised(tmp_path, monkeypatch):
     assert r.vec_loaded is False and "no ext" in " ".join(r.errors)
     assert r.numpy_knn_ok is True
     assert r.ok is True  # the NumPy fallback keeps the system usable
+
+
+def test_report_says_whether_sqlite_has_the_wal_reset_fix(report):
+    assert report.wal_reset_fix is True
+
+
+def test_report_is_not_ok_on_a_sqlite_without_the_wal_reset_fix(report):
+    from dataclasses import replace
+
+    assert replace(report, wal_reset_fix=False).ok is False

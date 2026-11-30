@@ -31,14 +31,26 @@ Run on 2026-11-30 with `uv run tnl smoke` on the development PC (Windows 11, Ryz
 
 **Vector search = sqlite-vec.** It loaded and answered correctly; the NumPy scan stays as the automatic fallback.
 
-## Open issue for step 1: SQLite version
+## SQLite version: resolved on 2026-11-30
 
-The project's interpreter (uv-managed CPython 3.13.5) links **SQLite 3.49.1**. The research report for this design said a WAL-reset corruption bug was fixed in 3.51.3, with backports in 3.44.6 and 3.50.7. That claim came from a research helper and has not been checked against sqlite.org by me.
+The run above used CPython 3.13.5, which links **SQLite 3.49.1**. That version has the WAL-reset bug.
 
-- 3.49.1 is older than every fixed version named there.
-- The system Python on this PC (3.13.14) links SQLite 3.50.4, which is also not one of the fixed versions.
+Checked by me on https://sqlite.org/wal.html, section 11 ("The WAL-Reset Bug"):
 
-Step 1 must: read the SQLite advisory directly, decide whether the bug can occur in a single-process, one-writer setup, and if it can, pin an interpreter whose SQLite carries the fix before any real data is stored.
+- Present in every version from 3.7.0 to 3.51.2. Fixed in 3.51.3 (2026-03-13) and later. Backports: 3.44.6 and 3.50.7.
+- It affects WAL databases with two or more connections on the same file, "in separate threads or processes", when two of them write or checkpoint at the same instant.
+- A checkpoint that overlaps a commit can leave part of a transaction out of the database file, which corrupts it.
+- SQLite calls it unlikely in common use, and advises upgrading because the consequence is serious. A reproducer that needs no special test hook was published in August 2026.
+
+This application will hold several connections to one WAL database in one process, so the condition applies.
+
+What changed:
+
+- The project is pinned to the uv-managed **CPython 3.13.18** (`server/.python-version`), which links **SQLite 3.53.1**.
+- `tnl.sqlite_guard.require_wal_safe()` raises on an affected version. The storage layer in step 1 calls it before opening the database.
+- `tnl smoke` now reports `wal_reset_fix` and fails without it. A test fails if the project's interpreter links an affected SQLite.
+
+Second run, same PC, after the change: Python 3.13.18, SQLite 3.53.1, `wal_reset_fix` true, all other checks as above, 1.92 ms per text.
 
 ## Other notes
 

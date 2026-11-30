@@ -20,9 +20,7 @@ Test suite at the end of step 0: 157 passed. Lint and type check clean. An indep
 
 ### Storage
 - **SQLite with WAL, FTS5 and `sqlite-vec`** all work here. Embedding with `bge-small-en-v1.5` took 2.67 ms per text.
-- **The Python build must change before step 1 stores real data.** The installed uv-managed CPython 3.13.5 links SQLite 3.49.1. SQLite documents a WAL corruption bug in every version from 3.7.0 to 3.51.2, fixed in 3.51.3 (backports 3.44.6 and 3.50.7). It needs two connections, in threads or processes, with a checkpoint on one overlapping a commit on another. That is the planned design: one process, several connections. Astral's Python builds from 2026-11-24 (CPython 3.13.18) bundle SQLite 3.54.1.
-  - Source: a Codex research task that quotes sqlite.org and the build manifests. I did not open those pages myself.
-  - **Step 1, first task:** move to a Python build with SQLite ≥ 3.51.3, and make start-up refuse to open the database in WAL mode on an affected version.
+- **SQLite WAL-reset bug: resolved.** The first Python used (3.13.5) linked SQLite 3.49.1, which has a documented corruption bug in WAL mode with several connections (versions 3.7.0 to 3.51.2; checked on sqlite.org/wal.html, section 11). The project is now pinned to CPython 3.13.18 with SQLite 3.53.1, and start-up code refuses an affected version. Details: [step0-smoke.md](step0-smoke.md).
 
 ### AI backends
 - **Local models carry all bulk work.** Gemma 4 12B screens at 0.6–0.9 s per item; 5,000 items take 50–72 minutes.
