@@ -367,6 +367,50 @@ async def test_cache_key_is_the_url_as_sent_with_its_query(
     assert "if-modified-since" not in calls.requests[0].headers
 
 
+async def test_cache_key_has_no_secret_but_keeps_the_rest_of_the_query(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    result = await make(calls).get(URL, params={"key": "SECRET", "q": "x"})
+    assert "SECRET" not in result.cache_key
+    assert result.cache_key == URL + "?key=***&q=x"
+    assert calls.requests[0].url.params["key"] == "SECRET"  # the request itself still sends it
+
+
+async def test_cache_key_redacts_every_secret_parameter_in_any_case(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    url = f"{URL}?Key=S1&API_KEY=S2&Access_Token=S3&token=S4&client_secret=S5&page=2"
+    result = await make(calls).get(url)
+    assert (
+        result.cache_key
+        == f"{URL}?Key=***&API_KEY=***&Access_Token=***&token=***&client_secret=***&page=2"
+    )
+
+
+async def test_cache_key_is_the_request_url_before_any_redirect(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, hop_to("https://example.test/final"), httpx.Response(200, text="x"))
+    result = await make(calls).get(URL, params={"q": "1"})
+    assert result.cache_key == URL + "?q=1"
+
+
+async def test_conditional_request_finds_the_row_stored_under_the_redacted_key(
+    db: Database, fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    seed_cache(db, URL + "?key=***&q=x", '"v9"', "Mon, 01 Dec 2026 10:00:00 GMT")
+    seed_cache(db, URL + "?key=SECRET&q=x", '"leaky"', None)  # a secret key is never looked up
+    calls = Calls(fake, httpx.Response(304))
+    result = await make(calls, db=db).get(URL, params={"key": "SECRET", "q": "x"}, conditional=True)
+    sent = calls.requests[0].headers
+    assert sent["if-none-match"] == '"v9"'
+    assert sent["if-modified-since"] == "Mon, 01 Dec 2026 10:00:00 GMT"
+    assert result.not_modified is True
+    assert "SECRET" not in result.cache_key
+
+
 async def test_cache_key_is_the_url_before_any_redirect(
     db: Database, fake: FakeTime, make: Callable[..., Fetcher]
 ) -> None:

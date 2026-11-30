@@ -126,6 +126,13 @@ class FetchResult:
     not_modified: bool
     elapsed_s: float
     validators: tuple[str | None, str | None]  # (ETag, Last-Modified) of this answer
+    cache_key: str
+    """The ``http_cache`` key of this request: the URL as sent, query parameters merged, before
+    any redirect, with the values of secret query parameters (``key``, ``api_key``,
+    ``access_token``, ``token``, ``client_secret``) replaced by ``***``. ``conditional=True``
+    looks the table up by this string. Connectors put it into ``Page.validators`` so that
+    ``store_page`` writes the row under the same key; no secret is ever stored.
+    """
 
     def json(self) -> Any:
         return json.loads(self.body)
@@ -404,13 +411,14 @@ class Fetcher:
             target = httpx.URL(url).copy_merge_params(dict(params or {}))
         except httpx.InvalidURL:
             raise FetchError("error", "invalid URL", url=url) from None
-        key = str(target)  # the http_cache key: the URL as sent, before any redirect
+        key = str(target)  # the URL as sent, before any redirect; it may hold a secret
+        cache_key = redact(key)  # what http_cache is keyed by, and what is safe to store
         sent = dict(headers or {})
         cached: tuple[str | None, str | None] = (None, None)
         if conditional:
             if self._db is None:
                 raise ValueError("a conditional request needs a database to read validators from")
-            cached = await run_db(lambda: self._cached_validators(key))
+            cached = await run_db(lambda: self._cached_validators(cache_key))
             if cached[0] is not None:
                 sent.setdefault("If-None-Match", cached[0])
             if cached[1] is not None:
@@ -444,7 +452,7 @@ class Fetcher:
 
             status = answer.status
             if status == 200 or (status == 304 and conditional):
-                return self._result(key, answer, cached, started)
+                return self._result(key, cache_key, answer, cached, started)
             if status not in RETRY_STATUSES:
                 raise _status_error(status, key)
             advised = self._retry_after(answer.headers)
@@ -491,7 +499,12 @@ class Fetcher:
         return max(0.0, moment.timestamp() - self._wall_clock())
 
     def _result(
-        self, key: str, answer: _Answer, cached: tuple[str | None, str | None], started: float
+        self,
+        key: str,
+        cache_key: str,
+        answer: _Answer,
+        cached: tuple[str | None, str | None],
+        started: float,
     ) -> FetchResult:
         etag = answer.headers.get("etag")
         modified = answer.headers.get("last-modified")
@@ -506,6 +519,7 @@ class Fetcher:
             not_modified=not_modified,
             elapsed_s=self._clock() - started,
             validators=(etag, modified),
+            cache_key=cache_key,
         )
 
 
