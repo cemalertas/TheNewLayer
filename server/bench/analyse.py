@@ -260,6 +260,38 @@ def two_model_designs(items: list[dict[str, Any]], runs: dict[str, dict[str, Any
         print(line)
 
 
+def two_full_passes(items: list[dict[str, Any]], runs: dict[str, dict[str, Any]]) -> None:
+    """Two different models each screen every item; no model sees the other's answer."""
+    ids = [i["id"] for i in items]
+    names = [n for n in runs if n not in TINY]
+    print("\n## Two full passes by different models (baseline runs)\n")
+    print("Cost is the two models' seconds per item added together.\n")
+    print(
+        "| Models | Rule | Recall (80 pos) | Known papers | Neg passed | Recent passed "
+        "| Agreement | s/item |"
+    )
+    print("|---|---|---|---|---|---|---|---|")
+    for n, a in enumerate(names):
+        for b in names[n + 1 :]:
+            out_a, out_b = runs[a]["_outcomes"], runs[b]["_outcomes"]
+            agree = sum(kept(out_a, i) == kept(out_b, i) for i in ids) / len(ids)
+            cost = runs[a]["seconds_per_item"] + runs[b]["seconds_per_item"]
+            for label, rule in (("either keeps", any), ("both keep", all)):
+                final = {
+                    i: ItemOutcome(
+                        "yes" if rule((kept(out_a, i), kept(out_b, i))) else "no", None, 1, True
+                    )
+                    for i in ids
+                }
+                s = score(items, final)
+                print(
+                    f"| {a} + {b} | {label} | {s['pos_retained']}/{s['pos']} "
+                    f"| {subset_recall(items, final, subset='real_known')} "
+                    f"| {pct(s['neg_pass_rate'])} | {pct(s['unlabelled_pass_rate'])} "
+                    f"| {pct(agree)} | {cost:.2f} |"
+                )
+
+
 def misses(items: list[dict[str, Any]], runs: dict[str, dict[str, Any]]) -> None:
     pos_ids = [i["id"] for i in items if i.get("label") == "pos"]
     names = list(runs)
@@ -303,6 +335,7 @@ def main(paths: list[str]) -> None:
     repeats(items, runs)
     faithfulness(items, runs)
     two_model_designs(items, baseline)
+    two_full_passes(items, baseline)
     misses(items, baseline)
 
 
