@@ -458,19 +458,117 @@ async def test_empty_page_while_total_says_more_raises_source_error() -> None:
     assert not warned.records and warned.cursor is None and warned.resume is None
 
 
-async def test_an_empty_page_at_the_end_of_the_list_is_not_an_error(small_pages: None) -> None:
-    # The list ends exactly where the last page ended: the next offset equals the total.
+async def test_a_list_that_ends_on_a_page_boundary_ends_the_group(small_pages: None) -> None:
+    # The first page's total is 5 and the page held 5: the next offset equals it, no more request.
     fake = FakeArxiv({search("cs.AI"): newest_first(5, spacing_h=1)})
     pages = await pages_of(fake, groups={"g": ["cs.AI"]})
     assert fake.seen == [(search("cs.AI"), 0)]
     assert pages[0].resume is None and pages[0].available == 5
 
 
-async def test_a_group_with_no_papers_ends_without_a_cursor_entry() -> None:
+def odd_answers(fake: FakeArxiv, rule: Callable[[str, int], bytes | None]) -> Callable[..., Any]:
+    """The fake API, except where ``rule(search, start)`` gives the body of the answer."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        body = rule(request.url.params["search_query"], int(request.url.params["start"]))
+        return fake(request) if body is None else httpx.Response(200, content=body)
+
+    return answer
+
+
+async def test_a_group_whose_first_page_says_zero_results_is_a_warning_not_ok(
+    source_db: Database, tmp_path: Path
+) -> None:
     fake = FakeArxiv({search("cs.AI"): []})
-    pages = await pages_of(fake, groups={"g": ["cs.AI"]}, cursor={"groups": {"x": "keep"}})
-    (page,) = pages
-    assert page.cursor == {"groups": {"x": "keep"}} and page.resume is None
+    kept = {"groups": {"g1": hours_ago(30).isoformat()}}
+    pages, error = await drain(make_fetcher(fake), groups={"g1": ["cs.AI"]}, cursor=kept)
+    assert isinstance(error, SourceError) and "every partition failed: g1" in str(error)
+    (warned,) = pages
+    assert "empty page at start 0" in warned.warnings[0]
+    assert warned.cursor is None and warned.resume is None and not warned.records
+    # Through run_source the run is failed, not "ok, 0 new".
+    with source_db.write() as s:
+        row = s.scalars(select(Source)).one()
+        row.config = {"groups": {"g1": ["cs.AI"]}}
+        row.cursor = kept
+    fetcher = make_fetcher(fake)
+    settings = Settings(data_dir=tmp_path, db_path=tmp_path / "tnl.db")
+    with pytest.raises(SourceError):
+        await intake.run_source(source_db, fetcher, settings, "arxiv", clock=lambda: NOW)
+    assert stored(source_db, SourceRun)[0].outcome == "failed"
+    assert stored(source_db, Source)[0].cursor == kept
+    await fetcher.aclose()
+
+
+async def test_an_empty_page_after_the_first_ends_nothing_and_moves_no_cursor(
+    small_pages: None,
+) -> None:
+    # The PC was off nine days. Pages 0 and 5 are read; the page at 10 is a valid feed with no
+    # entries and a total of 0. Stopping there would set the cursor to the newest paper and
+    # leave everything older than offset 10 unread.
+    times = newest_first(60)
+    universe = {search("cs.AI"): times, search("cs.LG"): newest_first(8, spacing_h=6)}
+    fake = FakeArxiv(universe)
+    old = hours_ago(9 * 24).isoformat()
+    cursor = {"groups": {"g1": old}}
+    empty = feed_xml([], total=0, start=10)
+    answer = odd_answers(
+        fake, lambda q, start: empty if q == search("cs.AI") and start >= 10 else None
+    )
+    pages, error = await drain(
+        make_fetcher(answer), groups={"g1": ["cs.AI"], "g2": ["cs.LG"]}, cursor=cursor
+    )
+    assert error is None  # g2 went on
+    (warned,) = [p for p in pages if p.warnings]
+    assert "empty page at start 10" in warned.warnings[0]
+    assert warned.cursor is None and warned.resume is not None and warned.resume["group"] == "g2"
+    cursors = [p.cursor for p in pages if p.cursor is not None]
+    assert len(cursors) == 1  # g2's last page only
+    assert cursors[0]["groups"]["g1"] == old  # g1's entry is what it was
+    assert [p.cursor for p in pages[:2]] == [None, None]  # g1's two full pages moved nothing
+
+
+async def test_a_total_that_drops_below_what_was_read_is_a_warning(small_pages: None) -> None:
+    for wrong_total in (9, 30):  # below start + rows (10), and below the first page's 40
+        fake = FakeArxiv(
+            {search("cs.AI"): newest_first(40), search("cs.LG"): newest_first(8, spacing_h=6)}
+        )
+        old = hours_ago(9 * 24).isoformat()
+        entries = [entry_xml(f"2611.9{n:04d}", hours_ago(100 + n)) for n in range(5)]
+        liar = feed_xml(entries, total=wrong_total, start=5)
+        answer = odd_answers(
+            fake, lambda q, start, liar=liar: liar if q == search("cs.AI") and start == 5 else None
+        )
+        pages, error = await drain(
+            make_fetcher(answer),
+            groups={"g1": ["cs.AI"], "g2": ["cs.LG"]},
+            cursor={"groups": {"g1": old}},
+        )
+        assert error is None
+        (warned,) = [p for p in pages if p.warnings]
+        assert "totalResults" in warned.warnings[0] and warned.cursor is None
+        assert [p.cursor["groups"]["g1"] for p in pages if p.cursor] == [old]
+
+
+async def test_the_end_by_total_uses_the_total_of_the_groups_first_page(small_pages: None) -> None:
+    # A later page may report a bigger total (new papers arrive); the first page's decides.
+    times = newest_first(40)
+    fake = FakeArxiv({search("cs.AI"): times})
+    ids = fake.ids(search("cs.AI"))
+    last = feed_xml([entry_xml(ids[n], times[n]) for n in range(35, 40)], total=50, start=35)
+    answer = odd_answers(fake, lambda q, start: last if start == 35 else None)
+    pages = await pages_of_handler(
+        answer, groups={"g": ["cs.AI"]}, extra={"first_lookback_days": 400}
+    )
+    assert len(pages) == 8  # 40 entries, 5 a page: the group ends at offset 40, not 50
+    assert pages[0].resume is not None and pages[0].resume["total"] == 40
+    assert pages[-1].resume is None and pages[-1].cursor is not None
+
+
+async def pages_of_handler(handler: Callable[..., Any], **kwargs: Any) -> list[Page]:
+    pages, error = await drain(make_fetcher(handler), **kwargs)
+    assert error is None, error
+    return pages
 
 
 async def test_each_group_writes_the_whole_cursor_on_its_last_page(small_pages: None) -> None:
@@ -498,10 +596,12 @@ async def test_every_page_but_the_last_carries_resume(small_pages: None) -> None
     since = (NOW - timedelta(days=7)).isoformat()
     assert pages[0].resume == {
         "group": "g1", "query": search("cs.AI"), "start": 5, "newest": newest, "since": since,
+        "total": 8,
     }  # fmt: skip
     # The last page of a group names the next group, at its start.
     assert pages[1].resume == {
         "group": "g2", "query": search("cs.LG"), "start": 0, "newest": None, "since": None,
+        "total": None,
     }  # fmt: skip
     assert pages[-1].cursor is not None
 
@@ -554,8 +654,12 @@ async def test_a_resume_made_for_another_search_or_unreadable_is_ignored(
         {**base, "start": -1},
         {**base, "start": "5"},
         {**base, "start": True},
-        {**base, "start": 5, "newest": "yesterday"},
-        {**base, "start": 5, "since": "2026-11-01T00:00:00"},  # no zone
+        {**base, "start": 5, "newest": "yesterday", "total": 40},
+        {**base, "start": 5, "since": "2026-11-01T00:00:00", "total": 40},  # no zone
+        {**base, "start": 5},  # an offset without the total it was read under
+        {**base, "start": 5, "total": 0},
+        {**base, "start": 5, "total": True},
+        {**base, "start": 5, "total": "40"},
         {"group": "g"},
         {},
     ]
