@@ -1,0 +1,153 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/5DCm/dQpUycXR5m7DH0uB3eGstI</id>
+  <title>arXiv Query: search_query=cat:cs.AI OR cat:eess.SP&amp;id_list=&amp;start=0&amp;max_results=3</title>
+  <updated>2026-11-30T22:53:20Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=cat:cs.AI+OR+cat:eess.SP&amp;start=0&amp;max_results=3&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>3</opensearch:itemsPerPage>
+  <opensearch:totalResults>256910</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2611.37957v1</id>
+    <title>MultiVerse: A Trustworthy Tool-Use Benchmark for Real-World Task Delegation under Harnesses</title>
+    <updated>2026-11-27T18:59:57Z</updated>
+    <link href="https://arxiv.org/abs/2611.37957v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.37957v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>As agents improve, users delegate increasingly complex tasks involving sequences of tool calls across multiple services. These requests are often incomplete or constrained, requiring agents to ask for clarification or follow instructions that change how they ordinarily use tools and communicate. Moreover, users often make requests through end-user harnesses, such as Hermes and OpenClaw, which change how models act. Therefore, a tool-use benchmark for such tasks must use realistic service interfaces, support multi-turn user interaction, assess instruction-based behavioral steering, and compare models across harnesses. Trustworthy evaluation also requires distinguishing agent failures from errors introduced by the infrastructure, harness integrations, user simulators, or verifiers. We present MultiVerse, a benchmark for cross-service delegation that simulates 35 real-world services with 809 tools in a self-contained sandbox. Its tasks include behavioral instructions and multi-turn settings that test whether agents seek missing information from a reticent user simulator. We compare nine proprietary and three open-weight models on the same tasks under one bare harness (a simple loop) and four end-user harnesses. The strongest model-harness pair achieves a mean success rate of 70.0%, compared with 52.4% with an open-weight model. Instruction-following weaknesses differ across constraints and models. Agents struggle to obtain user-held information: in the multi-turn setting, 29.5% of attempts end without the agent consulting the user for information needed to solve the task. No harness is consistently best. On average, end-user harnesses perform nearly identically to the bare harness, despite large gains and losses for particular model-harness-setting combinations. MultiVerse enables the community to reliably test agent improvements in the various aspects that matter in real-world tool use.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-27T18:59:57Z</published>
+    <arxiv:comment>Project page: https://multiverse-benchmark.com</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Sohee Yang</name>
+    </author>
+    <author>
+      <name>Selcuk Gun</name>
+    </author>
+    <author>
+      <name>Nora Kassner</name>
+    </author>
+    <author>
+      <name>Rafael Mosquera-Gómez</name>
+    </author>
+    <author>
+      <name>Minsuk Chang</name>
+    </author>
+    <author>
+      <name>Yennie Jun</name>
+    </author>
+    <author>
+      <name>Yuan Shangguan</name>
+    </author>
+    <author>
+      <name>Julie Liu</name>
+    </author>
+    <author>
+      <name>Idan Heimlich Shtacher</name>
+    </author>
+    <author>
+      <name>Michele Bevilacqua</name>
+    </author>
+    <author>
+      <name>Yang Song</name>
+    </author>
+    <author>
+      <name>Abhijit Rao</name>
+    </author>
+    <author>
+      <name>Sun Jae Lee</name>
+    </author>
+    <author>
+      <name>Eric Zhu</name>
+    </author>
+    <author>
+      <name>Chenmei Li</name>
+    </author>
+    <author>
+      <name>Palak Jain</name>
+    </author>
+    <author>
+      <name>Abhirut Gupta</name>
+    </author>
+    <author>
+      <name>Jifan Zhu</name>
+    </author>
+    <author>
+      <name>Shashi Narayan</name>
+    </author>
+    <author>
+      <name>Stephan Lee</name>
+    </author>
+    <author>
+      <name>Prateek Kolhar</name>
+    </author>
+    <author>
+      <name>Anirudha Rayasam</name>
+    </author>
+    <author>
+      <name>Xiaowei Li</name>
+    </author>
+    <author>
+      <name>Kurt Bollacker</name>
+    </author>
+    <author>
+      <name>Peter Mattson</name>
+    </author>
+    <author>
+      <name>Mor Geva</name>
+    </author>
+    <author>
+      <name>Max Bartolo</name>
+    </author>
+    <author>
+      <name>Sebastian Riedel</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.37955v1</id>
+    <title>Grounded in Imagination: Belief-Guided Embodied Task Planning in Uncertain, Dynamic Environments</title>
+    <updated>2026-11-27T18:59:52Z</updated>
+    <link href="https://arxiv.org/abs/2611.37955v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.37955v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>A robot in a household faces heterogeneous uncertainty: unknown object locations, unstated arrangement preferences, and a housemate who might move things by unclear habits. Such settings require planning that is grounded in imagination: driven not only by the observed state, but also by beliefs about task-relevant unknowns. This leads to two challenges: identifying and representing the task-relevant unknowns among the unbounded possibilities of an open world and revising them from new observations. To address these challenges, we propose BeliefAct, an LLM-based planning framework that identifies and represents task-relevant beliefs as free-form questions with probability-weighted answers, a representation that generalizes beyond a fixed set. To facilitate belief updates, it pairs each hypothesis with a test action that would settle it and the outcome expected if it holds, and updates hypothesis weights by comparing these predictions against subsequent observations. To systematically test planning under heterogeneous uncertainty, we introduce DUET-Bench, a benchmark built on BEHAVIOR-1K with eight household task families, where the initial configuration, the goal interpretation, or an external process is uncertain. On DUET-Bench, BeliefAct achieves the highest overall success rate of 86.7%, the fewest rounds at 61.4 versus 65.3-71.7 for baselines, and the lowest interaction cost of 169.7 m. Under a tighter 60-round budget, it completes 75.0% of episodes versus 65.0-67.5% for all four baselines. Qualitative analysis finds that on dynamic tasks, round savings emerge after the robot first observes an external change, highlighting the role of evidence-driven belief revision. It also transfers to two-agent Communicative Watch-and-Help, maintaining 100% completion with the fewest steps and shortest travel distance.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-27T18:59:52Z</published>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Anqi Li</name>
+    </author>
+    <author>
+      <name>Yijia Weng</name>
+    </author>
+    <author>
+      <name>Yang You</name>
+    </author>
+    <author>
+      <name>Yining Hong</name>
+    </author>
+    <author>
+      <name>Leonidas Guibas</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.37953v1</id>
+    <title>Local Matters: Calibration Requirements in Online Conformal Forecasting</title>
+    <updated>2026-11-27T18:59:45Z</updated>
+    <link href="https://arxiv.org/abs/2611.37953v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.37953v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This paper emphasizes the significance of the Local Calibration Requirement (LCR) for probabilistic forecasting models used in real-time, risk-aware decision support. We first formalize different granularities of calibration requirements for probabilistic forecasting models and analyze existing models through the lens of these requirements. We show that, while Adaptive Conformal Inference (ACI) meets the global calibration requirement, it satisfies the LCR only to a limited extent, particularly under sudden distribution shifts. However, operational decisions are made over short time local operational windows, during which Prediction Intervals (PIs) may fail repeatedly even when the long-run coverage is on target. It necessitates the adoption of local evaluation metrics that quantify how often, and how severely, PIs fail within operating windows. Motivated by this analysis, we propose Locally Adaptive Conformal Inference (LACI), a simple modification of the ACI recursion that incorporates local coverage errors into its weighting mechanism to improve local calibration. We derive theoretical results showing that, under abrupt changes in the data distribution, LACI applies a stronger corrective update than ACI and hence can improve the calibration within operational local window. Extensive experiments on nine real-world energy datasets show that LACI improves the local calibration of ACI and its variants, along with a case study that shows that this improvement translates into lower operational costs in energy application.</summary>
+    <category term="stat.ML" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-27T18:59:45Z</published>
+    <arxiv:primary_category term="stat.ML"/>
+    <author>
+      <name>Manush Sanchela</name>
+    </author>
+    <author>
+      <name>Pritam Anand</name>
+    </author>
+  </entry>
+</feed>

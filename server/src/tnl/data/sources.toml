@@ -19,6 +19,16 @@ role = "technology"
 connector = "arxiv"
 interval_hours = 12
 hosts = ["export.arxiv.org", "arxiv.org"]
+# Every cs.* and eess.* category by name, and the physics and statistics ones the design
+# names, in groups of at most 12 (the connector refuses a larger one). arXiv announces once a
+# day, so a run every 12 hours is enough. Optional: first_lookback_days (default 7).
+[source.config.groups]
+cs_1 = ["cs.AI", "cs.AR", "cs.CC", "cs.CE", "cs.CG", "cs.CL", "cs.CR", "cs.CV", "cs.CY", "cs.DB", "cs.DC", "cs.DL"]
+cs_2 = ["cs.DM", "cs.DS", "cs.ET", "cs.FL", "cs.GL", "cs.GR", "cs.GT", "cs.HC", "cs.IR", "cs.IT", "cs.LG", "cs.LO"]
+cs_3 = ["cs.MA", "cs.MM", "cs.MS", "cs.NA", "cs.NE", "cs.NI", "cs.OH", "cs.OS", "cs.PF", "cs.PL", "cs.RO", "cs.SC"]
+cs_4 = ["cs.SD", "cs.SE", "cs.SI", "cs.SY"]
+eess = ["eess.AS", "eess.IV", "eess.SP", "eess.SY"]
+physics = ["physics.app-ph", "physics.ins-det", "physics.optics", "cond-mat.mtrl-sci", "cond-mat.mes-hall", "quant-ph", "stat.ML"]
 
 [[source]]
 key = "hf_daily_papers"

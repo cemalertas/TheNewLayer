@@ -3,6 +3,7 @@
 A connector task adds one import line here, so that its connector registers itself.
 """
 
+from tnl.connectors import arxiv as _arxiv  # noqa: F401  (registers "arxiv")
 from tnl.connectors import selftest as _selftest  # noqa: F401  (registers "selftest")
 from tnl.connectors.base import (
     CONNECTORS,

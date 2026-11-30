@@ -319,7 +319,8 @@ def test_source_schedules_are_part_of_all_schedules(
             assert s.scalars(select(Source.state).where(Source.key == "selftest")).one() == "active"
     finally:
         runtime.db.dispose()
-    assert enabled == {"events.prune", "source:selftest"}
+    # Every built connector has a schedule of its own; selftest has one only under its variable.
+    assert {"events.prune", "source:selftest"} <= enabled
 
     monkeypatch.delenv("TNL_SELFTEST")
     runtime = build_runtime(replace(settings))
@@ -329,7 +330,7 @@ def test_source_schedules_are_part_of_all_schedules(
             state = s.scalars(select(Source.state).where(Source.key == "selftest")).one()
     finally:
         runtime.db.dispose()
-    assert enabled == {"events.prune"}
+    assert "events.prune" in enabled and "source:selftest" not in enabled
     assert state == "retired"
 
 

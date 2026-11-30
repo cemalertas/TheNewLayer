@@ -1,0 +1,117 @@
+"""No connector sends the contact address, and a key goes only to the host it belongs to.
+
+Each connector task adds one case: the connector runs against a mock transport with the
+contact address and every key set to marker strings, and every request it makes is searched
+for them. The contact address appears in none; a key appears only in a request to its own host.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import fields
+from pathlib import Path
+
+import httpx
+
+from tests.conftest import NOW
+from tests.connectors.test_arxiv import FakeArxiv, newest_first, search
+from tnl.config import Settings
+from tnl.connectors import CONNECTORS
+from tnl.fetch.client import Fetcher, HostPolicy
+
+CONTACT_MARKER = "contact-marker-7d41@example.test"
+# settings field -> the one host that may receive that key
+KEY_HOSTS: dict[str, str] = {"github_token": "api.github.com"}
+KEY_FIELDS = (
+    "github_token",
+    "stackexchange_key",
+    "sam_key",
+    "regulations_key",
+    "uspto_key",
+    "epo_key",
+    "nexar_key",
+)
+
+
+def marked_settings(tmp_path: Path) -> Settings:
+    keys = {name: f"key-marker-{name}-9f3a" for name in KEY_FIELDS}
+    assert set(keys) <= {f.name for f in fields(Settings)}
+    return Settings(
+        data_dir=tmp_path, db_path=tmp_path / "tnl.db", contact_email=CONTACT_MARKER, **keys
+    )
+
+
+def request_text(request: httpx.Request) -> str:
+    head = "\n".join(f"{k}: {v}" for k, v in request.headers.items())
+    return f"{request.method} {request.url}\n{head}\n{request.content.decode('utf-8', 'replace')}"
+
+
+def assert_private(requests: list[httpx.Request], settings: Settings) -> None:
+    assert requests, "the connector made no request"
+    for request in requests:
+        text = request_text(request)
+        assert CONTACT_MARKER not in text, request.url
+        for name in KEY_FIELDS:
+            marker = getattr(settings, name)
+            if marker in text:
+                assert request.url.host == KEY_HOSTS.get(name), (name, request.url)
+
+
+async def run_connector(
+    name: str,
+    config: dict[str, object],
+    handler: Callable[[httpx.Request], httpx.Response],
+    settings: Settings,
+    hosts: list[str],
+) -> None:
+    async def no_sleep(_: float) -> None:
+        return None
+
+    fetcher = Fetcher(
+        transport=httpx.MockTransport(handler),
+        policies={host: HostPolicy(0.0) for host in hosts},
+        sleep=no_sleep,
+        retries=0,
+    )
+    try:
+        async for _ in CONNECTORS[name].pages(
+            config=config, cursor=None, resume=None, fetcher=fetcher, now=NOW, settings=settings
+        ):
+            pass
+    finally:
+        await fetcher.aclose()
+
+
+async def test_arxiv_sends_no_contact_address_and_no_key(tmp_path: Path) -> None:
+    settings = marked_settings(tmp_path)
+    fake = FakeArxiv({search("cs.AI"): newest_first(3), search("cs.LG"): newest_first(3)})
+    await run_connector(
+        "arxiv",
+        {"groups": {"g1": ["cs.AI"], "g2": ["cs.LG"]}},
+        fake,
+        settings,
+        ["export.arxiv.org"],
+    )
+    assert len(fake.requests) == 2
+    assert_private(fake.requests, settings)
+    assert {r.url.host for r in fake.requests} == {"export.arxiv.org"}
+
+
+def test_the_check_itself_catches_a_leak(tmp_path: Path) -> None:
+    settings = marked_settings(tmp_path)
+    leaky = httpx.Request("GET", "https://example.test/x", headers={"X-Mail": CONTACT_MARKER})
+    keyed = httpx.Request(
+        "GET", "https://example.test/x", params={"t": settings.github_token or ""}
+    )
+    for request in (leaky, keyed):
+        try:
+            assert_private([request], settings)
+        except AssertionError:
+            continue
+        raise AssertionError(f"a leak went unnoticed: {request.url}")
+    fine = httpx.Request(
+        "GET",
+        "https://api.github.com/x",
+        headers={"Authorization": f"Bearer {settings.github_token}"},
+    )
+    assert_private([fine], settings)
