@@ -19,7 +19,16 @@ from tnl.connectors import CONNECTORS, arxiv
 from tnl.connectors.arxiv import ArxivConnector, groups_of, parse, parse_page
 from tnl.connectors.base import SourceError
 from tnl.db import Database
-from tnl.db.models import Item, ItemId, ItemSource, Link, Observation, RejectedRecord, Source
+from tnl.db.models import (
+    Item,
+    ItemId,
+    ItemSource,
+    Link,
+    Observation,
+    RejectedRecord,
+    Source,
+    SourceRun,
+)
 from tnl.fetch.client import BudgetExhaustedError, Fetcher, HostPolicy
 from tnl.ids import ids_from_text
 from tnl.ingest import Page
@@ -671,6 +680,39 @@ async def test_budget_exhausted_is_never_a_warning(small_pages: None) -> None:
     assert error.retry_in_s == 600
     assert [p.warnings for p in pages] == [(), ()]  # g1's pages came first; no warning page
     assert pages[-1].cursor is not None  # g1 was complete and stored its cursor
+
+
+async def test_a_429_in_the_second_group_defers_the_run_and_keeps_what_was_stored(
+    source_db: Database, small_pages: None, tmp_path: Path
+) -> None:
+    universe = {search("cs.AI"): newest_first(8, spacing_h=6), search("cs.LG"): newest_first(8)}
+    fake = FakeArxiv(universe)
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "cs.LG" in request.url.params["search_query"]:
+            return httpx.Response(429)  # no Retry-After: left alone for 900 s
+        return fake(request)
+
+    with source_db.write() as s:
+        s.scalars(select(Source)).one().config = {"groups": {"g1": ["cs.AI"], "g2": ["cs.LG"]}}
+    pages, error = await drain(make_fetcher(answer), groups={"g1": ["cs.AI"], "g2": ["cs.LG"]})
+    assert isinstance(error, BudgetExhaustedError) and error.retry_in_s == 900
+    assert [p.warnings for p in pages] == [(), ()]  # no warning page for g2
+    # The page in hand when the host said 429 is the last page of g1, with its cursor and
+    # the resume that names g2.
+    assert pages[-1].cursor == {"groups": {"g1": newest_first(8, spacing_h=6)[0].isoformat()}}
+    assert pages[-1].resume is not None and pages[-1].resume["group"] == "g2"
+
+    fetcher = make_fetcher(answer)
+    settings = Settings(data_dir=tmp_path, db_path=tmp_path / "tnl.db")
+    with pytest.raises(RetryLater) as deferred:
+        await intake.run_source(source_db, fetcher, settings, "arxiv", clock=lambda: NOW)
+    assert deferred.value.delay_s == 900
+    row = stored(source_db, Source)[0]
+    assert set(row.cursor["groups"]) == {"g1"}
+    assert row.resume is not None and (row.resume["group"], row.resume["start"]) == ("g2", 0)
+    assert stored(source_db, SourceRun)[0].outcome == "partial"
+    await fetcher.aclose()
 
 
 async def test_a_page_that_is_not_the_feed_is_a_warning_for_its_group(small_pages: None) -> None:

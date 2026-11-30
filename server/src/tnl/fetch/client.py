@@ -43,6 +43,7 @@ RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 RETRY_WAITS_S = (2.0, 8.0, 30.0)
 MAX_RETRY_AFTER_S = 120.0
 UNKNOWN_RESET_S = 3600.0  # how long a host stays closed when its reset time is unreadable
+RATE_LIMIT_RETRY_S = 900.0  # how long a host that still says 429 after the retries is left alone
 DECODE_STEP = 64 * 1024  # decoded bytes produced per step, so a bomb is stopped near the cap
 _CAP_EXTENSION = "tnl_max_bytes"
 
@@ -485,6 +486,14 @@ class Fetcher:
                     http_status=status,
                 )
             if last:
+                if status == 429:
+                    # Still rate limited after the retries: the whole host is, not one request.
+                    raise BudgetExhaustedError(
+                        f"HTTP 429 after {self._retries + 1} attempts",
+                        url=key,
+                        retry_in_s=RATE_LIMIT_RETRY_S if advised is None else advised,
+                        http_status=status,
+                    )
                 raise _status_error(status, key)
             wait = max(wait, advised or 0.0)
             log.warning("fetch %s: HTTP %s, retrying in %.0f s", redact(key), status, wait)

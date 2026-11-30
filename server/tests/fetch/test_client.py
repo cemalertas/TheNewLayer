@@ -254,6 +254,29 @@ async def test_retry_after_is_honoured_up_to_120_seconds(
     assert fake.sleeps == [45]
 
 
+async def test_a_429_after_the_retries_is_a_budget_for_the_whole_host(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(429))
+    with pytest.raises(BudgetExhaustedError) as info:
+        await make(calls).get(URL)
+    assert info.value.retry_in_s == 900
+    assert info.value.http_status == 429
+    assert len(calls.requests) == 4
+    assert fake.sleeps == [2, 8, 30]
+
+    calls = Calls(fake, httpx.Response(429, headers={"Retry-After": "30"}))
+    with pytest.raises(BudgetExhaustedError) as info:
+        await make(calls).get(URL)
+    assert info.value.retry_in_s == 30
+
+    # Other statuses stay plain errors after the retries.
+    calls = Calls(fake, httpx.Response(503))
+    with pytest.raises(FetchError) as plain:
+        await make(calls).get(URL)
+    assert not isinstance(plain.value, BudgetExhaustedError)
+
+
 async def test_retry_after_longer_than_120s_raises_budget(
     fake: FakeTime, make: Callable[..., Fetcher]
 ) -> None:
