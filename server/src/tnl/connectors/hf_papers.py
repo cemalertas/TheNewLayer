@@ -10,7 +10,11 @@ maximum was not probed, so no read depends on it: each day is read with ``p = 0,
 until an answer holds no papers, and every answer is a page of its own.
 
 Cursor: ``{"date": <ISO date>}``, the newest day that has been read to its end (to the empty
-answer that follows its last papers). It never passes
+answer that follows its last papers), and ``"pending": [<ISO date>, ...]`` while some weekday
+answered empty and was not read again yet (final review, finding 4). Such a day is a warning the
+first time; the next run's window starts at it, however far behind the cursor it is, and the day
+leaves ``pending`` when it is read to its end again (with papers, or empty a second time, which
+confirms it). It never passes
 yesterday (P4): a day is read again after it has closed, because a listing still receives papers
 after its day. For the same reason a run starts ``OVERLAP_DAYS`` before the cursor and reads
 every day up to and including today. A first run starts ``first_lookback_days`` (config, default
@@ -170,6 +174,22 @@ def _day(value: Any) -> date | None:
         return None
 
 
+def _pending(cursor: Mapping[str, Any] | None, yesterday: date) -> set[date]:
+    """The empty weekdays of the cursor that wait for a second read; unreadable ones are left out.
+
+    A day older than a year is dropped, so that a broken entry cannot stretch every window.
+    """
+    listed = cursor.get("pending") if isinstance(cursor, Mapping) else None
+    if not isinstance(listed, list):
+        return set()
+    days = {_day(value) for value in listed}
+    return {
+        d
+        for d in days
+        if d is not None and d <= yesterday and (yesterday - d).days <= MAX_WINDOW_DAYS
+    }
+
+
 def _resume_window(resume: Mapping[str, Any] | None, today: date) -> tuple[date, date, int] | None:
     """The day, window end and page index an unfinished run goes on with; else None (P3)."""
     if not isinstance(resume, Mapping):
@@ -214,12 +234,15 @@ class HfDailyPapersConnector:
         read_to = _day(cursor.get("date")) if isinstance(cursor, Mapping) else None
         if read_to is not None:
             read_to = min(read_to, yesterday)  # a cursor from the future is not trusted
+        pending = _pending(cursor, yesterday)
 
         window = _resume_window(resume, today)
         if window is not None:
             current, end, page = window
         else:
             current = read_to - timedelta(days=OVERLAP_DAYS) if read_to else today - lookback
+            if pending:  # an empty weekday not yet confirmed is read again, however old
+                current = min(current, min(pending))
             end, page = today, 0
 
         while current <= end:
@@ -244,13 +267,22 @@ class HfDailyPapersConnector:
                     # The empty answer ends the day: only now is it read to its end, and the
                     # cursor never moves back or past yesterday.
                     warnings: tuple[str, ...] = ()
-                    if page == 0 and current < today and current.weekday() < 5:
+                    suspect = page == 0 and current < today and current.weekday() < 5
+                    if suspect and current not in pending:
+                        # Kept pending: the next run reads this day again, whatever the cursor.
                         warnings = (f"no papers listed for {current.isoformat()}, a weekday",)
+                        pending.add(current)
+                    else:
+                        # Read to its end with papers, or empty a second time: confirmed.
+                        pending.discard(current)
                     closed = min(current, yesterday)
                     newest = max(read_to, closed) if read_to else closed
                     following = None if current >= end else _resume(current + _DAY, end, 0)
+                    whole: dict[str, Any] = {"date": newest.isoformat()}
+                    if pending:
+                        whole["pending"] = sorted(d.isoformat() for d in pending)
                     yield Page(
-                        cursor={"date": newest.isoformat()},
+                        cursor=whole,
                         resume=following,
                         available=len(read),
                         warnings=warnings,

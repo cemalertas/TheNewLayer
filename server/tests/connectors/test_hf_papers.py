@@ -525,6 +525,42 @@ async def test_a_weekday_before_today_with_no_papers_is_a_warning_not_ok() -> No
     assert warned.resume is not None  # the run goes on
 
 
+async def test_an_empty_weekday_is_read_again_by_the_next_run_however_old() -> None:
+    # Final review finding 4: in a catch-up from day(-10), Monday 23 November (day(-8)) answers
+    # empty by mistake. The cursor reaches yesterday; the next run must still read 23 November
+    # again, although it is far outside the three-day overlap.
+    monday = day(-8)
+    assert monday.weekday() == 0
+    fake = busy_days(-12, 0)
+    listed = fake.papers[monday.isoformat()]
+    fake.papers[monday.isoformat()] = []
+    first = await pages_of(fake, cursor={"date": day(-10).isoformat()})
+    assert any(monday.isoformat() in w for p in first for w in p.warnings)
+    cursor = [p.cursor for p in first if p.cursor is not None][-1]
+    assert cursor["date"] == YESTERDAY.isoformat()
+
+    fake.papers[monday.isoformat()] = listed  # the listing answers properly now
+    fake.requests.clear()
+    second = await pages_of(fake, cursor=dict(cursor))
+    assert monday.isoformat() in fake.dates
+    read = {r.external_id for p in second for r in p.records}
+    assert {row["paper"]["id"] for row in listed} <= read
+    # Read to its end, the day is no longer pending: a third run reads only the overlap.
+    last = [p.cursor for p in second if p.cursor is not None][-1]
+    assert last == {"date": YESTERDAY.isoformat()}
+
+
+async def test_an_empty_weekday_that_is_empty_again_is_believed() -> None:
+    monday = day(-8)
+    fake = busy_days(-12, 0)
+    fake.papers[monday.isoformat()] = []
+    first = await pages_of(fake, cursor={"date": day(-10).isoformat()})
+    cursor = [p.cursor for p in first if p.cursor is not None][-1]
+    second = await pages_of(fake, cursor=dict(cursor))
+    assert all(p.warnings == () for p in second)  # retried and empty again: confirmed
+    assert [p.cursor for p in second if p.cursor is not None][-1] == {"date": YESTERDAY.isoformat()}
+
+
 async def test_weekends_and_today_may_be_empty_without_a_warning() -> None:
     assert day(-2).weekday() == 6 and day(-3).weekday() == 5  # 29 and 28 November
     fake = busy_days(-9, 0)
@@ -701,7 +737,10 @@ async def test_a_day_cut_by_a_failure_at_p1_is_finished_by_the_next_run(
         await intake.run_source(source_db, fetcher, settings, "hf_daily_papers", clock=lambda: NOW)
     row = stored(source_db, Source)[0]
     assert row.resume == {"date": day_, "end": TODAY.isoformat(), "p": 1}
-    assert row.cursor == {"date": day(-2).isoformat()}  # yesterday is not in it
+    # Yesterday is not in it. The fake lists nothing on 24 to 27 November, weekdays: they wait
+    # in "pending" for a second read (final review, finding 4).
+    pending = [day(n).isoformat() for n in range(-7, -3)]
+    assert row.cursor == {"date": day(-2).isoformat(), "pending": pending}
     assert len(stored(source_db, Item)) == 100
 
     fake.broken_at.clear()
@@ -711,7 +750,7 @@ async def test_a_day_cut_by_a_failure_at_p1_is_finished_by_the_next_run(
     )
     assert run.outcome == "ok" and fake.calls[0] == (day_, 1)
     assert len(stored(source_db, Item)) == 120
-    assert stored(source_db, Source)[0].cursor == {"date": day_}
+    assert stored(source_db, Source)[0].cursor == {"date": day_, "pending": pending}
     await fetcher.aclose()
 
 
