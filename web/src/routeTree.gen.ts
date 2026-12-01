@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SourcesRouteImport } from './routes/sources'
 import { Route as TraceRouteImport } from './routes/trace'
 import { Route as TraceItemIdRouteImport } from './routes/trace.$itemId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SourcesRoute = SourcesRouteImport.update({
+  id: '/sources',
+  path: '/sources',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TraceRoute = TraceRouteImport.update({
@@ -31,30 +37,34 @@ const TraceItemIdRoute = TraceItemIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/sources': typeof SourcesRoute
   '/trace': typeof TraceRouteWithChildren
   '/trace/$itemId': typeof TraceItemIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/sources': typeof SourcesRoute
   '/trace': typeof TraceRouteWithChildren
   '/trace/$itemId': typeof TraceItemIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/sources': typeof SourcesRoute
   '/trace': typeof TraceRouteWithChildren
   '/trace/$itemId': typeof TraceItemIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/trace' | '/trace/$itemId'
+  fullPaths: '/' | '/sources' | '/trace' | '/trace/$itemId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/trace' | '/trace/$itemId'
-  id: '__root__' | '/' | '/trace' | '/trace/$itemId'
+  to: '/' | '/sources' | '/trace' | '/trace/$itemId'
+  id: '__root__' | '/' | '/sources' | '/trace' | '/trace/$itemId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SourcesRoute: typeof SourcesRoute
   TraceRoute: typeof TraceRouteWithChildren
 }
 
@@ -65,6 +75,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sources': {
+      id: '/sources'
+      path: '/sources'
+      fullPath: '/sources'
+      preLoaderRoute: typeof SourcesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/trace': {
@@ -96,6 +113,7 @@ const TraceRouteWithChildren = TraceRoute._addFileChildren(TraceRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SourcesRoute: SourcesRoute,
   TraceRoute: TraceRouteWithChildren,
 }
 export const routeTree = rootRouteImport

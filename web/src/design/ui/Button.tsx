@@ -7,6 +7,8 @@ interface ButtonProps {
   onPress?: () => void;
   isDisabled?: boolean;
   type?: "button" | "submit";
+  /** Names the button for a screen reader when its text alone is ambiguous (a row action). */
+  label?: string;
   children: ReactNode;
 }
 
@@ -23,6 +25,7 @@ export function Button({
   onPress,
   isDisabled,
   type = "button",
+  label,
   children,
 }: ButtonProps) {
   return (
@@ -30,6 +33,7 @@ export function Button({
       type={type}
       onPress={onPress}
       isDisabled={isDisabled}
+      aria-label={label}
       className={cx(
         "inline-flex h-(--tnl-control-height) cursor-default items-center justify-center gap-2 rounded-sm border px-3 text-sm font-medium whitespace-nowrap",
         "data-disabled:opacity-50",

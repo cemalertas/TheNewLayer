@@ -11,6 +11,7 @@ function Frame() {
         <>
           <NavLink to="/">Inbox</NavLink>
           <NavLink to="/trace">Trace</NavLink>
+          <NavLink to="/sources">Sources</NavLink>
         </>
       }
       status={
