@@ -27,10 +27,11 @@ more than a week old, an offset more than a page past its total) is ignored and 
 from the cursor (P3).
 
 An empty page under the first total is a failure (P9), and so is a page whose total is lower than
-the first one (rows never leave the window): its drafts are yielded first, without a cursor, and
-the run then raises ``SourceError``. An empty page under a lower total cannot be read past: it
-is yielded as a page with no records and no resume, so the retry starts again from the unchanged
-cursor instead of failing at the same offset for good (final review, finding 5).
+the first one (rows never leave the window): its drafts are yielded first, without a cursor and
+without a resume, and the run then raises ``SourceError``. An empty page under a lower total
+cannot be read past: it is yielded as a page with no records and no resume. Either way the retry
+reads the window again from the unchanged cursor, never from an offset of a pass whose total
+fell (final review and re-review, finding 5).
 
 An empty first answer (``total_count`` 0) is never believed: the datatracker says nothing in
 words, an honest empty window and a wrong answer look the same, and about forty drafts change on
@@ -302,11 +303,16 @@ class IetfConnector:
             # pushed the later ones down. Only a short page, at or past the total, ends the run.
             short = parsed.rows < (parsed.limit or PAGE_SIZE)
             last = short and next_offset >= first_total and anomaly is None
+            # After a lower total no offset of this pass can be trusted (a draft may have moved
+            # below it): the page clears the resume, and the retry reads the window again from
+            # the unchanged cursor (re-review, finding 5).
             yield Page(
                 records=parsed.records,
                 rejected=parsed.rejected,
                 cursor=done if last else None,
-                resume=None if last else {**window, "offset": next_offset, "total": first_total},
+                resume=None
+                if last or anomaly is not None
+                else {**window, "offset": next_offset, "total": first_total},
                 available=parsed.total,
                 validators=validators,
             )

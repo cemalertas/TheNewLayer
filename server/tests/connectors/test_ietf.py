@@ -595,7 +595,32 @@ async def test_a_later_page_with_a_lower_total_fails_the_run_after_yielding_its_
     assert isinstance(error, SourceError) and "total 9" in str(error) and "12" in str(error)
     assert [len(p.records) for p in result] == [5, 5]  # the page in hand is kept
     assert all(p.cursor is None for p in result)
-    assert result[1].resume is not None and result[1].resume["total"] == 12
+    # The obsolete total is not saved: the retry reads the window again from the cursor.
+    assert result[1].resume is None
+
+
+async def test_a_lower_total_on_a_page_with_drafts_does_not_survive_a_rebound() -> None:
+    # Re-review, finding 5: draft 1 leaves the window after the first page (draft 3 moves
+    # below the next offset), the page at offset 2 says total 3, and the run fails. Draft 1 then
+    # comes back. The next run must not finish the window from the saved offset.
+    drafts = table(4)
+    fake = FakeIetf(list(drafts), size=2)
+
+    def leave(request_number: int) -> None:
+        if request_number == 1:
+            fake.drafts.remove(drafts[0])
+
+    fake.before_answer = leave
+    cursor = cursor_at(ago(hours=12))
+    result, error = await drained(fake, cursor=cursor)
+    assert isinstance(error, SourceError) and "total 3" in str(error)
+    fake.before_answer = None
+    fake.drafts.insert(0, drafts[0])  # the total rebounds to 4
+    stopped_at = result[-1].resume
+    again = await pages(fake, cursor=cursor, resume=stopped_at)
+    read = {r.external_id for p in [*result, *again] for r in p.records}
+    assert drafts[2]["name"] in read  # draft 3, skipped by the shift, is read
+    assert again[-1].cursor is not None
 
 
 async def test_a_resume_under_a_total_that_fell_is_dropped_so_the_retry_can_succeed() -> None:
