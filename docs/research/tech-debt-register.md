@@ -1,0 +1,24 @@
+# Technical debt register
+
+Started 2026-12-01 on the owner's instruction (decision D11 of the Step 2 plan). One row per known, unresolved fault that was parked instead of fixed. A row leaves this page only when its resolution criterion is met and the commit is named.
+
+**Rule.** No fault that can lose discovery data silently stays parked. Such a fault is assigned to a step and fixed before Step 2's production implementation starts. A row may stay parked only with a written justification.
+
+**Severity.** *High*: can lose or hide data without any visible sign. *Medium*: can store or show something wrong, in a rare or manual case. *Low*: cosmetic, a politeness matter, or already visible when it happens.
+
+Reproduction conditions are quoted from the reviews that found each fault (`step1-decisions.md`); none was re-run when this page was written.
+
+| Id | Fault | Severity | Impact | Reproduction conditions | Resolution criterion | Assigned to | Status |
+|---|---|---|---|---|---|---|---|
+| TD-1 | Replaying an old rejected record can overwrite an item's current text (`step1-decisions.md` row 34) | Medium | The screen and the embeddings would read an outdated text for that item. No item is lost | The manual command that replays rejected records, run on a record older than the version that set the item's current text. Not used in the live run (0 rejected records so far) | A test in which the replay of an older record leaves `latest_text` unchanged fails before the fix and passes after | Step 1 close-out | Open |
+| TD-2 | "Why not?" can count a run as coverage for a GitHub repository or Stack Exchange site that the run did not read, and does not map an arXiv id to its category group (row 36, finding 19) | Medium | A wrong explanation: "the source was running" or a gap that does not apply. It would also mislabel the failing stage of a missed item | A reference in a repository or site that failed in runs which read other partitions; an arXiv id in a group that failed while another group succeeded | The two tests named in Step 2's Task 19 (`test_run_that_failed_a_repository_is_not_coverage_for_it`, `test_arxiv_id_is_judged_against_its_own_group`) | Step 2, Task 19 | Open |
+| TD-3 | A worker that cancels its own task leaves health stale (row 36) | High | Intake can be stopped while the application reports it as running: a silent gap, on a PC that is often off and restarted | A worker task that ends through its own cancellation instead of an error or a stop | Health reports the worker as down within one poll of its task ending by any path, shown by a test that fails first | Step 1 close-out | Open |
+| TD-4 | A record whose identifier equals a configured value is rejected (row 36) | Low | One record is not stored | A source record whose id, address or link is identical to a configured key or contact value | Parked. **Justification:** it is not silent: the record is kept in `rejected_records` with its reason and counted on Sources. Revisit when any record is rejected for this reason | — | Parked |
+| TD-5 | A GitHub redirect to another host leaves that host open after an HTTP 429 (row 36) | Low | More requests than intended to a host that asked for a pause. No data is lost | A 429 answered by a host reached through a redirect from GitHub | Parked. **Justification:** a politeness fault, not a loss. The host named in the redirect is closed for the wait, shown by a test | — | Parked |
+| TD-6 | A configured key or address shorter than 8 characters is not hidden in stored text (row 36) | Low | A short secret could appear in a stored error or record | A secret of fewer than 8 characters in `config.toml` | Parked. **Justification:** documented in the server README (use full-length values); no data loss. Resolved when a shorter secret is refused at start-up or hidden | — | Parked |
+| TD-7 | The Sources screen can miss a run that ends in the moment before its event stream takes its position (row 36, finding 21) | Low | The screen shows a run as still running until the next refresh. The stored data is right | A source run that finishes between the page's first fetch and its stream connecting | Parked. **Justification:** display only. Resolved when the page refetches once after the stream connects | — | Parked |
+
+## Not on this page
+
+- **The arXiv and bioRxiv intake losses** found on 2026-12-01 are not debt: they are step 1's close-out work, with their own completion criteria, in [step1-intake-corrections.md](step1-intake-corrections.md).
+- **Not yet merged in:** the review findings step 0 left unfixed (`step0-decisions.md`, rows 19 to 23 and "Small findings left for later") and the deferred minor findings of step 1's execution ledger (git-ignored, held by the step 1 session). Their current state was not checked when this page was written. The step 1 session adds them, each with the columns above, and applies the rule at the top to each.

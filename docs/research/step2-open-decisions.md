@@ -2,6 +2,8 @@
 
 Written 2026-12-01 for the owner's review, before the Step 2 plan (`docs/superpowers/plans/2026-12-01-step2-discovery-lab.md`) is approved. D12 (intake corrections belong to step 1) is already decided and is not repeated here.
 
+> **Answered by the owner on 2026-12-01.** D1, D4, D7, D10 accepted. D2, D3, D5, D9, D11 accepted with conditions. D6 accepted with resource-management requirements. D8 answered with the owner's six interest areas. The answers and where each lives are in the plan's section "Decisions, answered by the owner on 2026-12-01". The text below is the review as it was put to the owner and is kept unchanged.
+
 **Nothing below lowers an acceptance criterion.** The four criteria of the design stand as written. D1 to D5 fix how each is *computed*, because the design left that open and a reading chosen after a result is seen would be worth nothing.
 
 **Evidence marks.** *Measured* = a number read on this project's data or from a source's own page. *Simulated* = computed under stated assumptions. *Published* = from the research reports in `step2-research.md`, about other tasks and models. *Assumption* = chosen, not shown. *Untested* = nobody has measured it for this project.

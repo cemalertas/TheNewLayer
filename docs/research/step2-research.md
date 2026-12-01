@@ -43,18 +43,18 @@ Written 2026-12-01, before any Step 2 code. These notes list the questions the S
 - Ollama documents top-token log probabilities in its generate API. https://docs.ollama.com/api/generate [read]. **Unverified:** that this works with Gemma 4 12B, Ollama 0.40.19 and this prompt on this PC.
 
 **Agreement across repeated screens as a score**
-- On reasoning tasks, agreement between sampled answers was better calibrated than verbal confidence (a 7B model: Brier .216 against .384). The gain was largest at 3 to 5 draws and flattened at 15 to 20 (measured on GPT-3.5). https://arxiv.org/html/2402.13904 [read]
-- A 2026 text-classification study: vote share improved calibration of a 7B model (error 22.2% to 14.8%) but "generally failed to beat single-call token probabilities for error detection". https://www.mdpi.com/2078-2489/17/11/1115 [read]
+- Agreement between sampled answers was studied as a confidence signal; the paper reports "notable improvements" with 3 to 5 samples and saturation after 15 to 20, measured on GPT-3.5. **Corrected by the independent check:** it compared agreement with verbal confidence on closed models only; for open models it compared against token probabilities. The earlier line here (a 7B model, Brier .216 against .384) is not supported. https://arxiv.org/html/2402.13904
+- A 2026 text-classification study: vote share "was not generally a better error detector than single-call token probabilities", with mixed results by model (a 3B model: token probability better on all three datasets; a 7B model: vote share better on one). The small models used 3 repeats. https://www.mdpi.com/2078-2489/17/11/1115 (checked independently)
 - Aggregating rankings over shuffled inputs helped one model on DL19 (.6683 to .6870) and hurt with a stronger first stage (.7459 to .7413). https://aclanthology.org/2024.naacl-long.129.pdf [read]
 - **Unverified:** that the share of orderings in which this screen keeps an item tracks the owner's relevance. No source measured that.
 
 **Batch effects**
-- At temperature 0, moving fixed items through batch positions changed accuracy. One pass at batch 64 scored 72.8% against 90.6% one at a time; voting over permutations at batch 32 reached 90.9% with 15.7% of the single-item calls (GPT-3.5 and GPT-4). https://proceedings.iclr.cc/paper_files/paper/2024/file/5d8c01de2dc698c54201c1c7d0b86974-Paper-Conference.pdf [read]
+- Batching lowers accuracy and results depend on position and order. BoolQ with GPT-4: 90.6% one item at a time, 87.8% at batch 32 without voting, 90.9% with voting over 9 permuted rounds, at 27.4% of the tokens. With GPT-3.5 voting did not recover the loss (86.8% single, 70.0% at batch 32, 77.8% after 9 rounds). **Corrected by the independent check:** the earlier figures here (72.8% at batch 64; 15.7% of the calls) were not found. https://arxiv.org/html/2309.00384
 - Mixing items of different quality in a batch helped scoring; added negative examples made it worse; subtracting the batch's mean score gave 6–8% on two Google models. https://aclanthology.org/2024.acl-long.846.pdf [read] · https://research.google/blog/batch-calibration-rethinking-calibration-for-in-context-learning-and-prompt-engineering/ [read]
 - **Unverified:** that identical anchor items in every batch stabilise a verdict. No source tested it.
 
 **Combining channels**
-- Reciprocal rank fusion rewards agreement by construction. With k = 60, an item at rank 1 in one channel and absent from the others scores 0.0164; an item at rank 50 in two channels scores 0.0182 and passes it. https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf [read]. A 2026 preprint found fusion worse than the better single component on 20–40% of queries. https://arxiv.org/pdf/2610.30612 [read]
+- Reciprocal rank fusion rewards agreement by construction. With k = 60, an item at rank 1 in one channel and absent from the others scores 0.0164; an item at rank 50 in two channels scores 0.0182 and passes it. https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf [read]. A 2026 preprint found fusion worse than the better of its two components on 13–48% of queries (checked independently; the earlier "20–40%" was wrong). https://arxiv.org/pdf/2610.30612 [read]
 - **Measured here** (step 1 plan session): with the five fixed search queries, the best vector match for one query fell to rank 6 after fusion, behind items that were mediocre in both lists.
 - Fixed quotas and round-robin with duplicates removed reserve places per channel. The published evidence for interleaving is about comparing rankers through clicks, not about recall. https://www.microsoft.com/en-us/research/wp-content/uploads/2016/06/ftir-online-evaluation-final-journal.pdf [read]. **Unverified:** an offline winner between quotas, round-robin and fusion for a list like this one.
 - A one-weight blend of lexical and semantic scores, tuned on few labels, beat rank fusion. https://arxiv.org/abs/2210.11934 [snippet]
@@ -135,7 +135,7 @@ Each line names the finding it rests on. The plan fixes these before any measure
 3. **Anchor items are not built.** No evidence supports them (A). Batch sensitivity is handled by three orderings.
 4. **A learned ranker is an exploratory analysis at the end, never part of the frozen shadow configuration.** Shadow mode needs frozen prompts (spec), and the evidence at this label count is thin (A).
 5. **The sensitivity criterion gets an operational reading and an honest statement of what 420 labels can show** (B, and the simulation below). The second reader stratifies the rejects so that the owner's reject labels go where misses are likelier (B: two-phase sampling).
-6. **"Recall at 50 a day" on the benchmark is measured against the whole day**: every arXiv paper of the configured categories submitted on the positive's day, about 1,000 items, not ten sampled ones (C: sampled candidate sets can mislead; and with ten negatives a list of 50 holds everything). The spec's "about 10× random items" is kept as the minimum.
+6. **"Recall at 50 a day" on the benchmark is measured against a whole announcement batch**: every arXiv paper of the configured categories that the arXiv schedule puts in the same announcement as the positive, about 1,000 on a weekday, not ten sampled ones (C: sampled candidate sets can mislead; and with ten negatives a list of 50 holds everything). The batch is reconstructed from submission times and is an approximation, measured in the plan's Task 11. The spec's "about 10× random items" is kept as the minimum.
 7. **The language models are never scored on the benchmark.** The held-out years are inside Gemma's training data and Qwen's cutoff is unknown (C). The benchmark tests the channels without AI and the baselines; the models are judged on live intake only.
 8. **Model labels never replace the owner's.** A second provider labels the benchmark draft blind and the owner settles disagreements (spec). During shadow mode only owner labels count (B: item-level agreement is poor).
 9. **Blind repeats measure the owner's own consistency** (B).
@@ -297,6 +297,30 @@ run("F", bad, (2, 2, 2, 2, 3, 4))
 ```
 
 Run with `uv run python -I <file>` from `server/` (NumPy is already a dependency).
+
+## Independent check of the load-bearing claims (2026-12-01)
+
+A separate helper (Claude Sonnet, not the provider that did the research) fetched the source of fifteen claims the plan leans on and compared the page with the claim. Its marks: supported, partly, not supported, could not check.
+
+| Claim | Result |
+|---|---|
+| arXiv announcement schedule | **Corrected.** The page's table: Monday 14:00 to Tuesday 14:00 Eastern is announced Tuesday 20:00, likewise Wednesday and Thursday; Thursday 14:00 to Friday 14:00 is announced Sunday 20:00; Friday 14:00 to Monday 14:00 is announced Monday 20:00. The plan's `batch_window` follows this |
+| arXiv API: a version by `id` + `vN`; a 3-second delay | Supported ("appending `vn` to the id"; "incorporate a 3 second delay in your code"). That a bare id returns the latest version was paraphrased by the fetch, not quoted |
+| Setwise paper's figures (pointwise .644/.632 at 100 calls; setwise heap .706/.688 at about 130; pairwise heap .708/.699 at about 240) | Supported (its Table 2) |
+| Recall intervals paper (arXiv 1202.2880) | Partly: it is about recall confidence intervals from a random sample, not a stratified one. The stratified estimator in section B is standard survey sampling, and the plan's own simulation is what its numbers rest on |
+| Batching hurts accuracy; position matters; voting recovers | Supported for GPT-4, not for GPT-3.5 (figures corrected in section A) |
+| Agreement between samples as a confidence signal | **Not supported as first written** for open models (corrected in section A) |
+| Sampled ranking metrics can reorder systems | Supported ("do not persist relative statements ... not even in expectation") |
+| Ollama returns token log probabilities | Supported by the documentation (`logprobs`, `top_logprobs`). Still untested on this PC |
+| Hacker News search by date with `created_at_i` and `points` | The documentation page could not be read; one live request with both filters worked and returned `points` and `created_at_i`. No rate limit was confirmed |
+| GitHub stargazer timestamps | Partly: the media type "includes a timestamp of when the star was created"; the field name was not on the page |
+| Adaptive reuse of a holdout overfits | Supported |
+| A conjunction of tests needs no multiplicity correction | **Could not be checked**: no citable page was fetched. The plan's gate test does not depend on it for its level per baseline; it matters only for not applying Holm |
+| `bge-small-en-v1.5` | Released 2023 (the card's news entry of 12 September 2023 for the v1.5 models); its training data is not stated |
+| Hypergeometric stopping rule paper | Supported from a search result; the publisher's page was not read |
+| Vote share against token probabilities; fusion against its components | Supported, with the corrections in section A |
+
+Gemma 4 12B's cutoff (January 2025) and Qwen 3.5 9B's missing cutoff were checked the same way earlier the same day.
 
 ## Not verified
 
