@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import signal
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -133,6 +135,55 @@ def test_stopping_the_app_leaves_no_leased_job(
             assert time.monotonic() < deadline, "the worker never took the job"
             time.sleep(0.05)
     assert state() == ("queued", None)
+
+
+def _wait_for(check: Callable[[], bool], what: str) -> None:
+    deadline = time.monotonic() + 10
+    while not check():
+        assert time.monotonic() < deadline, what
+        time.sleep(0.02)
+
+
+def test_a_background_task_that_dies_shows_in_health_at_once(
+    runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Final review finding 16: the tasks were looked at only at shutdown; health said
+    # "background" while intake had stopped.
+    monkeypatch.setattr(app_module, "RESTART_DELAY_S", 60.0)
+
+    async def dies(stop: asyncio.Event, *, grace_s: float = 10.0) -> None:
+        raise RuntimeError("the worker broke")
+
+    monkeypatch.setattr(runtime.worker, "run", dies)
+    app = create_app(runtime, run_background=True)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        _wait_for(
+            lambda: client.get("/api/health").json()["background"] is False,
+            "health never said the worker had stopped",
+        )
+
+
+def test_a_background_task_that_dies_is_restarted(
+    runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(app_module, "RESTART_DELAY_S", 0.05)
+    calls: list[int] = []
+    real_run = runtime.worker.run
+
+    async def dies_once(stop: asyncio.Event, *, grace_s: float = 10.0) -> None:
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("the worker broke")
+        await real_run(stop, grace_s=grace_s)
+
+    monkeypatch.setattr(runtime.worker, "run", dies_once)
+    app = create_app(runtime, run_background=True)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        _wait_for(lambda: len(calls) == 2, "the worker was not restarted")
+        _wait_for(
+            lambda: client.get("/api/health").json()["background"] is True,
+            "health did not come back after the restart",
+        )
 
 
 def test_tnl_serve_refuses_a_second_instance(

@@ -38,5 +38,6 @@ def get_health(request: Request, runtime: RuntimeDep) -> HealthOut:
             dim=embedder.dim,
             items_missing=missing,
         ),
-        background=bool(request.app.state.background),
+        # False also while the worker or the scheduler is down (final review, finding 16).
+        background=bool(request.app.state.background) and not request.app.state.down,
     )

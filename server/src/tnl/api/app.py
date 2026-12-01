@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from importlib.metadata import version
 from pathlib import Path
@@ -24,6 +24,48 @@ log = logging.getLogger(__name__)
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 VITE_DEV_PORT = 5173  # `npm run dev` in web/: its proxy passes the browser's Origin on
 STATE_CHANGING = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+# A background task that ends while the server runs is started again after this delay, at
+# most MAX_RESTARTS times; health says "background": false while one is down.
+RESTART_DELAY_S = 30.0
+MAX_RESTARTS = 5
+
+
+async def supervise(
+    name: str, start: Callable[[], Awaitable[None]], stop: asyncio.Event, down: set[str]
+) -> None:
+    """Run ``start()`` until ``stop`` is set (final review, finding 16).
+
+    When it raises, or returns while the server still runs, the task is logged and named in
+    ``down`` at once (so health shows it), then started again after ``RESTART_DELAY_S``, at
+    most ``MAX_RESTARTS`` times; after that it stays down, and in ``down``, until shutdown.
+    """
+    restarts = 0
+    while True:
+        try:
+            await start()
+            if stop.is_set():
+                return
+            log.error("background task %s returned while the server runs", name)
+        except Exception:
+            if stop.is_set():
+                log.exception("background task %s ended with an error while stopping", name)
+                return
+            log.exception("background task %s ended with an error", name)
+        down.add(name)
+        if restarts >= MAX_RESTARTS:
+            log.error(
+                "background task %s ended %s times; it is not started again", name, restarts + 1
+            )
+            await stop.wait()
+            return
+        restarts += 1
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=RESTART_DELAY_S)
+            return  # the server stops: no restart
+        except TimeoutError:
+            pass
+        log.warning("restarting background task %s (%s of %s)", name, restarts, MAX_RESTARTS)
+        down.discard(name)
 
 
 def allowed_origins(port: int) -> frozenset[str]:
@@ -92,9 +134,17 @@ def create_app(runtime: Runtime | None, *, run_background: bool = True) -> FastA
         stop = app.state.stop
         tasks: list[asyncio.Task[None]] = []
         if run_background and runtime is not None:
+            down: set[str] = app.state.down
+            worker, scheduler = runtime.worker, runtime.scheduler
             tasks = [
-                asyncio.create_task(runtime.worker.run(stop, grace_s=STOP_GRACE_S), name="worker"),
-                asyncio.create_task(runtime.scheduler.run(stop), name="scheduler"),
+                asyncio.create_task(
+                    supervise("worker", lambda: worker.run(stop, grace_s=STOP_GRACE_S), stop, down),
+                    name="worker",
+                ),
+                asyncio.create_task(
+                    supervise("scheduler", lambda: scheduler.run(stop), stop, down),
+                    name="scheduler",
+                ),
             ]
         try:
             yield
@@ -110,6 +160,7 @@ def create_app(runtime: Runtime | None, *, run_background: bool = True) -> FastA
     # streams end. `tnl serve` sets it before uvicorn waits for connections to close.
     app.state.stop = asyncio.Event()
     app.state.background = run_background and runtime is not None
+    app.state.down = set()  # background tasks that ended while the server runs
     # No CORS: the web app is served by this same application.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     port = runtime.settings.port if runtime is not None else Settings().port
