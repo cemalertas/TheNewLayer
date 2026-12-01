@@ -24,6 +24,9 @@ from tnl.clock import utcnow
 from tnl.config import Settings
 from tnl.db import Database, run_db
 from tnl.db.migrate import head_revision, upgrade
+from tnl.embed import JOB_KIND as EMBED_JOB_KIND
+from tnl.embed import Embedder, FastEmbedEmbedder, rebuild_vec_index
+from tnl.embed import make_handlers as embed_handlers
 from tnl.fetch.client import Fetcher
 from tnl.queue import Job
 from tnl.registry import load_registry, sync_registry
@@ -116,6 +119,7 @@ class Runtime:
     worker: Worker
     scheduler: Scheduler
     fetcher: Fetcher
+    embedder: Embedder
 
     def recover(self) -> None:
         """Clean up after a process that ended without shutting down. Call it only while
@@ -145,11 +149,14 @@ def build_runtime(settings: Settings) -> Runtime:
     db = Database(settings.db_path)
     try:
         upgrade(db)
+        rebuild_vec_index(db)
+        embedder = FastEmbedEmbedder()  # loads its model on first use, not here
         entries = load_registry()
         fetcher = Fetcher(db=db, github_token=settings.github_token)
         handlers = selftest_handlers(db)
         handlers["events.prune"] = _prune_handler(db)
         handlers.update(intake.make_handlers(db, fetcher, settings))
+        handlers.update(embed_handlers(db, embedder))
         runtime = Runtime(
             settings=settings,
             db=db,
@@ -157,6 +164,7 @@ def build_runtime(settings: Settings) -> Runtime:
             worker=Worker(db, handlers, concurrency=settings.worker_concurrency),
             scheduler=Scheduler(db),
             fetcher=fetcher,
+            embedder=embedder,
         )
         with db.write() as s:
             now = utcnow()
@@ -174,12 +182,14 @@ def all_schedules(runtime: Runtime, s: Session) -> list[ScheduleSpec]:
 
 
 def wanted_schedules(s: Session) -> list[ScheduleSpec]:
-    """The schedules, read from the database: events.prune and one per runnable source.
+    """The schedules: events.prune, embed.missing and one per runnable source (read from the
+    database).
 
     Commands that sync the registry without a runtime (``tnl sources sync``) use it too.
     """
     prune = ScheduleSpec(key="events.prune", job_kind="events.prune", payload={}, interval_s=3600)
-    return [prune, *intake.source_schedules(s)]
+    embed = ScheduleSpec(key=EMBED_JOB_KIND, job_kind=EMBED_JOB_KIND, payload={}, interval_s=600)
+    return [prune, embed, *intake.source_schedules(s)]
 
 
 def _prune_handler(db: Database) -> Handler:

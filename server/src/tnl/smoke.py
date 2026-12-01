@@ -20,10 +20,8 @@ from pathlib import Path
 import numpy as np
 
 from tnl import cli
+from tnl.embed import EMBED_DIM, EMBED_MODEL, model_cache_dir
 from tnl.sqlite_guard import has_wal_reset_fix
-
-EMBED_MODEL = "BAAI/bge-small-en-v1.5"
-EMBED_DIM = 384
 
 _SAMPLE_TEXTS = [
     "Keyword spotting on a Cortex-M4 at 40 microwatts average power",
@@ -143,12 +141,6 @@ def knn_probe(
         return _vec_knn(conn, vectors, query, k)
     finally:
         conn.close()
-
-
-def model_cache_dir() -> Path:
-    """Where embedding models are kept. The library default is the temp folder, which gets wiped."""
-    override = os.environ.get("TNL_MODEL_CACHE")
-    return Path(override) if override else Path.home() / ".cache" / "tnl" / "fastembed"
 
 
 def _embed_check() -> tuple[str, int, float]:

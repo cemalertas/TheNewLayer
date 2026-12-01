@@ -29,6 +29,7 @@ from tnl.config import Settings, load_settings
 from tnl.connectors import CONNECTORS, Connector, SourceError
 from tnl.db import Database, run_db
 from tnl.db.models import ItemSource, RejectedRecord, Source, SourceRun
+from tnl.embed import JOB_KIND as EMBED_JOB_KIND
 from tnl.fetch.client import BudgetExhaustedError, Fetcher, redact
 from tnl.ingest import (
     Page,
@@ -248,6 +249,9 @@ def _close(
             source.last_error_at = now
         s.flush()
         _finished(s, run, state.key, now=now)
+        if run.items_new:
+            # The schedule's dedupe key: one embed job is ever active, however many runs end.
+            queue.enqueue(s, EMBED_JOB_KIND, {}, now=now, dedupe_key=dedupe_key(EMBED_JOB_KIND))
     return run
 
 

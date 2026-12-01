@@ -667,13 +667,20 @@ async def test_source_fetch_job_runs_the_source(
     _source(db)
     with db.write() as s:
         queue.enqueue(s, "source.fetch", {"source_key": "s"}, now=NOW - timedelta(seconds=1))
-    worker = Worker(db, make_handlers(db, fetcher, settings), clock=lambda: NOW)
-    assert await worker.run_until_idle() == 1
+
+    async def embed_stub(job: Any, control: Any) -> None:
+        return None
+
+    handlers = {**make_handlers(db, fetcher, settings), "embed.missing": embed_stub}
+    worker = Worker(db, handlers, clock=lambda: NOW)
+    # The run stored a new item, so it also queued the embedding job: two jobs, both done.
+    assert await worker.run_until_idle() == 2
     [run] = _runs(db)
     assert run.outcome == "ok"
     assert run.job_id is not None
     with db.read() as s:
-        assert s.scalars(select(WorkJob.state)).one() == "done"
+        states = dict(s.execute(select(WorkJob.kind, WorkJob.state)).all())
+    assert states == {"source.fetch": "done", "embed.missing": "done"}
 
 
 def test_orphaned_running_rows_are_closed_by_recover(tmp_path: Path) -> None:
