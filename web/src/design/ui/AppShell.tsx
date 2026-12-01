@@ -38,6 +38,7 @@ export function NavLink({ to, children }: NavLinkProps) {
     <Link
       to={to}
       className="rounded-sm px-2 py-1 text-sm text-muted no-underline hover:bg-raised hover:text-text"
+      activeOptions={{ exact: to === "/" }}
       activeProps={{ className: "bg-raised text-text", "aria-current": "page" }}
     >
       {children}

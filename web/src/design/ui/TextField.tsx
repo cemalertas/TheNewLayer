@@ -1,4 +1,5 @@
 import { TextField as AriaTextField, Input, Label, Text } from "react-aria-components";
+import { cx } from "./cx";
 
 interface TextFieldProps {
   label: string;
@@ -7,6 +8,8 @@ interface TextFieldProps {
   placeholder?: string;
   description?: string;
   type?: "text" | "search" | "email" | "url";
+  /** `wide` for a field that takes a pasted address or a sentence. */
+  width?: "regular" | "wide";
   isDisabled?: boolean;
 }
 
@@ -18,6 +21,7 @@ export function TextField({
   placeholder,
   description,
   type = "text",
+  width = "regular",
   isDisabled,
 }: TextFieldProps) {
   return (
@@ -26,7 +30,7 @@ export function TextField({
       onChange={onChange}
       type={type}
       isDisabled={isDisabled}
-      className="flex flex-col gap-1"
+      className={cx("flex flex-col gap-1", width === "wide" && "w-160 max-w-full")}
     >
       <Label className="text-xs text-muted">{label}</Label>
       <Input

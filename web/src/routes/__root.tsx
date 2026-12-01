@@ -7,7 +7,12 @@ function Frame() {
   return (
     <AppShell
       title="TheNewLayer"
-      navigation={<NavLink to="/">Overview</NavLink>}
+      navigation={
+        <>
+          <NavLink to="/">Inbox</NavLink>
+          <NavLink to="/trace">Trace</NavLink>
+        </>
+      }
       status={
         <StatusDot
           tone={connected ? "ok" : "warn"}
