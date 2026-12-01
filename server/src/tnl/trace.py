@@ -77,6 +77,7 @@ MAX_GAP_REASONS = 5
 NOT_SCREENED = "Not screened yet: screening starts in step 2."
 NO_SOURCE = "No source reads this kind of reference yet."
 NO_MATCH = "Nothing stored matches this text."
+BIORXIV_DOI_PREFIX = "10.1101/"
 SOURCE_WAS_RUNNING = "The source was running. This may be a miss: record it."
 
 _ARXIV_MONTH = re.compile(r"^(?:[a-z]+(?:-[a-z]+)*(?:\.[a-z]{2})?/)?(\d{2})(\d{2})")
@@ -292,6 +293,15 @@ def _lookback(source: Source) -> timedelta:
         return timedelta(days=DEFAULT_LOOKBACK_DAYS)
 
 
+def _has_complete_run(s: Session, source_id: int) -> bool:
+    found = s.scalar(
+        select(SourceRun.id)
+        .where(SourceRun.source_id == source_id, SourceRun.complete.is_(True))
+        .limit(1)
+    )
+    return found is not None
+
+
 def _intake_start(s: Session, source: Source) -> datetime | None:
     """When the source's intake began (A10), or None while it has no complete run.
 
@@ -362,22 +372,41 @@ def _host_of(reference: str) -> str | None:
     return host.lower().removeprefix("www.") if host else None
 
 
+def _scheme_keys(parsed: Sequence[Id]) -> list[str]:
+    """Registry keys of the sources that carry the parsed ids' schemes.
+
+    Only bioRxiv and medRxiv carry DOIs, and only those of prefix 10.1101; any other DOI
+    names no source.
+    """
+    keys: list[str] = []
+    for scheme, value in parsed:
+        if scheme == "doi" and not value.startswith(BIORXIV_DOI_PREFIX):
+            continue
+        keys.extend(SCHEME_SOURCES.get(scheme, ()))
+    return list(dict.fromkeys(keys))
+
+
 def _candidate_sources(s: Session, reference: str, parsed: Sequence[Id]) -> list[Source]:
-    """Sources that read the reference's host first, then those that carry its id schemes."""
+    """The sources that may have carried the reference.
+
+    The sources whose ``hosts`` hold the URL's host come first; when the ids' schemes name some
+    of them, only those stay. The schemes decide alone only when no host matched. A key with no
+    stored row is skipped.
+    """
     sources = list(s.scalars(select(Source).order_by(Source.id)))
-    chosen: dict[str, Source] = {}
+    by_key = {source.key: source for source in sources}
     host = _host_of(reference)
+    by_host: list[Source] = []
     if host is not None:
         for source in sources:
             hosts = source.hosts if isinstance(source.hosts, list) else []
             if host in {str(h).lower().removeprefix("www.") for h in hosts}:
-                chosen.setdefault(source.key, source)
-    by_key = {source.key: source for source in sources}
-    for scheme, _value in parsed:
-        for key in SCHEME_SOURCES.get(scheme, ()):
-            if key in by_key:
-                chosen.setdefault(key, by_key[key])
-    return list(chosen.values())
+                by_host.append(source)
+    by_scheme = [by_key[key] for key in _scheme_keys(parsed) if key in by_key]
+    if not by_host:
+        return by_scheme
+    named = {source.key for source in by_scheme}
+    return [source for source in by_host if source.key in named] or by_host
 
 
 def _source_reasons(
@@ -398,6 +427,13 @@ def _source_reasons(
             reasons.append(f"{name}: Submitted before intake began in {label}.")
             return reasons  # the id is older than anything the source was asked to read
     if not runnable:
+        return reasons
+    if not _has_complete_run(s, source.id):
+        # coverage_gaps keeps its length rule; a source that never finished a run is a gap
+        # whatever its length, because nothing it holds was read.
+        reasons.append(
+            f"{name}: No successful run between {_stamp(source.created_at)} and {_stamp(now)}."
+        )
         return reasons
     gaps = coverage_gaps(s, source.id, now=now)
     shown = gaps[-MAX_GAP_REASONS:]

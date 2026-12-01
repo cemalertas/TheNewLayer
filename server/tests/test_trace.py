@@ -576,3 +576,77 @@ def test_missed_item_is_stored_with_its_failing_stage(db: Database) -> None:
         )
     with db.write() as s, pytest.raises(ValueError):
         record_missed(s, "  ", "nothing", now=NOW)
+
+
+# --- which sources a reference is blamed on ---------------------------------------------------
+
+
+def _healthy(db: Database, key: str, name: str, hosts: tuple[str, ...], **kwargs: Any) -> int:
+    """A source that ran a moment ago: nothing but the reference itself can explain a miss."""
+    sid = _source(db, key, name=name, hosts=hosts, created_at=T0 - 2 * HOUR, **kwargs)
+    _run(db, sid, T0 - HOUR)
+    return sid
+
+
+def _reasons(db: Database, reference: str) -> list[str]:
+    with db.read() as s:
+        result = why_not(db, s, reference, now=T0)
+    assert result.outcome == "not_ingested"
+    return result.reasons
+
+
+def test_source_that_never_ran_is_a_gap_whatever_its_length(db: Database) -> None:
+    fresh = _source(db, "arxiv", name="arXiv", created_at=T0 - HOUR)  # 1 h, far under 3 x 12 h
+    assert fresh
+    expected = "arXiv: No successful run between 2026-11-30 23:00 UTC and 2026-12-01 00:00 UTC."
+    assert _reasons(db, "https://arxiv.org/abs/2612.00001") == [expected]
+    with db.read() as s:
+        assert coverage_gaps(s, fresh, now=T0) == []  # the definition of a gap is unchanged
+    _run(db, fresh, T0 - HOUR // 2, complete=False)  # a failed run is no success either
+    assert _reasons(db, "https://arxiv.org/abs/2612.00001") == [expected]
+
+
+def test_a_doi_of_another_publisher_names_no_source(db: Database) -> None:
+    _healthy(db, "arxiv", "arXiv", ("arxiv.org",))
+    _healthy(db, "biorxiv", "bioRxiv", ("www.biorxiv.org",))
+    _healthy(db, "medrxiv", "medRxiv", ("www.medrxiv.org",))
+    assert _reasons(db, "10.1145/3580305.3599999") == [
+        "No source reads this kind of reference yet."
+    ]
+
+
+def test_a_biorxiv_prefix_doi_names_both_servers(db: Database) -> None:
+    _healthy(db, "biorxiv", "bioRxiv", ("www.biorxiv.org",))
+    _healthy(db, "medrxiv", "medRxiv", ("www.medrxiv.org",))
+    reasons = _reasons(db, "10.1101/2026.01.01.000001")
+    assert [r.split(":")[0] for r in reasons] == ["bioRxiv", "medRxiv"]
+
+
+def test_an_arxiv_doi_gets_only_the_arxiv_reasons(db: Database) -> None:
+    sid = _source(db, "arxiv", name="arXiv", created_at=T0 - 20 * 24 * HOUR)
+    _run(db, sid, datetime(2026, 11, 20, 8, 0, tzinfo=UTC))  # intake began on 13 Nov
+    _healthy(db, "biorxiv", "bioRxiv", ("www.biorxiv.org",))
+    _healthy(db, "medrxiv", "medRxiv", ("www.medrxiv.org",))
+    assert _reasons(db, "10.48550/arXiv.2610.99999") == [
+        "arXiv: Submitted before intake began in November 2026."
+    ]
+    reasons = _reasons(db, "10.48550/arXiv.2611.09999")
+    assert reasons
+    assert all(r.startswith("arXiv: ") for r in reasons)
+
+
+def test_a_biorxiv_url_gets_only_the_biorxiv_reasons(db: Database) -> None:
+    _healthy(db, "biorxiv", "bioRxiv", ("api.biorxiv.org", "www.biorxiv.org"))
+    _healthy(db, "medrxiv", "medRxiv", ("api.biorxiv.org", "www.medrxiv.org"))
+    reasons = _reasons(db, "https://www.biorxiv.org/content/10.1101/2026.01.01.000001v1")
+    assert reasons == ["bioRxiv: The source was running. This may be a miss: record it."]
+
+
+def test_a_github_issue_url_gets_only_the_issue_source(db: Database) -> None:
+    hosts = ("api.github.com", "github.com")
+    _healthy(db, "github_releases", "GitHub releases", hosts, role="technology")
+    _healthy(db, "github_issues", "GitHub issues", hosts, role="problem")
+    reasons = _reasons(db, "https://github.com/acme/widgets/issues/99")
+    assert reasons == ["GitHub issues: The source was running. This may be a miss: record it."]
+    both = _reasons(db, "https://github.com/acme/widgets")  # a repo: either could carry it
+    assert [r.split(":")[0] for r in both] == ["GitHub releases", "GitHub issues"]
