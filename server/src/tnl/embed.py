@@ -311,14 +311,16 @@ def embed_missing(
     batch: int = 64,
     limit: int = 2000,
     job_id: int | None = None,
+    cancel: threading.Event | None = None,
 ) -> EmbedStats:
     """Embed up to ``limit`` missing items, ``batch`` at a time, one transaction per batch.
 
     The vectors are computed outside any transaction, so a long embedding never holds the
-    write lock. A failed item stays missing and is passed over for 24 hours.
+    write lock. A failed item stays missing and is passed over for 24 hours. Once ``cancel``
+    is set no further batch starts; the one in progress is stored whole.
     """
     embedded = failed = taken = 0
-    while taken < limit:
+    while taken < limit and not (cancel is not None and cancel.is_set()):
         with db.read() as s:
             rows = _next_batch(s, embedder.model, now=now, size=min(batch, limit - taken))
         if not rows:
@@ -359,9 +361,12 @@ def rebuild_vec_index(db: Database) -> int:
     return added
 
 
-def _work(db: Database, embedder: Embedder, job_id: int | None) -> EmbedStats:
+def _work(
+    db: Database, embedder: Embedder, job_id: int | None, cancel: threading.Event
+) -> EmbedStats:
     """The handler's blocking part. The probe runs first, only when there is work: if the
-    model cannot embed one fixed sentence it is broken, and no item is touched."""
+    model cannot embed one fixed sentence it is broken, and no item is touched. ``cancel``
+    stops it between batches."""
     with db.read() as s:
         if missing_count(s, embedder.model) == 0:
             return EmbedStats(embedded=0, failed=0, remaining=0)
@@ -369,7 +374,7 @@ def _work(db: Database, embedder: Embedder, job_id: int | None) -> EmbedStats:
         _embed_checked(embedder, [PROBE_TEXT])
     except Exception as exc:
         raise RuntimeError(f"the embedding model cannot embed the probe sentence: {exc}") from exc
-    return embed_missing(db, embedder, now=utcnow(), job_id=job_id)
+    return embed_missing(db, embedder, now=utcnow(), job_id=job_id, cancel=cancel)
 
 
 def make_handlers(db: Database, embedder: Embedder) -> dict[str, Handler]:
@@ -386,7 +391,18 @@ def make_handlers(db: Database, embedder: Embedder) -> dict[str, Handler]:
             events.emit(s, "embed.progress", data, now=utcnow())
 
     async def handler(job: Job, control: JobControl) -> None:
-        stats = await asyncio.to_thread(_work, db, embedder, job.id)
+        cancel = threading.Event()
+        work = asyncio.ensure_future(asyncio.to_thread(_work, db, embedder, job.id, cancel))
+        try:
+            stats = await asyncio.shield(work)
+        except asyncio.CancelledError:
+            # Final review, finding 17: no batch starts after the cancel, and the lease is
+            # given back only once the batch in progress has been stored and the thread ended.
+            cancel.set()
+            await asyncio.wait([work])
+            if not work.cancelled() and work.exception() is not None:
+                log.warning("embed.missing: the cancelled run ended with %r", work.exception())
+            raise
         await run_db(lambda: report(stats, job.id))
         log.info(
             "embed.missing: %s embedded, %s failed, %s missing",

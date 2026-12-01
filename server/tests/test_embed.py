@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import os
+import threading
 from collections.abc import AsyncIterator, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -454,6 +456,40 @@ async def test_broken_model_fails_the_job_and_marks_nothing(db: Database) -> Non
     assert not _traces(db)
     with db.read() as s:
         assert s.scalar(select(func.count()).select_from(EmbedFailure)) == 0
+
+
+class BlockingEmbedder(FakeEmbedder):
+    """Holds the first batch of items until ``release`` is set; ``entered`` says it began."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.entered = threading.Event()
+        self.release = threading.Event()
+
+    def embed_passages(self, texts: Sequence[str]) -> np.ndarray:
+        if texts != [PROBE_TEXT] and not self.entered.is_set():
+            self.entered.set()
+            self.release.wait(timeout=10)
+        return super().embed_passages(texts)
+
+
+async def test_a_cancelled_handler_stops_its_thread_after_the_active_batch(db: Database) -> None:
+    # Final review finding 17: cancelling the handler returned the lease while the thread
+    # went on embedding the whole backlog.
+    _add_items(db, _add_source(db, "tech", "technology"), 200)  # batches of 64: four of them
+    embedder = BlockingEmbedder()
+    task = asyncio.create_task(_call(db, embedder))
+    await asyncio.to_thread(embedder.entered.wait, 10)
+    task.cancel()
+    await asyncio.sleep(0.05)
+    embedder.release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    batches = len(embedder.batches)
+    assert batches == 2  # the probe and the batch that was running: none after the cancel
+    await asyncio.sleep(0.3)
+    assert len(embedder.batches) == batches  # the thread has ended
+    assert len(_vectors(db)) == 64  # the active batch was stored whole
 
 
 def test_embed_schedule_is_part_of_all_schedules(tmp_path: Path) -> None:
