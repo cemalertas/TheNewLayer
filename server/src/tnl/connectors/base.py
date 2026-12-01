@@ -155,7 +155,6 @@ def _position(
     resume: Mapping[str, Any] | None,
     partition: Mapping[str, str],
     today: date,
-    first_offset: int,
 ) -> _Position | None:
     """Where an unfinished run goes on; a resume that does not fit is ignored (P3)."""
     if not isinstance(resume, Mapping):
@@ -168,16 +167,11 @@ def _position(
         return None
     if (end - begin).days > MAX_WINDOW_DAYS or (today - end).days > RESUME_MAX_AGE_DAYS:
         return None
-    if isinstance(offset, bool) or not isinstance(offset, int) or offset < first_offset:
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
         return None
     if total is None:
-        return _Position(begin, end, offset, None) if offset == first_offset else None
-    if (
-        isinstance(total, bool)
-        or not isinstance(total, int)
-        or total < 1
-        or offset - first_offset >= total
-    ):
+        return _Position(begin, end, offset, None) if offset == 0 else None
+    if isinstance(total, bool) or not isinstance(total, int) or total < 1 or offset >= total:
         return None
     return _Position(begin, end, offset, total)
 
@@ -191,11 +185,9 @@ async def date_window_pages(
     now: datetime,
     lookback: timedelta,
     overlap: timedelta,
-    first_offset: int,
     get: Callable[[date, date, int], Awaitable[FetchResult]],
     parse: Callable[[bytes], WindowAnswer],
     nothing: str,
-    short_tail_ends_window: bool = False,
 ) -> AsyncIterator[Page]:
     """The pages of a source read by date: one window, by offset, to its first total.
 
@@ -207,17 +199,14 @@ async def date_window_pages(
     window's first page). One that does not fit (another partition, dates that do not read as
     two days in order, an end in the future, a window longer than a year or ended more than a
     week ago, an offset at or beyond its total) is ignored and the run starts from the cursor
-    (P3). ``first_offset`` is the offset of a window's first record (0 or 1).
+    (P3).
 
     Only the total of the window's first page ends the window: a later page that says another
     total neither ends it early nor extends it. ``nothing`` is the words of the warning for a
     window that is empty although it spans more than two days: the cursor stays, so that a wrong
     answer cannot make the next run skip the days between the cursor and yesterday. An empty
     page under a total is a failure (P9): the run raises ``SourceError`` after the pages before
-    it and the cursor stays. With ``short_tail_ends_window`` a source that counts records it
-    never serves (the capture of NSF: a count of 2 and one award at every offset) ends its
-    window at the first empty page after a served one, with a warning that names both counts;
-    the ``overlap`` makes the next run read the window again.
+    it and the cursor stays.
 
     ``get`` makes one request for ``(begin, end, offset)`` and may raise ``FetchError`` (a
     ``BudgetExhaustedError`` passes through unchanged, P8); ``parse`` raises ``SourceError`` for
@@ -229,10 +218,10 @@ async def date_window_pages(
     if read_to is not None:
         read_to = min(read_to, yesterday)  # a cursor from the future is not trusted
 
-    where = _position(resume, partition, today, first_offset)
+    where = _position(resume, partition, today)
     if where is None:
         begin = read_to - overlap if read_to else today - lookback
-        where = _Position(begin, today, first_offset, None)
+        where = _Position(begin, today, 0, None)
     begin, end, offset, first_total = where.begin, where.end, where.offset, where.total
 
     # The days up to the one before the window's end are closed; the end day may still fill.
@@ -252,7 +241,7 @@ async def date_window_pages(
         validators = ((result.cache_key, etag, modified),) if etag or modified else ()
 
         if parsed.rows == 0:
-            if parsed.empty_window and offset == first_offset:
+            if parsed.empty_window and offset == 0:
                 if (end - begin).days <= MAX_EMPTY_WINDOW_DAYS:
                     # Yesterday and today with nothing: the one honest empty answer.
                     yield Page(cursor=whole, available=0, validators=validators)
@@ -269,30 +258,19 @@ async def date_window_pages(
                     )
                 return
             known = first_total if first_total is not None else parsed.total
-            if short_tail_ends_window and offset > first_offset and first_total is not None:
-                yield Page(
-                    cursor=whole,
-                    warnings=(
-                        f"{label} {begin}..{end}: the source counted {known} records and served "
-                        f"{offset - first_offset}; the next run reads the window again",
-                    ),
-                    available=known,
-                    validators=validators,
-                )
-                return
             raise SourceError(
                 f"{label} {begin}..{end}: an empty page at offset {offset} "
                 f"(total {known}, {'said ' + nothing if parsed.empty_window else 'no records'})"
             )
         if first_total is None:
-            if parsed.total < offset - first_offset + parsed.rows:
+            if parsed.total < offset + parsed.rows:
                 raise SourceError(
                     f"{label} {begin}..{end}: total {parsed.total} is below the "
                     f"{parsed.rows} records of the page at offset {offset}"
                 )
             first_total = parsed.total
         next_offset = offset + parsed.rows
-        last = next_offset - first_offset >= first_total
+        last = next_offset >= first_total
         yield Page(
             records=parsed.records,
             rejected=parsed.rejected,

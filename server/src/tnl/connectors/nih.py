@@ -180,7 +180,6 @@ class NihConnector:
             now=now,
             lookback=lookback_of(config),
             overlap=OVERLAP,
-            first_offset=0,
             get=get,
             parse=parse_page,
             nothing="no projects",

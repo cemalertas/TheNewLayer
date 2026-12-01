@@ -188,7 +188,6 @@ class BiorxivConnector:
             now=now,
             lookback=lookback_of(config),
             overlap=timedelta(0),
-            first_offset=0,
             get=get,
             parse=parse_page,
             nothing=NO_POSTS,

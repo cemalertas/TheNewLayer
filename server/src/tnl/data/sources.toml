@@ -100,7 +100,8 @@ role = "technology"
 connector = "ietf_drafts"
 interval_hours = 12
 hosts = ["datatracker.ietf.org"]
-planned = "not built: on 2026-12-01 the datatracker answered HTTP 400 to order_by=time, with time__gte=2026-11-28 and with time__gte=2026-11-28T00:00:00. time__gte alone is honoured (131 drafts since 2026-11-28, limit and offset work) but the listing then has no order (the first three rows were not in time order), so the oldest-first read by key (P5) cannot be built. Needs a decision"
+note = "order_by=time is refused (HTTP 400, checked twice on 2026-12-01), so the connector reads time__gte windows by offset in order_by=id order (the order is stable: time only grows, new drafts get larger ids)"
+# Optional: first_lookback_days (default 7). Each run reads from one hour before its cursor.
 
 [[source]]
 key = "nsf_awards"
@@ -109,7 +110,7 @@ role = "technology"
 connector = "nsf_awards"
 interval_hours = 24
 hosts = ["api.nsf.gov", "www.nsf.gov"]
-note = "dateStart and dateEnd are honoured (checked 2026-12-01). Every window counted one award more than it served at offset 1 and up (award 2700344 is served by an 8-day window and not by the 3-day one): offset probably counts from 0, so the first award of a window is skipped. Each run is partial with a warning that names both counts; offset 0 was not tried"
+note = "dateStart and dateEnd are honoured (checked 2026-12-01); offset counts from 0 (offset 1 skips the first award of a window: 2 counted, 1 served)"
 # Optional: first_lookback_days (default 7). Each run reads from seven days before its cursor.
 
 [[source]]

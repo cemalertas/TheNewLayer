@@ -114,15 +114,12 @@ def test_registry_file_states_and_reasons(db: Database) -> None:
     assert rows["grants_gov"].state_reason == (
         "answered or listed in step 0; not in the design's source lists"
     )
-    planned = {e.key: e.planned for e in load_registry()}
     for key in BUILT_IN_THIS_PLAN:
         row = rows[key]
         if row.connector in CONNECTORS:
             assert row.state in RUNNABLE, key
         else:
-            # A row whose capture found a wall says so in its own planned text.
-            wanted = planned[key] or "connector not built"
-            assert (row.state, row.state_reason) == ("planned", wanted), key
+            assert (row.state, row.state_reason) == ("planned", "connector not built"), key
     assert rows["crossref_polite"].state == "needs_contact"
     assert rows["sec_edgar"].state_reason == "no contact address"
 

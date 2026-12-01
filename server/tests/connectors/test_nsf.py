@@ -1,4 +1,4 @@
-"""The NSF awards connector: one window of award dates, read by offset (the first is 1)."""
+"""The NSF awards connector: one window of award dates, read by offset (the first is 0)."""
 
 from __future__ import annotations
 
@@ -60,12 +60,10 @@ def award(n: int, listed: date) -> dict[str, Any]:
 @dataclass
 class FakeNsf:
     """The API as a mock transport: ``awards`` lists the awards oldest first; a window selects by
-    date and a page holds at most ``size`` of them, read from ``offset`` (the first is 1).
-    ``unserved`` is the number of awards the source counts and never serves."""
+    date and a page holds at most ``size`` of them, read from ``offset`` (the first is 0)."""
 
     awards: list[dict[str, Any]]
     size: int = 5
-    unserved: int = 0
     requests: list[httpx.Request] = field(default_factory=list)
 
     @property
@@ -85,12 +83,11 @@ class FakeNsf:
         first, last = from_mdy(params["dateStart"]), from_mdy(params["dateEnd"])
         offset, rpp = int(params["offset"]), int(params["rpp"])
         rows = [a for a in self.awards if first <= from_mdy(a["date"]) <= last]
-        chosen = rows[offset - 1 : offset - 1 + min(self.size, rpp)]
-        counted = len(rows) + (self.unserved if rows else 0)
+        chosen = rows[offset : offset + min(self.size, rpp)]
         body = {
             "response": {
                 "award": chosen,
-                "metadata": {"offset": offset, "rpp": rpp, "totalCount": counted},
+                "metadata": {"offset": offset, "rpp": rpp, "totalCount": len(rows)},
             }
         }
         return httpx.Response(200, content=json.dumps(body).encode())
@@ -115,7 +112,7 @@ async def pages(handler: Any, **kwargs: Any) -> list[Page]:
 
 
 def envelope(rows: list[Any], total: int) -> bytes:
-    body = {"response": {"award": rows, "metadata": {"offset": 1, "rpp": 25, "totalCount": total}}}
+    body = {"response": {"award": rows, "metadata": {"offset": 0, "rpp": 25, "totalCount": total}}}
     return json.dumps(body).encode()
 
 
@@ -125,26 +122,28 @@ def envelope(rows: list[Any], total: int) -> bytes:
 def test_parse_fixture() -> None:
     records, rejected = parse(fixture("nsf_page.json"))
     assert rejected == []
-    (first,) = records  # the capture holds one award although it counts two
-    assert first.external_id == "2638815"
+    assert [r.external_id for r in records] == ["2700344", "2638815"]
+    first = records[0]
     assert first.kind == "award"
-    assert first.ids == (("nsf_award", "2638815"),)
-    assert first.url == "https://www.nsf.gov/awardsearch/showAward?AWD_ID=2638815"
-    assert first.title == "Planning: E-CORE South Dakota Research Enablement Initiative, SD-REI"
-    assert first.body.startswith("The goal of the South Dakota Research Enablement Initiative")
+    assert first.ids == (("nsf_award", "2700344"),)
+    assert first.url == "https://www.nsf.gov/awardsearch/showAward?AWD_ID=2700344"
+    assert first.title.startswith("Travel: NSF Student Travel Grant for 2027 ACM Technical")
+    assert first.body.startswith("The proposed project will support participation")
     assert first.published_at == datetime(2026, 11, 29, tzinfo=UTC)
     assert [(o.kind, o.value, o.value_num, o.only_on_change) for o in first.observations] == [
-        ("program", "EPSCoR RII: E-CORE", None, True),
-        ("amount", None, 100000.0, True),
+        ("program", "CER-ComputingEducationResearch", None, True),
+        ("amount", None, 12000.0, True),
     ]
     assert first.version is None and first.links == ()
-    assert first.raw is not None and first.raw["id"] == "2638815"
+    assert first.raw is not None and first.raw["id"] == "2700344"
+    assert records[1].observations[1].value_num == 100000.0
 
 
-def test_the_capture_counts_two_awards_and_serves_one() -> None:
-    page = parse_page(fixture("nsf_page.json"))
-    assert (page.total, page.rows, page.empty_window) == (2, 1, False)
-    tail = parse_page(fixture("nsf_empty_page.json"))  # offset 2 of the same window
+def test_the_capture_serves_every_award_it_counts() -> None:
+    page = parse_page(fixture("nsf_page.json"))  # offset 0 of 28 to 30 November
+    assert (page.total, page.rows, page.empty_window) == (2, 2, False)
+    # The same window at offset 2, past its end: an empty list under a count is not an empty window.
+    tail = parse_page(fixture("nsf_empty_page.json"))
     assert (tail.total, tail.rows, tail.empty_window) == (2, 0, False)
 
 
@@ -254,10 +253,10 @@ async def test_request_carries_the_cursor_window() -> None:
     fake = busy(-12, 0)
     await pages(fake, cursor={"date": day(-3).isoformat()})
     # From the cursor's day minus seven to today.
-    assert fake.seen[0] == (day(-10), TODAY, 1)
+    assert fake.seen[0] == (day(-10), TODAY, 0)
     assert {(a, b) for a, b, _ in fake.seen} == {(day(-10), TODAY)}
     request = fake.requests[0]
-    assert request.method == "GET" and request.url.scheme == "http" and request.url.host == HOST
+    assert request.method == "GET" and request.url.scheme == "https" and request.url.host == HOST
     assert request.url.path == "/services/v1/awards.json"
     params = request.url.params
     assert params["dateStart"] == mdy(day(-10)) and params["dateEnd"] == mdy(TODAY)
@@ -285,10 +284,11 @@ async def test_an_unreadable_cursor_is_a_first_run() -> None:
         assert fake.seen[0][0] == day(-7), cursor
 
 
-async def test_nsf_offset_starts_at_one() -> None:
+async def test_nsf_offset_starts_at_zero() -> None:
     fake = FakeNsf([award(n, YESTERDAY) for n in range(1, 8)], size=3)
     await pages(fake)
-    assert [o for _, _, o in fake.seen] == [1, 4, 7]  # never 0; the next is offset plus rows
+    # The plan said 1; offset 1 skips the window's first award (capture, 2026-12-01).
+    assert [o for _, _, o in fake.seen] == [0, 3, 6]  # the next is offset plus rows
 
 
 # --- paging ----------------------------------------------------------------------------------
@@ -297,7 +297,7 @@ async def test_nsf_offset_starts_at_one() -> None:
 async def test_pages_until_exhausted() -> None:
     fake = FakeNsf([award(n, YESTERDAY) for n in range(1, 13)], size=5)  # 12 awards, 5 a page
     result = await pages(fake)
-    assert [o for _, _, o in fake.seen] == [1, 6, 11]  # no request at 13
+    assert [o for _, _, o in fake.seen] == [0, 5, 10]  # no request at 12
     assert [len(p.records) for p in result] == [5, 5, 2]
     assert {p.available for p in result} == {12}
 
@@ -305,7 +305,7 @@ async def test_pages_until_exhausted() -> None:
 async def test_a_list_that_ends_on_a_page_boundary_ends_the_window() -> None:
     fake = FakeNsf([award(n, YESTERDAY) for n in range(1, 11)], size=5)
     result = await pages(fake)
-    assert [o for _, _, o in fake.seen] == [1, 6]
+    assert [o for _, _, o in fake.seen] == [0, 5]
     assert result[-1].resume is None
 
 
@@ -313,7 +313,7 @@ async def test_the_offset_rises_by_the_pages_record_count_not_by_the_page_size()
     # A server that serves 3 when asked for 25: the next offset follows what was read.
     fake = FakeNsf([award(n, YESTERDAY) for n in range(1, 11)], size=3)
     await pages(fake)
-    assert [o for _, _, o in fake.seen] == [1, 4, 7, 10]
+    assert [o for _, _, o in fake.seen] == [0, 3, 6, 9]
 
 
 async def test_nsf_cursor_is_yesterday_and_only_on_the_last_page() -> None:
@@ -341,7 +341,7 @@ async def test_a_cursor_in_the_future_is_not_trusted_and_a_cursor_never_moves_ba
     # A resume whose window ended days ago closes days up to its own end; the cursor stays put.
     cursor = {"date": day(-2).isoformat()}
     resume = {
-        "from": day(-12).isoformat(), "to": day(-6).isoformat(), "offset": 1, "total": None,
+        "from": day(-12).isoformat(), "to": day(-6).isoformat(), "offset": 0, "total": None,
     }  # fmt: skip
     fake = busy(-12, 0)
     result = await pages(fake, cursor=cursor, resume=resume)
@@ -353,18 +353,18 @@ async def test_every_page_but_the_last_carries_resume_with_the_window_and_the_of
     result = await pages(fake, cursor={"date": day(-1).isoformat()})
     window = {"from": day(-8).isoformat(), "to": TODAY.isoformat()}
     assert [p.resume is None for p in result] == [False, False, True]
-    assert result[0].resume == {**window, "offset": 6, "total": 12}
-    assert result[1].resume == {**window, "offset": 11, "total": 12}
+    assert result[0].resume == {**window, "offset": 5, "total": 12}
+    assert result[1].resume == {**window, "offset": 10, "total": 12}
 
 
 async def test_resume_continues_where_the_last_page_stopped() -> None:
     fake = FakeNsf([award(n, YESTERDAY) for n in range(1, 13)], size=5)
     first = (await pages(fake))[:1]
     stopped_at = first[-1].resume
-    assert stopped_at is not None and stopped_at["offset"] == 6
+    assert stopped_at is not None and stopped_at["offset"] == 5
     fake.requests.clear()
     result = await pages(fake, resume=stopped_at)
-    assert [o for _, _, o in fake.seen] == [6, 11]
+    assert [o for _, _, o in fake.seen] == [5, 10]
     assert result[-1].resume is None and result[-1].cursor is not None
 
 
@@ -373,16 +373,16 @@ async def test_nsf_resume_continues_the_same_window_at_its_offset() -> None:
     # at the offset it had; the cursor then follows that window, not the new day.
     first, last = day(-4), day(-2)
     fake = FakeNsf([award(n, first) for n in range(1, 13)], size=5)
-    resume = {"from": first.isoformat(), "to": last.isoformat(), "offset": 6, "total": 12}
+    resume = {"from": first.isoformat(), "to": last.isoformat(), "offset": 5, "total": 12}
     result = await pages(fake, cursor={"date": day(-6).isoformat()}, resume=resume)
-    assert fake.seen == [(first, last, 6), (first, last, 11)]
+    assert fake.seen == [(first, last, 5), (first, last, 10)]
     assert result[-1].cursor == {"date": (last - timedelta(days=1)).isoformat()}
 
 
 async def test_a_resume_that_does_not_fit_is_ignored() -> None:
     cursor = {"date": day(-2).isoformat()}
     good: dict[str, Any] = {
-        "from": day(-9).isoformat(), "to": TODAY.isoformat(), "offset": 6, "total": 12,
+        "from": day(-9).isoformat(), "to": TODAY.isoformat(), "offset": 5, "total": 12,
     }  # fmt: skip
     bad: list[dict[str, Any]] = [
         {},
@@ -393,19 +393,19 @@ async def test_a_resume_that_does_not_fit_is_ignored() -> None:
         {**good, "to": day(4).isoformat()},  # ends in the future
         {**good, "from": day(-400).isoformat()},  # a window no run makes
         {**good, "from": day(-20).isoformat(), "to": day(-10).isoformat()},  # long gone
-        {**good, "offset": 0},  # offsets start at one
-        {**good, "offset": "6"},
+        {**good, "offset": -1},  # offsets start at zero
+        {**good, "offset": "5"},
         {**good, "offset": True},
         {**good, "total": None},  # an offset without the total it was read under
         {**good, "total": 0},
         {**good, "total": "12"},
-        {**good, "offset": 13, "total": 12},  # nothing left to read in it
-        {**good, "offset": 14},
+        {**good, "offset": 12, "total": 12},  # nothing left to read in it
+        {**good, "offset": 13},
     ]
     for resume in bad:
         fake = FakeNsf([award(n, YESTERDAY) for n in range(1, 13)], size=5)
         await pages(fake, cursor=cursor, resume=resume)
-        assert fake.seen[0] == (day(-9), TODAY, 1), resume
+        assert fake.seen[0] == (day(-9), TODAY, 0), resume
 
 
 async def test_the_total_of_the_first_page_decides_where_the_window_ends() -> None:
@@ -415,12 +415,12 @@ async def test_the_total_of_the_first_page_decides_where_the_window_ends() -> No
     def answer(request: httpx.Request) -> httpx.Response:
         body = json.loads(fake(request).content)
         body["response"]["metadata"]["totalCount"] = (
-            12 if request.url.params["offset"] == "1" else 16
+            12 if request.url.params["offset"] == "0" else 16
         )
         return httpx.Response(200, content=json.dumps(body).encode())
 
     result = await pages(answer)
-    assert [len(p.records) for p in result] == [5, 5, 5]  # offset 11 holds 5; 16 > 12 ends it
+    assert [len(p.records) for p in result] == [5, 5, 5]  # offset 10 holds 5; 15 >= 12 ends it
     assert result[-1].resume is None and result[-1].cursor is not None
 
 
@@ -437,29 +437,32 @@ async def test_validators_use_the_cache_key_and_only_when_the_answer_has_some() 
 
     result = await pages(with_etag)
     (url, etag, modified) = result[0].validators[0]
-    assert url.startswith("http://api.nsf.gov/services/v1/awards.json?")
+    assert url.startswith("https://api.nsf.gov/services/v1/awards.json?")
     query = httpx.URL(url).params
-    assert query["dateStart"] == mdy(day(-7)) and query["offset"] == "1"
+    assert query["dateStart"] == mdy(day(-7)) and query["offset"] == "0"
     assert (etag, modified) == ('"abc"', "Mon, 30 Nov 2026 10:00:00 GMT")
 
 
 # --- an answer that does not hold the records it counted ----------------------------------------
 
 
-async def test_a_source_that_counts_one_award_more_than_it_serves_still_ends_its_window() -> None:
-    # The capture: totalCount 2, one award at offset 1 and none at offset 2. The window ends at
-    # the empty page, the run is partial (a warning names both counts) and the cursor moves: the
-    # seven days of overlap read the window again.
-    fake = FakeNsf([award(1, YESTERDAY)], unserved=1)
-    result = await pages(fake, cursor={"date": day(-1).isoformat()})
-    assert [o for _, _, o in fake.seen] == [1, 2]
-    assert [len(p.records) for p in result] == [1, 0]
-    assert result[0].cursor is None and result[0].resume is not None
-    last = result[-1]
-    assert last.cursor == {"date": YESTERDAY.isoformat()} and last.resume is None
-    assert len(last.warnings) == 1
-    assert "counted 2" in last.warnings[0] and "served 1" in last.warnings[0]
-    assert "nsf" in last.warnings[0] and TODAY.isoformat() in last.warnings[0]
+async def test_an_empty_page_under_the_total_raises_source_error_after_the_pages_before_it() -> (
+    None
+):
+    # The strict rule (the capture's one off-by-one was the offset, not the count).
+    fake = FakeNsf([award(n, YESTERDAY) for n in range(1, 13)], size=5)
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.params["offset"] == "5":
+            return httpx.Response(200, content=envelope([], 12))
+        return fake(request)
+
+    result, error = await drained(answer)
+    assert isinstance(error, SourceError) and "empty page at offset 5" in str(error)
+    assert "12" in str(error)
+    # P7: the page in hand is yielded first, and it moved no cursor.
+    assert len(result) == 1 and result[0].cursor is None and result[0].resume is not None
+    assert result[0].resume["offset"] == 5
 
 
 async def test_an_empty_first_page_under_a_count_fails_and_moves_nothing() -> None:
@@ -467,7 +470,7 @@ async def test_an_empty_first_page_under_a_count_fails_and_moves_nothing() -> No
         return httpx.Response(200, content=envelope([], 40))
 
     result, error = await drained(answer, cursor={"date": day(-3).isoformat()})
-    assert isinstance(error, SourceError) and "empty page at offset 1" in str(error)
+    assert isinstance(error, SourceError) and "empty page at offset 0" in str(error)
     assert "40" in str(error)
     assert result == []
 
@@ -493,7 +496,7 @@ async def test_nothing_in_a_window_of_two_days_is_an_empty_window() -> None:
     def answer(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=envelope([], 0))
 
-    resume = {"from": YESTERDAY.isoformat(), "to": TODAY.isoformat(), "offset": 1, "total": None}
+    resume = {"from": YESTERDAY.isoformat(), "to": TODAY.isoformat(), "offset": 0, "total": None}
     result = await pages(answer, cursor={"date": day(-3).isoformat()}, resume=resume)
     (page,) = result
     assert page.warnings == () and page.available == 0 and page.resume is None
@@ -508,28 +511,28 @@ async def test_error_document_with_http_200_fails_the_run_and_moves_nothing() ->
 
     result, error = await drained(answer, cursor={"date": day(-3).isoformat()})
     assert isinstance(error, SourceError) and "Bad" in str(error)
-    assert "offset 1" in str(error) and result == []
+    assert "offset 0" in str(error) and result == []
 
 
 async def test_a_failure_on_a_later_page_hands_over_the_earlier_pages_and_the_resume() -> None:
     fake = FakeNsf([award(n, YESTERDAY) for n in range(1, 13)], size=5)
 
     def answer(request: httpx.Request) -> httpx.Response:
-        if request.url.params["offset"] == "11":
+        if request.url.params["offset"] == "10":
             return httpx.Response(500)
         return fake(request)
 
     result, error = await drained(answer)
     assert isinstance(error, FetchError) and not isinstance(error, BudgetExhaustedError)
     assert len(result) == 2 and all(p.cursor is None for p in result)
-    assert result[-1].resume is not None and result[-1].resume["offset"] == 11
+    assert result[-1].resume is not None and result[-1].resume["offset"] == 10
 
 
 async def test_budget_exhausted_passes_through_with_its_delay() -> None:
     fake = FakeNsf([award(n, YESTERDAY) for n in range(1, 13)], size=5)
 
     def answer(request: httpx.Request) -> httpx.Response:
-        if request.url.params["offset"] == "6":
+        if request.url.params["offset"] == "5":
             return httpx.Response(429, headers={"Retry-After": "600"})
         return fake(request)
 
@@ -589,17 +592,27 @@ async def test_a_run_stores_every_award_and_the_next_run_stores_nothing_again(
     await fetcher.aclose()
 
 
-async def test_a_source_that_counts_more_than_it_serves_makes_a_partial_run(
+async def test_an_empty_page_under_the_total_fails_the_run_and_the_resume_stays(
     source_db: Database, tmp_path: Path
 ) -> None:
-    fake = FakeNsf([award(n, YESTERDAY) for n in range(1, 4)], unserved=1)
-    fetcher = make_fetcher(fake, HOST)
+    fake = FakeNsf([award(n, YESTERDAY) for n in range(1, 4)])
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.params["offset"] == "0":
+            body = json.loads(fake(request).content)
+            body["response"]["award"] = body["response"]["award"][:2]
+            body["response"]["metadata"]["totalCount"] = 3
+            return httpx.Response(200, content=json.dumps(body).encode())
+        return httpx.Response(200, content=envelope([], 3))
+
+    fetcher = make_fetcher(answer, HOST)
     settings = Settings(data_dir=tmp_path, db_path=tmp_path / "tnl.db")
-    run = await intake.run_source(source_db, fetcher, settings, "nsf_awards", clock=lambda: NOW)
-    assert (run.outcome, run.items_new, run.complete) == ("partial", 3, True)
-    assert "counted 4" in (run.error or "") and "served 3" in (run.error or "")
+    with pytest.raises(SourceError, match="empty page at offset 2"):
+        await intake.run_source(source_db, fetcher, settings, "nsf_awards", clock=lambda: NOW)
+    run = stored(source_db, SourceRun)[0]
+    assert (run.outcome, run.items_new) == ("failed", 2)  # the page before it is kept
     row = next(iter(stored(source_db, Source)))
-    assert row.cursor == {"date": YESTERDAY.isoformat()} and row.resume is None
+    assert row.cursor is None and row.resume is not None and row.resume["offset"] == 2
     await fetcher.aclose()
 
 
@@ -630,9 +643,9 @@ async def test_a_run_cut_by_the_page_cap_goes_on_from_its_resume(
             source_db, fetcher, settings, "nsf_awards", clock=lambda: NOW, max_pages=1
         )
     row = next(iter(stored(source_db, Source)))
-    assert row.resume is not None and row.resume["offset"] == 6 and row.cursor is None
+    assert row.resume is not None and row.resume["offset"] == 5 and row.cursor is None
     fake.requests.clear()
     run = await intake.run_source(source_db, fetcher, settings, "nsf_awards", clock=lambda: NOW)
-    assert run.outcome == "ok" and [o for _, _, o in fake.seen] == [6, 11]
+    assert run.outcome == "ok" and [o for _, _, o in fake.seen] == [5, 10]
     assert len(stored(source_db, Item)) == 12
     await fetcher.aclose()

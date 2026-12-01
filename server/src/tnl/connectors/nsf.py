@@ -1,10 +1,12 @@
 """The NSF awards connector: one window of award dates, read by offset until its count.
 
-One request is ``GET http://api.nsf.gov/services/v1/awards.json?dateStart=MM/DD/YYYY&
-dateEnd=MM/DD/YYYY&offset=N&rpp=25&printFields=...``. The plan starts a window at offset 1 (see
-below for what the captures say); the offset of the next request is the offset of this one plus
-the page's record count. ``printFields`` is sent as the plan wrote it, but the API ignores it and
-answers every field of an award (capture of 2026-12-01); the whole row is the raw record.
+One request is ``GET https://api.nsf.gov/services/v1/awards.json?dateStart=MM/DD/YYYY&
+dateEnd=MM/DD/YYYY&offset=N&rpp=25&printFields=...``. The first offset is 0: the plan wrote 1,
+but offset 1 skips the window's first award (the capture of 28 to 30 November counted 2 awards
+and served 1 at offset 1; the request at offset 0 served both, ``2700344`` and ``2638815``). The
+offset of the next request is the offset of this one plus the page's record count.
+``printFields`` is sent as the plan wrote it, but the API ignores it and answers every field of
+an award; the whole row is the raw record.
 
 The window ends today and begins seven days before the cursor's day: an award is published
 some days after the date it carries, and storing is idempotent, so the overlap costs requests
@@ -13,16 +15,10 @@ only. A first run starts ``first_lookback_days`` (config, default 7) before toda
 ``{"from", "to", "offset", "total"}``. The window, cursor, resume and the end by the first
 page's count are :func:`tnl.connectors.base.date_window_pages`, shared with bioRxiv and NIH.
 
-The API counts one award more than it serves: two windows (the capture of 28 to 30 November,
-read at offsets 1 and 2, and the first live run over 24 November to 1 December) each had
-``totalCount`` one above the awards served from offset 1 on. The award 2700344 (dated 29
-November) is served by the eight-day window and was not by the three-day one, so the likely cause
-is that the API counts ``offset`` from 0 and offset 1 skips the window's first award. That was
-not tried: no request at offset 0 was allowed. Until it is, an empty page after a served one
-ends the window with a warning that names both counts, the run is ``partial``, and the overlap
-(which moves the window every day) reads the skipped award in a later run. An empty first page
-under a count, an answer without a count and an error document are failures (P9).
-``BudgetExhaustedError`` passes through (P8).
+An empty page under the first page's count, an answer without a count, a count that is below
+the records of the first page and an error document are failures (P9): the run raises
+``SourceError`` after the pages before it and the cursor stays. ``BudgetExhaustedError``
+passes through (P8).
 """
 
 from __future__ import annotations
@@ -45,7 +41,7 @@ from tnl.fetch.client import Fetcher, FetchResult
 from tnl.ids import ids_from_text
 from tnl.ingest import Obs, Page, RawRecord, Rejected
 
-API_URL = "http://api.nsf.gov/services/v1/awards.json"
+API_URL = "https://api.nsf.gov/services/v1/awards.json"
 AWARD_URL = "https://www.nsf.gov/awardsearch/showAward?AWD_ID="
 PAGE_SIZE = 25
 FIELDS = "id,title,abstractText,date,startDate,fundProgramName,awardeeName,estimatedTotalAmt"
@@ -197,11 +193,9 @@ class NsfConnector:
             now=now,
             lookback=lookback_of(config),
             overlap=OVERLAP,
-            first_offset=1,
             get=get,
             parse=parse_page,
             nothing="no awards",
-            short_tail_ends_window=True,
         )
         async for page in pages:
             yield page
