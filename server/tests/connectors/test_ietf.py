@@ -598,6 +598,24 @@ async def test_a_later_page_with_a_lower_total_fails_the_run_after_yielding_its_
     assert result[1].resume is not None and result[1].resume["total"] == 12
 
 
+async def test_a_resume_under_a_total_that_fell_is_dropped_so_the_retry_can_succeed() -> None:
+    # Final review finding 5: the run stopped at offset 3 of a total of 4, then the total fell
+    # to 3. The answer at offset 3 is empty under 3. The run fails, but it must not leave the
+    # resume tied to the obsolete total: the next run starts again from the cursor.
+    fake = FakeIetf(table(3), size=5)
+    cursor = cursor_at(ago(hours=12))
+    resume = {
+        "since": (ago(hours=12) - MARGIN).isoformat(), "started": ago(hours=1).isoformat(),
+        "offset": 3, "total": 4,
+    }  # fmt: skip
+    result, error = await drained(fake, cursor=cursor, resume=resume)
+    assert isinstance(error, SourceError) and "total 3" in str(error)
+    assert len(result) == 1 and result[0].resume is None and result[0].cursor is None
+    # The retry, from the cursor, reads the window again and ends it.
+    again = await pages(fake, cursor=cursor, resume=result[0].resume)
+    assert again[-1].cursor is not None and len(again[0].records) == 3
+
+
 async def test_a_total_below_the_first_pages_rows_fails() -> None:
     def answer(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=envelope([render(d) for d in table(3)], 2))

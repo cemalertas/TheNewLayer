@@ -28,9 +28,13 @@ from the cursor (P3).
 
 An empty page under the first total is a failure (P9), and so is a page whose total is lower than
 the first one (rows never leave the window): its drafts are yielded first, without a cursor, and
-the run then raises ``SourceError``. An empty first answer (``total_count`` 0) is never believed:
-the datatracker says nothing in words, an honest empty window and a wrong answer look the same,
-and about forty drafts change on a normal day. It is a page with a warning and no cursor, so the
+the run then raises ``SourceError``. An empty page under a lower total cannot be read past: it
+is yielded as a page with no records and no resume, so the retry starts again from the unchanged
+cursor instead of failing at the same offset for good (final review, finding 5).
+
+An empty first answer (``total_count`` 0) is never believed: the datatracker says nothing in
+words, an honest empty window and a wrong answer look the same, and about forty drafts change on
+a normal day. It is a page with a warning and no cursor, so the
 run is ``partial`` and the next window is longer. A missing ``meta`` or ``objects`` and an error
 document are ``SourceError`` as well. ``BudgetExhaustedError`` passes through unchanged (P8).
 
@@ -270,6 +274,10 @@ class IetfConnector:
                         f"(total {parsed.total})"
                     )
                 if parsed.total < first_total:
+                    # Nothing more can be read under the obsolete total: a page without records
+                    # clears the resume (the records read before stay stored), so the retry
+                    # starts again from the unchanged cursor instead of failing here for good.
+                    yield Page(available=parsed.total, validators=validators)
                     raise SourceError(_lower_total(since, offset, parsed.total, first_total))
                 if offset >= first_total:
                     # Read to the end of the list: the page after a full last page is empty.
