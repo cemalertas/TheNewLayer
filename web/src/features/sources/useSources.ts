@@ -64,7 +64,10 @@ export function useSources() {
     "job.dead": refresh,
     "llm.paused": refresh,
     "embed.progress": refresh,
-    reset: () => setRunning(new Set()),
+    reset: () => {
+      setRunning(new Set());
+      refresh();
+    },
   });
 
   const runSource = useRunSource();

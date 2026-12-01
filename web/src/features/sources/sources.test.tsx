@@ -94,13 +94,13 @@ function report(over: Partial<SourcesOut> = {}): SourcesOut {
 
 type Reply = { status?: number; body: unknown };
 let replies: (url: URL, method: string) => Reply;
-let requests: Array<{ url: URL; method: string }>;
+let requests: Array<{ url: URL; method: string; body: string | null }>;
 
 function fakeFetch(): typeof fetch {
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
     const method = init?.method ?? "GET";
-    requests.push({ url, method });
+    requests.push({ url, method, body: typeof init?.body === "string" ? init.body : null });
     const { status = 200, body } = replies(url, method);
     return new Response(JSON.stringify(body), { status });
   }) as unknown as typeof fetch;
@@ -156,7 +156,7 @@ describe("SourcesView", () => {
     expect(technology.queryByText("Hacker News")).toBeNull();
   });
 
-  it("shows blocked and planned sources with their reason and no run button", async () => {
+  it("shows blocked and planned sources with their reason and a disabled Run now", async () => {
     replies = () => ({
       body: report({
         sources: [
@@ -255,9 +255,9 @@ describe("SourcesView", () => {
 
     await user.click(screen.getByRole("button", { name: "Run ARXIV now" }));
     expect(await screen.findByText("Run of arxiv queued (job 9).")).toBeTruthy();
-    expect(
-      requests.some((r) => r.method === "POST" && r.url.pathname === "/api/sources/arxiv/run"),
-    ).toBe(true);
+    const posts = requests.filter((r) => r.method === "POST");
+    expect(posts.map((r) => r.url.pathname)).toEqual(["/api/sources/arxiv/run"]);
+    expect(posts[0]?.body).toBeNull();
 
     replies = (_url, method) => {
       if (method === "POST") return { status: 409, body: { detail: "arxiv is paused" } };
@@ -288,8 +288,15 @@ describe("SourcesView", () => {
     await user.click(await screen.findByRole("button", { name: "Resume ARXIV" }));
 
     await screen.findByRole("button", { name: "Pause ARXIV" });
-    const bodies = requests.filter((r) => r.method === "POST").length;
-    expect(bodies).toBe(2);
+    const posts = requests.filter((r) => r.method === "POST");
+    expect(posts.map((r) => r.url.pathname)).toEqual([
+      "/api/sources/arxiv/state",
+      "/api/sources/arxiv/state",
+    ]);
+    expect(posts.map((r) => JSON.parse(r.body ?? "null"))).toEqual([
+      { state: "paused" },
+      { state: "active" },
+    ]);
   });
 
   it("lists dead jobs with their error", async () => {
@@ -389,5 +396,123 @@ describe("SourcesView", () => {
 
     await waitFor(() => expect(screen.queryByRole("button", { name: "Resume claude" })).toBeNull());
     expect(screen.getByText("open")).toBeTruthy();
+  });
+
+  it("says so when the run is already queued or running", async () => {
+    const user = userEvent.setup();
+    replies = (url, method) => {
+      if (method === "POST" && url.pathname === "/api/sources/arxiv/run") {
+        return { status: 202, body: { job_id: 12, already_active: true } };
+      }
+      return { body: report({ sources: [source("arxiv")] }) };
+    };
+    renderSources();
+    await waitFor(() => row("ARXIV"));
+
+    await user.click(screen.getByRole("button", { name: "Run ARXIV now" }));
+
+    expect(await screen.findByText("arxiv is already queued or running (job 12).")).toBeTruthy();
+  });
+
+  it("reads the report again on job.dead and llm.paused", async () => {
+    let dead = false;
+    let paused = false;
+    replies = () => ({
+      body: report({
+        backlog: backlog({
+          dead_jobs: dead
+            ? [{ id: 8, kind: "embed", attempts: 3, last_error: "boom", finished_at: null }]
+            : [],
+        }),
+        governor: { backends: [paused ? backend({ manual_resume: true }) : backend()] },
+      }),
+    });
+    renderSources();
+    await screen.findByText("No dead jobs.");
+
+    dead = true;
+    act(() => handlers["job.dead"]?.({ job_id: 8 }));
+    expect(await screen.findByText(/#8 embed, 3 attempts: boom/)).toBeTruthy();
+
+    paused = true;
+    act(() => handlers["llm.paused"]?.({ backend: "claude" }));
+    expect(await screen.findByRole("button", { name: "Resume claude" })).toBeTruthy();
+  });
+
+  it("reads the report again and forgets running sources on reset", async () => {
+    let total = 120;
+    replies = () => ({ body: report({ sources: [source("arxiv", { items_total: total })] }) });
+    renderSources();
+    await waitFor(() => row("ARXIV"));
+    act(() => handlers["source.run.started"]?.({ source: "arxiv", run_id: 2 }));
+    expect(within(row("ARXIV")).getByText("running")).toBeTruthy();
+    const before = requests.filter((r) => r.url.pathname === "/api/sources").length;
+
+    total = 140;
+    act(() => handlers.reset?.(null));
+
+    await waitFor(() => expect(within(row("ARXIV")).getByText("140")).toBeTruthy());
+    expect(within(row("ARXIV")).queryByText("running")).toBeNull();
+    expect(requests.filter((r) => r.url.pathname === "/api/sources").length).toBeGreaterThan(
+      before,
+    );
+  });
+
+  it("shows a failed load and loads again on retry", async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    replies = () => (failing ? { status: 500, body: { detail: "down" } } : { body: report() });
+    renderSources();
+
+    expect(await screen.findByText("The sources could not be loaded")).toBeTruthy();
+    failing = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("grid", { name: "technology sources" })).toBeTruthy();
+  });
+
+  it("reports a thrown network error on run", async () => {
+    const user = userEvent.setup();
+    renderSources();
+    await waitFor(() => row("ARXIV"));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "POST") throw new TypeError("network down");
+        return fakeFetch()(input, init);
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Run ARXIV now" }));
+
+    expect(await screen.findByText("The server did not answer for arxiv.")).toBeTruthy();
+  });
+
+  it("shows the refusal when pausing a source answers 409", async () => {
+    const user = userEvent.setup();
+    replies = (_url, method) =>
+      method === "POST"
+        ? { status: 409, body: { detail: "arxiv is blocked: HTTP 403" } }
+        : { body: report({ sources: [source("arxiv")] }) };
+    renderSources();
+    await waitFor(() => row("ARXIV"));
+
+    await user.click(screen.getByRole("button", { name: "Pause ARXIV" }));
+
+    expect(await screen.findByText("arxiv is blocked: HTTP 403")).toBeTruthy();
+  });
+
+  it("shows the refusal when resuming a backend answers 404", async () => {
+    const user = userEvent.setup();
+    replies = (_url, method) =>
+      method === "POST"
+        ? { status: 404, body: { detail: "no backend claude" } }
+        : { body: report({ governor: { backends: [backend({ manual_resume: true })] } }) };
+    renderSources();
+
+    await user.click(await screen.findByRole("button", { name: "Resume claude" }));
+
+    expect(await screen.findByText("no backend claude")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Resume claude" })).toBeTruthy();
   });
 });
