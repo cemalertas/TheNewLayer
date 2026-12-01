@@ -359,3 +359,52 @@ def test_bad_registry_file_is_refused(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="no_such_field"):
         load_registry(path)
+
+
+OUTLET_KEYS = {
+    "outlet_ars_technica", "outlet_the_verge", "outlet_techcrunch", "outlet_wired",
+    "outlet_the_register", "outlet_mit_technology_review", "outlet_ieee_spectrum",
+    "outlet_hackaday", "outlet_venturebeat", "outlet_tom_s_hardware", "outlet_cnx_software",
+    "outlet_quanta_magazine",
+}  # fmt: skip
+
+
+def test_outlets_file_has_twelve_rss_rows_with_feed_urls() -> None:
+    outlets = [e for e in load_registry() if e.key.startswith("outlet_")]
+    assert {e.key for e in outlets} == OUTLET_KEYS
+    for entry in outlets:
+        assert entry.connector == "scraper", entry.key
+        assert entry.config["scrape_method"] == "rss", entry.key
+        assert entry.config["feed_url"].startswith("https://"), entry.key
+        assert entry.config["fetch_full_content"] is False, entry.key
+        assert entry.hosts and entry.interval_s >= 3600, entry.key
+
+
+def test_outlet_sources_have_role_attention() -> None:
+    outlets = [e for e in load_registry() if e.key.startswith("outlet_")]
+    assert len(outlets) == 12
+    assert {e.role for e in outlets} == {"attention"}
+
+
+def test_outlets_load_without_a_path_or_with_an_outlets_path_only(tmp_path: Path) -> None:
+    empty = tmp_path / "sources.toml"
+    empty.write_text("", encoding="utf-8")
+    assert load_registry(empty) == []
+    outlets = tmp_path / "outlets.txt"
+    outlets.write_text(
+        "# one\nSome Site|https://some.example/|Cat|rss|https://some.example/feed||3\n",
+        encoding="utf-8",
+    )
+    [entry] = load_registry(empty, outlets_path=outlets)
+    assert (entry.key, entry.role, entry.interval_s) == ("outlet_some_site", "attention", 10800)
+    assert entry.hosts == ("some.example",)
+    outlets.write_text("only|three|fields\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="do not parse"):
+        load_registry(empty, outlets_path=outlets)
+
+
+def test_outlet_rows_become_runnable_sources(db: Database) -> None:
+    _sync(db, load_registry())
+    row = _rows(db)["outlet_hackaday"]
+    assert row.state in RUNNABLE
+    assert row.role == "attention"

@@ -1,0 +1,17 @@
+# The attention panel: the outlets whose coverage shows what the press is talking about.
+# Legacy pipe format, one outlet per line (all RSS):
+#   name | url | category | scrape_method | feed_url | article_selector | scrape_interval_hours
+# load_registry turns each row into a source: key outlet_<name in lower case, other characters _>,
+# role attention, connector scraper, full content not fetched. Lines starting with # are skipped.
+Ars Technica|https://arstechnica.com/|General Tech|rss|https://feeds.arstechnica.com/arstechnica/index||6
+The Verge|https://www.theverge.com/|General Tech|rss|https://www.theverge.com/rss/index.xml||6
+TechCrunch|https://techcrunch.com/|General Tech|rss|https://techcrunch.com/feed/||6
+WIRED|https://www.wired.com/|General Tech|rss|https://www.wired.com/feed/rss||6
+The Register|https://www.theregister.com/|General Tech|rss|https://www.theregister.com/headlines.atom||6
+MIT Technology Review|https://www.technologyreview.com/|General Tech|rss|https://www.technologyreview.com/feed/||6
+IEEE Spectrum|https://spectrum.ieee.org/|Embedded Systems|rss|https://spectrum.ieee.org/feeds/feed.rss||6
+Hackaday|https://hackaday.com/|Embedded Systems|rss|https://hackaday.com/blog/feed/||6
+VentureBeat|https://venturebeat.com/|General Tech|rss|https://venturebeat.com/feed/||6
+Tom's Hardware|https://www.tomshardware.com/|Embedded Systems|rss|https://www.tomshardware.com/feeds/all||6
+CNX Software|https://www.cnx-software.com/|Embedded Systems|rss|https://www.cnx-software.com/feed/||6
+Quanta Magazine|https://www.quantamagazine.org/|CS Theory|rss|https://api.quantamagazine.org/feed/||12

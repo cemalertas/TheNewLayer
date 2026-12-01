@@ -14,9 +14,10 @@ import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from datetime import datetime
-from importlib.resources import files
+from importlib.resources import as_file, files
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,6 +25,7 @@ from sqlalchemy.orm import Session
 from tnl.config import Settings
 from tnl.connectors import CONNECTORS
 from tnl.db.models import ROLES, Source
+from tnl.scrapers.seed import load_seed_sources
 
 RUNNABLE_STATES = ("active", "trial")
 REMOVED = "removed from the registry file"
@@ -128,10 +130,53 @@ def _entry(row: Mapping[str, Any], where: str) -> SourceEntry:
     )
 
 
-def load_registry(path: Path | None = None) -> list[SourceEntry]:
+def outlet_entries(path: Path) -> list[SourceEntry]:
+    """The attention panel: one ``scraper`` source per row of the legacy pipe file ``path``.
+
+    A row that does not parse is an error, never a missing outlet.
+    """
+    rows = load_seed_sources(path)
+    wanted = sum(
+        1
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    )
+    if len(rows) != wanted:
+        raise ValueError(f"{path}: {wanted - len(rows)} rows do not parse")
+    entries: list[SourceEntry] = []
+    for row in rows:
+        config: dict[str, Any] = {
+            "scrape_method": row["scrape_method"],
+            "url": row["url"],
+            "category": row["category"],
+            "fetch_full_content": False,
+        }
+        for name in ("feed_url", "article_selector"):
+            if row[name]:
+                config[name] = row[name]
+        hosts = [urlsplit(row[name]).hostname for name in ("url", "feed_url") if row[name]]
+        entries.append(
+            SourceEntry(
+                key="outlet_" + re.sub(r"[^a-z0-9]", "_", row["name"].lower()),
+                name=row["name"],
+                role="attention",
+                connector="scraper",
+                interval_s=row["scrape_interval_hours"] * 3600,
+                config=config,
+                hosts=tuple(dict.fromkeys(h.lower() for h in hosts if h)),
+            )
+        )
+    return entries
+
+
+def load_registry(
+    path: Path | None = None, *, outlets_path: Path | None = None
+) -> list[SourceEntry]:
     """The entries of ``path`` (default: the packaged ``sources.toml``).
 
-    With ``TNL_SELFTEST=1`` in the environment the ``selftest`` entry is added.
+    The attention panel (``outlets.txt``) is added when ``path`` is the default, or when
+    ``outlets_path`` names a file. With ``TNL_SELFTEST=1`` in the environment the ``selftest``
+    entry is added.
     """
     if path is None:
         text = files("tnl.data").joinpath("sources.toml").read_text(encoding="utf-8")
@@ -144,6 +189,11 @@ def load_registry(path: Path | None = None) -> list[SourceEntry]:
     if set(data) - {"source"} or not isinstance(rows, list):
         raise ValueError(f"{where}: only [[source]] tables are allowed")
     entries = [_entry(row, f"{where}: source {n + 1}") for n, row in enumerate(rows)]
+    if outlets_path is not None:
+        entries.extend(outlet_entries(outlets_path))
+    elif path is None:
+        with as_file(files("tnl.data").joinpath("outlets.txt")) as packaged:
+            entries.extend(outlet_entries(packaged))
     if os.environ.get(SELFTEST_VARIABLE) == "1" and SELFTEST_ENTRY.key not in {
         e.key for e in entries
     }:

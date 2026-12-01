@@ -18,6 +18,7 @@ from tests.connectors.test_arxiv import FakeArxiv, newest_first, search
 from tests.connectors.test_biorxiv import FakeBio
 from tests.connectors.test_biorxiv import busy as busy_biorxiv
 from tests.connectors.test_hf_papers import FakeHf, busy_days
+from tests.scrapers.conftest import load_fixture
 from tnl.config import Settings
 from tnl.connectors import CONNECTORS
 from tnl.fetch.client import Fetcher, HostPolicy
@@ -140,3 +141,23 @@ async def test_biorxiv_and_medrxiv_send_no_contact_address_and_no_key(tmp_path: 
         assert len(fake.requests) == 3
         assert_private(fake.requests, settings)
         assert {r.url.host for r in fake.requests} == {"api.biorxiv.org"}
+
+
+async def test_scraper_sends_no_contact_address_and_no_key(tmp_path: Path) -> None:
+    settings = marked_settings(tmp_path)
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, content=load_fixture("rss_full.xml"))
+
+    config = {
+        "scrape_method": "rss",
+        "url": "https://example.com/",
+        "feed_url": "https://example.com/feed.xml",
+        "fetch_full_content": False,
+    }
+    await run_connector("scraper", config, handler, settings, ["example.com"])
+    assert len(seen) == 1
+    assert_private(seen, settings)
+    assert {r.url.host for r in seen} == {"example.com"}

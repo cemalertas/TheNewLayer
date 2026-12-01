@@ -12,6 +12,7 @@ dependencies = [
     "sqlalchemy>=2.1",
     "alembic>=1.20",
     "feedparser>=6.0.11",
+    "beautifulsoup4>=4.12",
 ]
 
 [project.scripts]
@@ -45,6 +46,10 @@ target-version = "py313"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "ASYNC"]
 
+[tool.ruff.lint.per-file-ignores]
+"tests/scrapers/test_rss_scraper.py" = ["B017"]
+"tests/scrapers/test_html_scraper.py" = ["B017"]
+
 [tool.mypy]
 python_version = "3.13"
 strict = true
@@ -53,3 +58,14 @@ files = ["src/tnl"]
 [[tool.mypy.overrides]]
 module = ["fastembed.*", "sqlite_vec.*", "feedparser.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+    "tnl.scrapers.extraction",
+    "tnl.scrapers.rss_scraper",
+    "tnl.scrapers.html_scraper",
+]
+disallow_untyped_defs = false
+disallow_untyped_calls = false
+disallow_incomplete_defs = false
+warn_return_any = false

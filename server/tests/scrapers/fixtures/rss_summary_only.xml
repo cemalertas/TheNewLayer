@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Stub Feed</title>
+    <link>https://example.com/</link>
+    <description>A feed that only carries short summaries</description>
+
+    <item>
+      <title>Stub Article One</title>
+      <link>https://example.com/articles/first</link>
+      <pubDate>Sat, 28 Feb 2026 15:09:03 +0000</pubDate>
+      <description>Just a teaser for article one.</description>
+    </item>
+
+    <item>
+      <title>Stub Article Two</title>
+      <link>https://example.com/articles/broken</link>
+      <description>Teaser for an article whose page 404s.</description>
+    </item>
+
+    <item>
+      <title>Stub Article Three (PDF)</title>
+      <link>https://example.com/articles/paper.pdf</link>
+      <description>Teaser for a PDF link that cannot be enriched.</description>
+    </item>
+  </channel>
+</rss>
