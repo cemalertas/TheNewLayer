@@ -26,6 +26,9 @@ uv run mypy
 
 | Command | What it does |
 |---|---|
+| `uv run tnl` | Starts the server: same as `uv run tnl serve` |
+| `uv run tnl serve [--port N] [--no-worker]` | The API, the worker and the scheduler in one process on `127.0.0.1:8600`. Takes the instance lock first; Ctrl+C stops it and gives back every job it held. `--no-worker` serves the API only, so nothing is fetched. The web app is served at `/` once `web/dist` exists; until then `/` says how to build it |
+| `uv run tnl openapi --out openapi.json` | Rewrites the API description in `server/openapi.json`. A test fails when the file is out of date |
 | `uv run tnl smoke` | Checks SQLite (WAL, FTS5, the WAL-reset fix), `sqlite-vec`, and local embeddings on this machine |
 | `uv run tnl probe` | Calls every source endpoint in `src/tnl/data/probe_targets.toml` once and writes a report |
 | `uv run tnl e0 --backends ollama,codex,agy,claude` | Screens ten sample items on each AI backend. Subscription tools get one call each |

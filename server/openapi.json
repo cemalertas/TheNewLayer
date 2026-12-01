@@ -1,0 +1,2201 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TheNewLayer",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Get Health",
+        "description": "The embedder is described, not loaded: asking never starts a model download.",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/items": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "summary": "List Items",
+        "description": "Items newest first (highest id first). A page holds ``limit`` items; when more are\nleft, ``next_before_id`` is the ``before_id`` of the next page.\n\nWithout ``role`` and ``source`` the attention sources are left out. ``source`` also\nlists the items another source delivered first (it was credited in ``item_sources``).\nA ``since`` without a time zone is read as UTC.",
+        "operationId": "listItems",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "technology",
+                    "problem",
+                    "linking",
+                    "attention"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "name": "before_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/items/{item_id}": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Get Item",
+        "operationId": "getItem",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/search": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Search Items",
+        "description": "Hybrid search. Without ``role`` it covers the roles that are embedded.",
+        "operationId": "searchItems",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "technology",
+                    "problem",
+                    "linking",
+                    "attention"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/items/{item_id}/trace": {
+      "get": {
+        "tags": [
+          "trace"
+        ],
+        "summary": "Get Item Trace",
+        "operationId": "getItemTrace",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/why-not": {
+      "post": {
+        "tags": [
+          "trace"
+        ],
+        "summary": "Post Why Not",
+        "description": "Whether a pasted reference is stored and, if not, what local data says about why.\nNothing is fetched.",
+        "operationId": "whyNot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhyNotIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhyNotOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/missed": {
+      "post": {
+        "tags": [
+          "trace"
+        ],
+        "summary": "Post Missed",
+        "operationId": "recordMissed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MissedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "List Sources",
+        "operationId": "listSources",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcesOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{key}/run": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Run Source",
+        "description": "Queue a run under the key the schedule uses, so a manual and a scheduled run of one\nsource never overlap: when that key is active, the active job id comes back.",
+        "operationId": "runSource",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStartedOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{key}/state": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Set Source State",
+        "description": "Pause or resume a source. One transaction stores the owner choice, the recomputed\nstate and the schedules, so a paused source is not scheduled and a resumed one is, without\na restart. A run in progress stops after the page it holds.",
+        "operationId": "setSourceState",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/llm/{backend}/resume": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Resume Backend",
+        "operationId": "resumeBackend",
+        "parameters": [
+          {
+            "name": "backend",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Backend"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BackendOut": {
+        "properties": {
+          "backend": {
+            "type": "string",
+            "title": "Backend"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "scheduled_allowed": {
+            "type": "boolean",
+            "title": "Scheduled Allowed"
+          },
+          "calls_today": {
+            "type": "integer",
+            "title": "Calls Today"
+          },
+          "items_today": {
+            "type": "integer",
+            "title": "Items Today"
+          },
+          "daily_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Calls"
+          },
+          "daily_items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Items"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "manual_resume": {
+            "type": "boolean",
+            "title": "Manual Resume"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "backend",
+          "enabled",
+          "scheduled_allowed",
+          "calls_today",
+          "items_today",
+          "daily_calls",
+          "daily_items",
+          "hours",
+          "paused_until",
+          "manual_resume",
+          "reason"
+        ],
+        "title": "BackendOut"
+      },
+      "BacklogOut": {
+        "properties": {
+          "queue": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Queue"
+          },
+          "dead_jobs": {
+            "items": {
+              "$ref": "#/components/schemas/DeadJobOut"
+            },
+            "type": "array",
+            "title": "Dead Jobs"
+          },
+          "unembedded": {
+            "type": "integer",
+            "title": "Unembedded"
+          },
+          "unscreened": {
+            "type": "integer",
+            "title": "Unscreened"
+          }
+        },
+        "type": "object",
+        "required": [
+          "queue",
+          "dead_jobs",
+          "unembedded",
+          "unscreened"
+        ],
+        "title": "BacklogOut"
+      },
+      "BatchOut": {
+        "properties": {
+          "batch_id": {
+            "type": "integer",
+            "title": "Batch Id"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "backend": {
+            "type": "string",
+            "title": "Backend"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "neighbours": {
+            "items": {
+              "$ref": "#/components/schemas/NeighbourOut"
+            },
+            "type": "array",
+            "title": "Neighbours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batch_id",
+          "purpose",
+          "backend",
+          "model",
+          "prompt_version",
+          "seed",
+          "position",
+          "neighbours"
+        ],
+        "title": "BatchOut"
+      },
+      "CandidateOut": {
+        "properties": {
+          "item_id": {
+            "type": "integer",
+            "title": "Item Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "title"
+        ],
+        "title": "CandidateOut"
+      },
+      "DeadJobOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "attempts",
+          "last_error",
+          "finished_at"
+        ],
+        "title": "DeadJobOut"
+      },
+      "EmbedderOut": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "dim": {
+            "type": "integer",
+            "title": "Dim"
+          },
+          "items_missing": {
+            "type": "integer",
+            "title": "Items Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "revision",
+          "dim",
+          "items_missing"
+        ],
+        "title": "EmbedderOut"
+      },
+      "ErrorOut": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorOut"
+      },
+      "EvidenceOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "quantity_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Value"
+          },
+          "quantity_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Unit"
+          },
+          "entered_by": {
+            "type": "string",
+            "title": "Entered By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "quote",
+          "url",
+          "domain",
+          "observed_at",
+          "quantity_value",
+          "quantity_unit",
+          "entered_by"
+        ],
+        "title": "EvidenceOut"
+      },
+      "GapOut": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "GapOut"
+      },
+      "GovernorOut": {
+        "properties": {
+          "backends": {
+            "items": {
+              "$ref": "#/components/schemas/BackendOut"
+            },
+            "type": "array",
+            "title": "Backends"
+          }
+        },
+        "type": "object",
+        "required": [
+          "backends"
+        ],
+        "title": "GovernorOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthOut": {
+        "properties": {
+          "versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Versions"
+          },
+          "sqlite_version": {
+            "type": "string",
+            "title": "Sqlite Version"
+          },
+          "vec_available": {
+            "type": "boolean",
+            "title": "Vec Available"
+          },
+          "queue": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Queue"
+          },
+          "embedder": {
+            "$ref": "#/components/schemas/EmbedderOut"
+          },
+          "background": {
+            "type": "boolean",
+            "title": "Background"
+          }
+        },
+        "type": "object",
+        "required": [
+          "versions",
+          "sqlite_version",
+          "vec_available",
+          "queue",
+          "embedder",
+          "background"
+        ],
+        "title": "HealthOut"
+      },
+      "IdOut": {
+        "properties": {
+          "scheme": {
+            "type": "string",
+            "title": "Scheme"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scheme",
+          "value"
+        ],
+        "title": "IdOut"
+      },
+      "ItemDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "source_key": {
+            "type": "string",
+            "title": "Source Key"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First Seen At"
+          },
+          "ids": {
+            "items": {
+              "$ref": "#/components/schemas/IdOut"
+            },
+            "type": "array",
+            "title": "Ids"
+          },
+          "embedded": {
+            "type": "boolean",
+            "title": "Embedded"
+          },
+          "screened": {
+            "type": "boolean",
+            "title": "Screened"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Authors"
+          },
+          "sightings": {
+            "items": {
+              "$ref": "#/components/schemas/SightingOut"
+            },
+            "type": "array",
+            "title": "Sightings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "role",
+          "source_key",
+          "url",
+          "published_at",
+          "first_seen_at",
+          "ids",
+          "embedded",
+          "screened",
+          "body",
+          "authors",
+          "sightings"
+        ],
+        "title": "ItemDetail"
+      },
+      "ItemPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_before_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_before_id"
+        ],
+        "title": "ItemPage"
+      },
+      "ItemSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "source_key": {
+            "type": "string",
+            "title": "Source Key"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First Seen At"
+          },
+          "ids": {
+            "items": {
+              "$ref": "#/components/schemas/IdOut"
+            },
+            "type": "array",
+            "title": "Ids"
+          },
+          "embedded": {
+            "type": "boolean",
+            "title": "Embedded"
+          },
+          "screened": {
+            "type": "boolean",
+            "title": "Screened"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "role",
+          "source_key",
+          "url",
+          "published_at",
+          "first_seen_at",
+          "ids",
+          "embedded",
+          "screened"
+        ],
+        "title": "ItemSummary"
+      },
+      "LinkOut": {
+        "properties": {
+          "rel": {
+            "type": "string",
+            "title": "Rel"
+          },
+          "src_item_id": {
+            "type": "integer",
+            "title": "Src Item Id"
+          },
+          "dst_scheme": {
+            "type": "string",
+            "title": "Dst Scheme"
+          },
+          "dst_value": {
+            "type": "string",
+            "title": "Dst Value"
+          },
+          "dst_item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dst Item Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rel",
+          "src_item_id",
+          "dst_scheme",
+          "dst_value",
+          "dst_item_id",
+          "created_at"
+        ],
+        "title": "LinkOut"
+      },
+      "MissedIn": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reference"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference"
+        ],
+        "title": "MissedIn"
+      },
+      "MissedOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "MissedOut"
+      },
+      "NeighbourOut": {
+        "properties": {
+          "item_id": {
+            "type": "integer",
+            "title": "Item Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "title",
+          "position"
+        ],
+        "title": "NeighbourOut"
+      },
+      "ObservationOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "source_key": {
+            "type": "string",
+            "title": "Source Key"
+          },
+          "value_num": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Num"
+          },
+          "value": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "source_key",
+          "value_num",
+          "value",
+          "observed_at"
+        ],
+        "title": "ObservationOut"
+      },
+      "RunOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complete"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "items_new": {
+            "type": "integer",
+            "title": "Items New"
+          },
+          "items_seen_again": {
+            "type": "integer",
+            "title": "Items Seen Again"
+          },
+          "versions": {
+            "type": "integer",
+            "title": "Versions"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "started_at",
+          "finished_at",
+          "outcome",
+          "complete",
+          "pages",
+          "items_new",
+          "items_seen_again",
+          "versions",
+          "rejected",
+          "error"
+        ],
+        "title": "RunOut"
+      },
+      "RunStartedOut": {
+        "properties": {
+          "job_id": {
+            "type": "integer",
+            "title": "Job Id"
+          },
+          "already_active": {
+            "type": "boolean",
+            "title": "Already Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "already_active"
+        ],
+        "title": "RunStartedOut"
+      },
+      "ScreenOut": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "title": "Verdict"
+          },
+          "claim": {
+            "title": "Claim"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/BatchOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "claim",
+          "at",
+          "batch"
+        ],
+        "title": "ScreenOut"
+      },
+      "SearchHitOut": {
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ItemSummary"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "keyword_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyword Rank"
+          },
+          "vector_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector Rank"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item",
+          "score",
+          "keyword_rank",
+          "vector_rank"
+        ],
+        "title": "SearchHitOut"
+      },
+      "SearchOut": {
+        "properties": {
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHitOut"
+            },
+            "type": "array",
+            "title": "Hits"
+          },
+          "vector_used": {
+            "type": "boolean",
+            "title": "Vector Used"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hits",
+          "vector_used",
+          "note"
+        ],
+        "title": "SearchOut"
+      },
+      "SightingOut": {
+        "properties": {
+          "source_key": {
+            "type": "string",
+            "title": "Source Key"
+          },
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First Seen At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_key",
+          "first_seen_at"
+        ],
+        "title": "SightingOut"
+      },
+      "SourceOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "connector": {
+            "type": "string",
+            "title": "Connector"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "state_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Reason"
+          },
+          "owner_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner State"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "interval_s": {
+            "type": "integer",
+            "title": "Interval S"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_error_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error At"
+          },
+          "failure_streak": {
+            "type": "integer",
+            "title": "Failure Streak"
+          },
+          "items_total": {
+            "type": "integer",
+            "title": "Items Total"
+          },
+          "items_24h": {
+            "type": "integer",
+            "title": "Items 24H"
+          },
+          "rejected_unresolved": {
+            "type": "integer",
+            "title": "Rejected Unresolved"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage_gaps": {
+            "items": {
+              "$ref": "#/components/schemas/GapOut"
+            },
+            "type": "array",
+            "title": "Coverage Gaps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "role",
+          "connector",
+          "state",
+          "state_reason",
+          "owner_state",
+          "note",
+          "interval_s",
+          "next_run_at",
+          "last_success_at",
+          "last_error",
+          "last_error_at",
+          "failure_streak",
+          "items_total",
+          "items_24h",
+          "rejected_unresolved",
+          "last_run",
+          "coverage_gaps"
+        ],
+        "title": "SourceOut"
+      },
+      "SourcesOut": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceOut"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "backlog": {
+            "$ref": "#/components/schemas/BacklogOut"
+          },
+          "governor": {
+            "$ref": "#/components/schemas/GovernorOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sources",
+          "backlog",
+          "governor"
+        ],
+        "title": "SourcesOut"
+      },
+      "StateIn": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused"
+            ],
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "StateIn"
+      },
+      "StatusOut": {
+        "properties": {
+          "ingested": {
+            "type": "boolean",
+            "title": "Ingested"
+          },
+          "embedded": {
+            "type": "boolean",
+            "title": "Embedded"
+          },
+          "screened": {
+            "type": "boolean",
+            "title": "Screened"
+          },
+          "shown": {
+            "type": "boolean",
+            "title": "Shown"
+          },
+          "fell_out_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "screen",
+                  "show"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fell Out At"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ingested",
+          "embedded",
+          "screened",
+          "shown",
+          "fell_out_at",
+          "explanation"
+        ],
+        "title": "StatusOut"
+      },
+      "TraceEventOut": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "detail": {
+            "title": "Detail"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "stage",
+          "event",
+          "channel",
+          "detail",
+          "job_id",
+          "batch_id"
+        ],
+        "title": "TraceEventOut"
+      },
+      "TraceOut": {
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ItemSummary"
+          },
+          "ids": {
+            "items": {
+              "$ref": "#/components/schemas/IdOut"
+            },
+            "type": "array",
+            "title": "Ids"
+          },
+          "sightings": {
+            "items": {
+              "$ref": "#/components/schemas/SightingOut"
+            },
+            "type": "array",
+            "title": "Sightings"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ObservationOut"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/ObservationOut"
+            },
+            "type": "array",
+            "title": "Observations"
+          },
+          "links_out": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "type": "array",
+            "title": "Links Out"
+          },
+          "links_in": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "type": "array",
+            "title": "Links In"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceOut"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "screens": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenOut"
+            },
+            "type": "array",
+            "title": "Screens"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/TraceEventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item",
+          "ids",
+          "sightings",
+          "versions",
+          "observations",
+          "links_out",
+          "links_in",
+          "evidence",
+          "screens",
+          "events",
+          "status"
+        ],
+        "title": "TraceOut"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WhyNotIn": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference"
+        ],
+        "title": "WhyNotIn"
+      },
+      "WhyNotOut": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "found",
+              "candidates",
+              "not_ingested"
+            ],
+            "title": "Outcome"
+          },
+          "parsed": {
+            "items": {
+              "$ref": "#/components/schemas/IdOut"
+            },
+            "type": "array",
+            "title": "Parsed"
+          },
+          "traces": {
+            "items": {
+              "$ref": "#/components/schemas/TraceOut"
+            },
+            "type": "array",
+            "title": "Traces"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateOut"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "mentioned_by": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateOut"
+            },
+            "type": "array",
+            "title": "Mentioned By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "parsed",
+          "traces",
+          "candidates",
+          "reasons",
+          "mentioned_by"
+        ],
+        "title": "WhyNotOut"
+      }
+    }
+  }
+}

@@ -1,0 +1,122 @@
+"""The application itself: host check, the web build, health, the lifespan and `tnl serve`."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select, update
+
+from tests.api.conftest import Seed
+from tnl import cli, queue
+from tnl.api import app as app_module
+from tnl.api.app import NO_BUILD_PAGE, create_app
+from tnl.clock import utcnow
+from tnl.db.models import Schedule, WorkJob
+from tnl.runtime import Runtime, instance_lock
+from tnl.worker import EXIT_LOCKED
+
+
+def test_foreign_host_header_is_refused(client: TestClient) -> None:
+    refused = client.get("/api/health", headers={"Host": "evil.example"})
+    assert refused.status_code == 400
+    assert client.get("/api/health", headers={"Host": "localhost:8600"}).status_code == 200
+    assert client.get("/api/health", headers={"Host": "127.0.0.1:8600"}).status_code == 200
+
+
+def test_there_is_no_cors(client: TestClient) -> None:
+    response = client.get("/api/health", headers={"Origin": "http://evil.example"})
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_health_describes_the_instance(client: TestClient, seed: Seed) -> None:
+    body = client.get("/api/health").json()
+    assert body["sqlite_version"]
+    assert isinstance(body["vec_available"], bool)
+    assert set(body["versions"]) == {"tnl", "python", "fastapi"}
+    assert body["queue"] == {}
+    assert body["embedder"]["items_missing"] == 0
+    assert body["embedder"]["model"]
+    assert body["background"] is False
+
+
+def test_root_without_a_build_explains_how_to_build(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(app_module, "web_dist", lambda: tmp_path / "no-such-dist")
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert response.text == NO_BUILD_PAGE
+    assert "npm run build" in response.text
+    other = client.get("/inbox")
+    assert other.text == NO_BUILD_PAGE
+
+
+def test_root_with_a_build_serves_it_and_falls_back_to_index(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>app</html>", encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    (tmp_path / "secret.txt").write_text("not for the web", encoding="utf-8")
+    monkeypatch.setattr(app_module, "web_dist", lambda: dist)
+    assert client.get("/").text == "<html>app</html>"
+    assert client.get("/assets/app.js").text == "console.log(1)"
+    assert client.get("/inbox/42").text == "<html>app</html>"  # the web app routes it
+    assert client.get("/../secret.txt").text == "<html>app</html>"
+    assert "not for the web" not in client.get("/%2e%2e/secret.txt").text
+
+
+def test_unknown_api_path_is_404_not_the_web_app(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html>app</html>", encoding="utf-8")
+    monkeypatch.setattr(app_module, "web_dist", lambda: dist)
+    assert client.get("/api/nothing").status_code == 404
+
+
+def test_the_application_builds_without_a_runtime() -> None:
+    app = create_app(None)
+    assert app.openapi()["info"]["title"] == "TheNewLayer"
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        assert client.get("/api/items").status_code == 503
+
+
+def test_stopping_the_app_leaves_no_leased_job(
+    runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(app_module, "STOP_GRACE_S", 0.2)
+    with runtime.db.write() as s:
+        s.execute(update(Schedule).values(enabled=False))  # nothing but the selftest job runs
+        job_id = queue.enqueue(s, "selftest.mark", {"token": "stop", "sleep_s": 30.0}, now=utcnow())
+    assert job_id is not None
+
+    def state() -> tuple[str, str | None]:
+        with runtime.db.read() as s:
+            row = s.scalars(select(WorkJob).where(WorkJob.id == job_id)).one()
+            return row.state, row.lease_owner
+
+    app = create_app(runtime, run_background=True)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        assert client.get("/api/health").json()["background"] is True
+        deadline = time.monotonic() + 10
+        while state()[0] != "leased":
+            assert time.monotonic() < deadline, "the worker never took the job"
+            time.sleep(0.05)
+    assert state() == ("queued", None)
+
+
+def test_tnl_serve_refuses_a_second_instance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("TNL_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("TNL_DB_PATH", raising=False)
+    with instance_lock(tmp_path / "tnl.db"):
+        assert cli.main(["serve", "--no-worker"]) == EXIT_LOCKED
+    assert "another instance" in capsys.readouterr().err

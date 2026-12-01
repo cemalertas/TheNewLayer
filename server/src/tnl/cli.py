@@ -1,7 +1,8 @@
 """Command-line entry point: ``tnl <subcommand>``.
 
 Subcommands register themselves with :func:`register` when their module is
-imported; :func:`main` imports the known command modules first.
+imported; :func:`main` imports the known command modules first. ``tnl`` with no
+subcommand runs ``tnl serve``.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ COMMAND_MODULES = (
     "tnl.worker",
     "tnl.fetch.client",
     "tnl.intake",
+    "tnl.serve",
 )
 
 
@@ -70,8 +72,10 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as exc:  # argparse exits on bad input or --help
         return exc.code if isinstance(exc.code, int) else 2
     if namespace.command is None:
-        import sys
+        if "serve" not in _commands:
+            import sys
 
-        parser.print_usage(sys.stderr)
-        return 2
+            parser.print_usage(sys.stderr)
+            return 2
+        namespace = parser.parse_args(["serve"])  # no subcommand means: run the server
     return _commands[namespace.command].handler(namespace)

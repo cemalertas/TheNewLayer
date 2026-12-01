@@ -1,0 +1,92 @@
+"""The FastAPI application: routes, the host check, the web build and the background tasks."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from importlib.metadata import version
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, HTMLResponse, Response
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from tnl.api import routes_health, routes_items, routes_sources, routes_trace
+from tnl.runtime import Runtime
+
+log = logging.getLogger(__name__)
+
+ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+# How long a stopping worker waits for running jobs before it cancels them and gives them back.
+STOP_GRACE_S = 10.0
+
+NO_BUILD_PAGE = """<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>TheNewLayer</title></head>
+<body>
+<h1>The web app is not built</h1>
+<p>The API is running; the pages are not. Build them once:</p>
+<pre>cd web
+npm install
+npm run build</pre>
+<p>Then reload this page. The API is described at <a href="/docs">/docs</a>.</p>
+</body>
+</html>
+"""
+
+
+def web_dist() -> Path:
+    """Where the web build lives: ``web/dist`` at the root of the repository."""
+    return Path(__file__).resolve().parents[4] / "web" / "dist"
+
+
+def create_app(runtime: Runtime | None, *, run_background: bool = True) -> FastAPI:
+    """Build the application over ``runtime``.
+
+    ``None`` is for ``tnl openapi``, which opens no database: the routes exist and answer 503.
+    With ``run_background`` the lifespan runs the worker and the scheduler as tasks, and on
+    shutdown stops them (the worker gives back every lease it still holds).
+    """
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        stop = asyncio.Event()
+        tasks: list[asyncio.Task[None]] = []
+        if run_background and runtime is not None:
+            tasks = [
+                asyncio.create_task(runtime.worker.run(stop, grace_s=STOP_GRACE_S), name="worker"),
+                asyncio.create_task(runtime.scheduler.run(stop), name="scheduler"),
+            ]
+        try:
+            yield
+        finally:
+            stop.set()
+            for outcome in await asyncio.gather(*tasks, return_exceptions=True):
+                if isinstance(outcome, BaseException):
+                    log.error("a background task ended with an error", exc_info=outcome)
+
+    app = FastAPI(title="TheNewLayer", version=version("tnl"), lifespan=lifespan)
+    app.state.runtime = runtime
+    app.state.background = run_background and runtime is not None
+    # No CORS: the web app is served by this same application.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
+    for module in (routes_health, routes_items, routes_trace, routes_sources):
+        app.include_router(module.router)
+
+    @app.get("/{path:path}", include_in_schema=False, response_model=None)
+    def web(path: str) -> Response:
+        """The web build when there is one, else a page that says how to make it."""
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="no such API route")
+        dist = web_dist()
+        index = dist / "index.html"
+        if not index.is_file():
+            return HTMLResponse(NO_BUILD_PAGE)
+        target = (dist / path).resolve()
+        if path and target.is_relative_to(dist.resolve()) and target.is_file():
+            return FileResponse(target)
+        return FileResponse(index)  # the web app routes unknown paths itself
+
+    return app
