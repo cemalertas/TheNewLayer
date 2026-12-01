@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   createElement,
@@ -35,6 +35,17 @@ interface EventStreamValue {
 
 const EventStreamContext = createContext<EventStreamValue | null>(null);
 
+/**
+ * Invalidates every query once. A query whose first fetch is still running is not cancelled
+ * by an invalidation (it has no data yet), and its answer may predate the stream: it is read
+ * again once that fetch has ended.
+ */
+async function readAgain(queryClient: QueryClient): Promise<void> {
+  const busy = new Set(queryClient.getQueryCache().findAll({ fetchStatus: "fetching" }));
+  await queryClient.invalidateQueries();
+  if (busy.size > 0) await queryClient.invalidateQueries({ predicate: (q) => busy.has(q) });
+}
+
 /** The event's `data` is JSON; anything else reaches the handler as the raw string. */
 function parse(raw: string): unknown {
   try {
@@ -46,7 +57,9 @@ function parse(raw: string): unknown {
 
 /**
  * Owns the one `EventSource` on `/api/events`, open while it is mounted (the root route renders
- * it). The browser reconnects by itself and resends `Last-Event-ID`, so no event is missed;
+ * it). Its first open invalidates every query once, so that an event the server sent between a
+ * page's first read and the stream's start is not missed (final review, finding 21). The
+ * browser reconnects by itself and resends `Last-Event-ID`, so no event is missed;
  * when the server cannot replay that far it sends `reset`: every query is invalidated once,
  * then the handlers of every `useEventStream` user run. Views do not open a stream of their
  * own: they register handlers through `useEventStream`.
@@ -64,7 +77,14 @@ export function EventStreamProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const source = new EventSource(EVENTS_URL);
-    source.onopen = () => setConnected(true);
+    let opened = false;
+    source.onopen = () => {
+      setConnected(true);
+      // The first open takes the server's position after the pages' first reads: whatever
+      // happened in between is read again once. A reconnect resends Last-Event-ID instead.
+      if (!opened) void readAgain(queryClient);
+      opened = true;
+    };
     source.onerror = () => setConnected(false);
 
     const attached = EVENT_TYPES.map((type) => {
