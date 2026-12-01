@@ -145,4 +145,40 @@ describe("DataTable", () => {
     rerender(view(1));
     expect(onEndReached).toHaveBeenCalledTimes(2);
   });
+
+  it("renders its rows when the scroll element reads 0 high at first", () => {
+    // React Aria draws the table after the virtualiser's first read of the element, so that
+    // read is 0; a hidden page never gets a later one from the ResizeObserver.
+    const height = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(0);
+    try {
+      render(
+        <DataTable
+          label="Items"
+          columns={columns}
+          rows={rows}
+          getRowId={(row) => row.id}
+          empty="Nothing here"
+        />,
+      );
+
+      expect(screen.getByText("First")).toBeTruthy();
+      expect(screen.queryByText("Nothing here")).toBeNull();
+    } finally {
+      height.mockReturnValue(600);
+    }
+  });
+
+  it("shows the empty state only when there are no rows", () => {
+    render(
+      <DataTable
+        label="Items"
+        columns={columns}
+        rows={[]}
+        getRowId={(row) => row.id}
+        empty="Nothing here"
+      />,
+    );
+
+    expect(screen.getByText("Nothing here")).toBeTruthy();
+  });
 });

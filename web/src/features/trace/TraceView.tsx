@@ -25,6 +25,7 @@ import {
   linkRows,
   type ObservationRow,
   observationRows,
+  ownReference,
   timelineOf,
 } from "./traceModel";
 
@@ -135,6 +136,9 @@ export function TraceView({ trace, onOpenItem }: TraceViewProps) {
           <ExternalLink href={item.url}>{item.url}</ExternalLink>
         </Stack>
       </Panel>
+      <Panel title="Identifiers and sources">
+        <KeyValue items={identityLines(trace.ids, trace.sightings)} />
+      </Panel>
       <Notice tone={status.fell_out_at === null ? "info" : "warn"} title="Status">
         <Stack gap="sm">
           <span>{status.explanation}</span>
@@ -146,9 +150,6 @@ export function TraceView({ trace, onOpenItem }: TraceViewProps) {
           </Inline>
         </Stack>
       </Notice>
-      <Panel title="Identifiers and sources">
-        <KeyValue items={identityLines(trace.ids, trace.sightings)} />
-      </Panel>
       <Panel title="Events">
         {events.length > 0 ? (
           <Timeline items={events} />
@@ -232,7 +233,7 @@ export function ItemTrace({ itemId, onOpenItem }: ItemTraceProps) {
   return (
     <Stack>
       <TraceView trace={trace} onOpenItem={onOpenItem} />
-      <MissedForm key={trace.item.id} reference={trace.item.url} />
+      <MissedForm key={trace.item.id} reference={ownReference(trace.ids, trace.item.url)} />
     </Stack>
   );
 }

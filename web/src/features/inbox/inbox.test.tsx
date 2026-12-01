@@ -58,8 +58,11 @@ function listCalls(): URL[] {
   return requests.filter((url) => url.pathname === "/api/items");
 }
 
-function renderInbox(onOpenItem: (id: number) => void = () => {}) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function newClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function renderInbox(onOpenItem: (id: number) => void = () => {}, client = newClient()) {
   return render(
     <QueryClientProvider client={client}>
       <InboxView onOpenItem={onOpenItem} />
@@ -270,5 +273,69 @@ describe("InboxView", () => {
 
     expect(await screen.findByText("Item 30")).toBeTruthy();
     expect(screen.queryByText("The list could not be loaded")).toBeNull();
+  });
+
+  it("shows the first page when the table has no height at its first measurement", async () => {
+    // The virtualiser's first read of the scroll element can be 0; the rows must still come.
+    const height = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(0);
+    try {
+      renderInbox();
+
+      expect(await screen.findByText("Item 30")).toBeTruthy();
+      expect(screen.queryByText("No items yet")).toBeNull();
+    } finally {
+      height.mockReturnValue(600);
+    }
+  });
+
+  it("reads the first page again when the Inbox is opened again", async () => {
+    const client = newClient();
+    const first = renderInbox(undefined, client);
+    await screen.findByText("Item 30");
+    first.unmount();
+    expect(listCalls()).toHaveLength(1);
+
+    // Items arrived while the Inbox was closed: nobody counted them.
+    replies = (url) => {
+      if (url.pathname === "/api/sources") return { body: SOURCES };
+      return { body: { items: [item(33), item(32), item(30)], next_before_id: null } };
+    };
+    renderInbox(undefined, client);
+
+    expect(await screen.findByText("Item 33")).toBeTruthy();
+    expect(listCalls()).toHaveLength(2);
+  });
+
+  it("requests a page that failed once, and again only when asked", async () => {
+    replies = (url) => {
+      if (url.pathname === "/api/sources") return { body: SOURCES };
+      if (url.searchParams.get("before_id") === "28") {
+        return { status: 500, body: { detail: "broken" } };
+      }
+      return { body: { items: [item(30), item(29), item(28)], next_before_id: 28 } };
+    };
+    const user = userEvent.setup();
+    renderInbox();
+
+    expect(await screen.findByText("The list could not be loaded")).toBeTruthy();
+    const laterPage = () => listCalls().filter((url) => url.searchParams.get("before_id") === "28");
+    // The page after before_id=28 was asked for once; the failure does not start a loop.
+    await act(async () => {});
+    expect(laterPage()).toHaveLength(1);
+    expect(screen.getByText("Item 28")).toBeTruthy();
+
+    replies = (url) => {
+      if (url.pathname === "/api/sources") return { body: SOURCES };
+      if (url.searchParams.get("before_id") === "28") {
+        return { body: { items: [item(27)], next_before_id: null } };
+      }
+      return { body: { items: [item(30), item(29), item(28)], next_before_id: 28 } };
+    };
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Item 27")).toBeTruthy();
+    expect(laterPage()).toHaveLength(2);
+    // Only the failed page was fetched again, not the first one.
+    expect(listCalls().filter((url) => !url.searchParams.has("before_id"))).toHaveLength(1);
   });
 });

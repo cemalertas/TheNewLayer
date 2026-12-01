@@ -97,6 +97,10 @@ export function useInbox() {
       enabled: !searching,
       staleTime: Number.POSITIVE_INFINITY,
       refetchOnWindowFocus: false,
+      // The first page is read again each time the Inbox opens: events are only counted while
+      // it is open, so a cached first page may be missing what arrived meanwhile. Later pages
+      // hold older items and a cursor names them exactly, so the cache is right for them.
+      refetchOnMount: cursor === undefined ? ("always" as const) : true,
     })),
   });
   const search = useSearchItems(
@@ -144,7 +148,9 @@ export function useInbox() {
       return;
     }
     for (const page of pages) {
-      if (page.isError || page.data?.status !== 200) void page.refetch();
+      if (page.isError || (page.data !== undefined && page.data.status !== 200)) {
+        void page.refetch();
+      }
     }
   }
 

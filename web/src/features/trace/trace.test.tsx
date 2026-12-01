@@ -145,6 +145,17 @@ describe("TraceView", () => {
     expect(screens.getByText("This item").previousElementSibling?.textContent).toBe("2");
   });
 
+  it("shows the identifiers, then the status, then the events", () => {
+    render(<TraceView trace={trace()} />);
+
+    const text = document.body.textContent ?? "";
+    const order = ["Identifiers and sources", "Status", "Events", "Screens"].map((heading) =>
+      text.indexOf(heading),
+    );
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
   it("lists the events oldest first", () => {
     const events = [
       {
@@ -191,6 +202,58 @@ describe("ItemTrace", () => {
 
     expect(await screen.findByText("Wake word detection on a tiny chip")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Record as missed" })).toBeTruthy();
+  });
+
+  it("records a miss with an id of the item itself, not the address of its page", async () => {
+    // A Hacker News story's own address points at the article it links to.
+    const story = trace({
+      item: { ...trace().item, url: "https://example.org/the-article", source_key: "hackernews" },
+      ids: [
+        { scheme: "url", value: "https://example.org/the-article" },
+        { scheme: "hn", value: "50710269" },
+      ],
+    });
+    answer = (path) => {
+      if (path === "/api/items/12/trace") return { body: story };
+      if (path === "/api/missed") return { body: { id: 3 } };
+      return { body: {} };
+    };
+    const user = userEvent.setup();
+    renderWithClient(<ItemTrace itemId={12} onOpenItem={() => {}} />);
+    await screen.findByText("Wake word detection on a tiny chip");
+
+    await user.type(screen.getByLabelText("Note"), "seen on a mailing list");
+    await user.click(screen.getByRole("button", { name: "Record as missed" }));
+
+    await waitFor(() => {
+      expect(sent.at(-1)).toEqual({
+        path: "/api/missed",
+        body: {
+          reference: "https://news.ycombinator.com/item?id=50710269",
+          note: "seen on a mailing list",
+        },
+      });
+    });
+  });
+
+  it("uses a bare arXiv id as the reference of an arXiv item", async () => {
+    answer = (path) => {
+      if (path === "/api/items/12/trace") return { body: trace() };
+      if (path === "/api/missed") return { body: { id: 4 } };
+      return { body: {} };
+    };
+    const user = userEvent.setup();
+    renderWithClient(<ItemTrace itemId={12} onOpenItem={() => {}} />);
+    await screen.findByText("Wake word detection on a tiny chip");
+
+    await user.click(screen.getByRole("button", { name: "Record as missed" }));
+
+    await waitFor(() => {
+      expect(sent.at(-1)).toEqual({
+        path: "/api/missed",
+        body: { reference: "2611.00012", note: "" },
+      });
+    });
   });
 
   it("says when there is no such item", async () => {

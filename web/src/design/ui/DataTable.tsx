@@ -1,4 +1,4 @@
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { observeElementRect, useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Column as AriaColumn,
@@ -66,6 +66,24 @@ function readRowHeight(element: HTMLElement): number | null {
   return value;
 }
 
+/**
+ * `observeElementRect` of the virtualizer, with one change: a height of 0 is read as the
+ * height of the window. React Aria draws the table one render after the layout effect in
+ * which the virtualizer first measures its scroll element, so that first read is 0, the range
+ * of visible rows is empty, and the rows would appear only when the ResizeObserver reports a
+ * size. A page that is not being drawn (a hidden tab or pane) never gets that report, and
+ * the list stays empty. The real size replaces the guess as soon as it is known.
+ */
+function observeRect(
+  instance: Virtualizer<HTMLDivElement, Element>,
+  report: (rect: { width: number; height: number }) => void,
+) {
+  return observeElementRect(instance, (rect) => {
+    const guess = instance.targetWindow?.innerHeight ?? 0;
+    report(rect.height > 0 ? rect : { width: rect.width, height: guess });
+  });
+}
+
 type Item<T> =
   | { kind: "spacer"; id: string; height: number }
   | { kind: "row"; id: string | number; row: T };
@@ -93,6 +111,7 @@ export function DataTable<T>({
     getScrollElement: () => scrollRef.current,
     estimateSize: () => rowHeight,
     overscan: OVERSCAN,
+    observeElementRect: observeRect,
   });
 
   useLayoutEffect(() => {
@@ -176,7 +195,7 @@ export function DataTable<T>({
         <TableBody
           items={items}
           dependencies={[columns]}
-          renderEmptyState={() => <div className="p-4">{empty}</div>}
+          renderEmptyState={() => (rows.length === 0 ? <div className="p-4">{empty}</div> : null)}
         >
           {(item) =>
             item.kind === "spacer" ? (

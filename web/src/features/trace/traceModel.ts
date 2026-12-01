@@ -162,3 +162,33 @@ export function evidenceRows(list: ReadonlyArray<EvidenceOut>): EvidenceRow[] {
     enteredBy: e.entered_by,
   }));
 }
+
+/**
+ * Ids in the order they are tried as the reference of a miss, each with the text the server's
+ * reader (`parse_reference`) turns back into exactly that id: a bare id where the reader takes
+ * one, the page address where it only takes that. A bare id also avoids the `url` id every
+ * address brings, which another item may share.
+ */
+const OWN_REFERENCE: ReadonlyArray<readonly [string, (value: string) => string]> = [
+  ["arxiv", (value) => value],
+  ["doi", (value) => value],
+  ["gh_release", (value) => value],
+  ["gh_issue", (value) => value],
+  ["github", (value) => value],
+  ["ietf", (value) => value],
+  ["hn", (value) => `https://news.ycombinator.com/item?id=${value}`],
+];
+
+/**
+ * A reference that names this item and no other. The address of an item's page can point
+ * elsewhere (a Hacker News story links to its article), and the server would resolve it to
+ * whatever it finds there; an id of the item itself cannot. The page address is the fallback
+ * for items whose ids the reader cannot take as text.
+ */
+export function ownReference(ids: ReadonlyArray<IdOut>, url: string): string {
+  for (const [scheme, reference] of OWN_REFERENCE) {
+    const id = ids.find((candidate) => candidate.scheme === scheme);
+    if (id) return reference(id.value);
+  }
+  return url;
+}
