@@ -116,7 +116,7 @@ Written 2026-12-01, before any Step 2 code. These notes list the questions the S
 
 **Training cutoffs**
 - Models judge what they have read about differently: forecasting accuracy kept a 52% gap between simulated and true ignorance across nine models; a review-prediction study found 69% accuracy before the cutoff against 66% after. https://ijcai.org/proceedings/2026/650 [read] · https://doi.org/10.1038/s41586-026-10265-5 [snippet]
-- **Gemma 4 12B: pretraining cutoff January 2025** (model card). So the held-out years 2023–2024 are inside its training data. https://huggingface.co/google/gemma-4-12B-it [read]
+- **Gemma 4 12B: pretraining cutoff January 2025** (model card; fetched a second time on 2026-12-01 by a separate check, which read "with a cutoff date of January 2025"). So the held-out years 2023–2024 are inside its training data. https://huggingface.co/google/gemma-4-12B-it [read]
 - **Qwen 3.5 9B: no cutoff stated** on its model card. https://huggingface.co/Qwen/Qwen3.5-9B [read]. Only live intake is safely after it.
 
 **The missed log**
@@ -165,6 +165,74 @@ Reading:
 - Moving labels to the rejects (A to B) narrows the range a little and costs nothing on the ranking estimates. Twenty labels a day (C) narrows it further.
 - **Prospective Recall@50 depends on how many relevant items a day there are, which nobody has measured.** At 45 relevant a day a list of 50 cannot hold 80% of them unless 36 of its 50 are relevant. In the same simulation a true Recall@50 of 0.31 is estimated anywhere in 0.16 – 0.70. The owner's 60 labels give the first prevalence figure.
 - Precision of the list is well measured: 4 labels a day from the first 50 give 112 labels, a half-width of about 0.09.
+
+### How often the point-estimate reading of "≥ 0.90" passes (simulation)
+
+Same assumed population. Share of 28-day runs whose stratified estimate is 0.90 or more, 20,000 runs each.
+
+| True sensitivity | 15 a day (2/2/2/2/3/4) | 20 a day (2/2/2/3/5/6) | 30 a day (2/2/2/4/8/12) |
+|---|---|---|---|
+| 0.95 | 84% | 82% | 87% |
+| 0.90 | 63% | 59% | 57% |
+| 0.85 | 41% | 34% | 26% |
+| 0.80 | 24% | 17% | 9% |
+| 0.71 | 6% | 2% | 0% |
+
+If the second reader catches none of the misses, 15 a day gives 58% at a true 0.90 and 30% at a true 0.80. More labels cut the false passes; they do not cut the false fails of a screen that is exactly at 0.90.
+
+```python
+"""How often does the point-estimate reading of "sensitivity >= 0.90" pass, for a given true sensitivity?
+Population per day: 1,500 screened items, 45 relevant. Misses M = 45 * (1 - s) are spread
+11% S3, 11% S4, 39% S5, 39% S6 (the spread of step2-research.md, design B)."""
+import numpy as np
+
+rng = np.random.default_rng(1)
+DAYS = 28
+SIZES = (10, 40, 60, 565, 90, 735)
+
+
+def strata(s: float, reader_share: float = 0.39):
+    m = 45 * (1 - s)
+    rest = 0.78 - reader_share
+    return [
+        (10, 4.0, 4.0), (40, 10.0, 10.0), (60, 6.0, 6.0 - 0.11 * m),
+        (565, 25.0 - 0.78 * m + 0.11 * m, 25.0 - 0.78 * m),
+        (90, reader_share * m, 0.0), (735, rest * m, 0.0),
+    ]
+
+
+def passes(s: float, alloc, reps: int = 20000, reader_share: float = 0.39) -> tuple[float, float]:
+    st = strata(s, reader_share)
+    N = np.array([x[0] for x in st]) * DAYS
+    P = np.round(np.array([x[1] for x in st]) * DAYS).astype(int)
+    K = np.round(np.array([x[2] for x in st]) * DAYS).astype(int)
+    n = np.array(alloc) * DAYS
+    ok = 0
+    for _ in range(reps):
+        tk = ta = 0.0
+        for h in range(6):
+            d = rng.multivariate_hypergeometric([K[h], P[h] - K[h], N[h] - P[h]], n[h])
+            w = N[h] / n[h]
+            tk += w * d[0]
+            ta += w * (d[0] + d[1])
+        ok += ta > 0 and tk / ta >= 0.90
+    return K.sum() / P.sum(), ok / reps
+
+
+for name, alloc in (("15 a day 2/2/2/2/3/4", (2, 2, 2, 2, 3, 4)), ("20 a day 2/2/2/3/5/6", (2, 2, 2, 3, 5, 6)),
+                    ("30 a day 2/2/2/4/8/12", (2, 2, 2, 4, 8, 12))):
+    for s in (0.95, 0.90, 0.85, 0.80, 0.70):
+        true, p = passes(s, alloc)
+        print(f"{name}: true sensitivity {true:.2f} -> estimate >= 0.90 in {p:.0%} of runs")
+print("second reader catches no miss (all misses among stable rejects):")
+for s in (0.90, 0.80):
+    true, p = passes(s, (2, 2, 2, 2, 3, 4), reader_share=0.0)
+    print(f"15 a day: true sensitivity {true:.2f} -> estimate >= 0.90 in {p:.0%} of runs")
+```
+
+### Clearing a backlog after downtime
+
+A full shadow day at 1,700 items is about 140 minutes of model time (below). With each new day's work done first, the spare time per 24 hours is the budget minus 140 minutes. Days to clear: 3 hours a day: 11 (3 days off), 49 (14 days), 105 (30 days). 8 hours a day: 1.2, 5.8, 12. 24 hours a day: 0.3, 1.5, 3.2. Round one alone (one screen and the second reader, about 37 minutes per missed day) covers 14 days in about 1.5 days at 8 hours.
 
 ### Interval and test figures used in the plan
 

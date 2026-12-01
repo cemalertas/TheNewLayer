@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Do not start.** The owner's instruction of 2026-12-01: no Step 2 implementation before Step 1 passes its gate. That gate is the 24-hour live run (`docs/research/step1-intake.md`) followed by the intake corrections the owner assigned to step 1 (`docs/research/step1-intake-corrections.md`). Task 1 begins only when both are done and the decisions D1 to D11 below are answered.
+> **Do not start.** The owner's instruction of 2026-12-01: no Step 2 implementation before Step 1 passes its gate. That gate is the 24-hour live run (`docs/research/step1-intake.md`) followed by the intake corrections the owner assigned to step 1 (`docs/research/step1-intake-corrections.md`). Task 1 begins only when both are done and the decisions D1 to D11 below are answered. Each is set out with its alternatives, evidence and risks in `docs/research/step2-open-decisions.md`.
 
 **Goal:** Measure whether discovery works before anything is built on it: a point-in-time benchmark with baselines, the channels C1, C2, C3, C5 and C6 running on live intake in shadow mode for four weeks with the owner's blind labels, and a written report judged against criteria fixed in this plan.
 
@@ -56,7 +56,7 @@ Each has a default the plan uses if you say nothing. D1 and D2 change what the g
 | D3 | Benchmark scope | arXiv positives only; others on a coverage list, reported, outside the recall denominators | Count unreplayable positives as misses |
 | D4 | A discipline with fewer than 5 held-out positives | Reported, not judged against "no discipline below 0.50" (3 of 5 has an interval of 0.23 to 0.88) | Judge every discipline |
 | D5 | What "beats every baseline (paired test)" means | Higher recall on the held-out low-attention positives than each baseline, and exact one-sided McNemar p < 0.05 for each; Holm-corrected values reported | Require the Holm-corrected values to pass (about 8 wins and no loss per baseline on 30 positives) |
-| D6 | GPU budget and hours | At most 3 hours of model time a day, at any hour | A night window (`lab_hours`), or another budget |
+| D6 | GPU budget, hours, and the backlog after downtime | At most 3 hours of model time in any 24 hours, 8 hours while a backlog exists, at any hour. At the budget the work waits; no phase is skipped and no item dropped (Task 13) | A night window (`lab_hours`), or other budgets |
 | D7 | Where E5 (claim extraction, 100 items you check) runs | Step 2, after shadow mode, as the build order says | Step 3, as the spec's verification list says |
 | D8 | The six interest statements in Task 4 | As written there | Your wording |
 | D9 | "Low attention" | Fewer than 10 Hacker News points and fewer than 50 stars 30 days after first appearance | Other thresholds |
@@ -70,10 +70,10 @@ Inputs, not decisions: a `github_token` (without it the star-rank baseline is no
 
 | Input | Where it comes from | Plan values that depend on it | If it differs from the working figure |
 |---|---|---|---|
-| Items a day by first sight | `step1-intake-measure.py` after the 24-hour run | Working figure 1,600 technology items a day (assumption from the publication-date table). GPU minutes a day (about 2 h 10); `lab_gpu_seconds_per_day` 10,800; Call 6's threshold of 1,500 rejects; stratum sizes in Task 17 | Above about 2,200 a day the shadow configuration passes 3 hours: phases are skipped in the fixed order of Task 13 and D6 is reopened. Above 1,500 rejects C5 samples 300 |
+| Items a day by first sight | `step1-intake-measure.py` after the 24-hour run | Working figure 1,700 technology items a day and about 2 h 20 min of model time, accepted by the owner on 2026-12-01 as a provisional planning assumption. `lab_gpu_seconds_per_day` 10,800; Call 6's threshold of 1,500 rejects; stratum sizes in Task 17 | Above about 2,200 a day a day's work no longer fits 3 hours: the backlog grows, the warning of Task 13 shows, and D6's budget is reopened. Nothing is skipped. Above 1,500 rejects C5 samples 300 |
 | How late items arrive | The same script | The lab day (D10): an item belongs to the day it is first seen, whatever its date | A long tail changes nothing in the estimates; the report states the share seen more than 2 days after publication |
 | The arXiv never-seen result, and the step 1 intake corrections | `step1-arxiv-check.py`, last comparison after 2026-12-04; `step1-intake-corrections.md` rows 1 to 6 | Every live estimate is conditional on an item being stored, so the report prints the never-seen share beside each recall figure. The corrections add items to each day: `math.NA` about 30 a day, late-announced papers about 49 per cs announcement (both measured on one day, `step1-volume-investigation.md`), so the working figure of 1,600 technology items may rise to about 1,700 | The corrections are a precondition of Task 21, not work of this plan. A never-seen share above 1% on any checked announcement after they are in (assumption) goes back to step 1 before the shadow clock starts |
-| Behaviour after a stop of 2 hours or more | The run's stop and restart | Task 13's catch-up rule (one cycle per elapsed lab day, in order) | A source that loses a stop's items for good is listed in the report as a coverage gap for those days |
+| Behaviour after a stop of 2 hours or more, and after days or weeks off | The run's stop and restart; step 1's intake corrections | Task 13's catch-up: each missed day becomes a catch-up day with its own list, worked within the catch-up budget | Whether a source can serve a gap of weeks is step 1's work (the arXiv connector reads back 5 days today). A gap a source leaves is listed in the report for those days |
 | Database growth a day | The same script | Step 2 adds about 6 screen rows per item a day (4 Gemma, up to 2 Qwen) and up to 2,200 ranking rows; estimated 15 MB a day (assumption) | No plan value changes; reported in Task 22 |
 | Parked finding, row 34: replaying an old rejected record can overwrite an item's current text | `step1-decisions.md` | The text a screen reads. Fixed in Task 19; every batch also stores the hash of the text it read | — |
 | Parked findings, row 36: "Why not?" can call a run coverage for a repository or site it did not read, and does not map arXiv groups (19) | `step1-decisions.md` | The failing stage of a missed item ("source" or "ingest"). Fixed in Task 19 | — |
@@ -91,7 +91,7 @@ The four criteria are the spec's, unchanged. This section fixes how each is comp
 | G1 | Held-out recall at 50 candidates a day ≥ 0.80 overall, ≥ 0.60 on the low-attention subset, no discipline below 0.50 | System `no_ai` with the configuration frozen after E1. A positive counts when its rank in its day's pool is ≤ 50 (≤ 300 under D1's alternative). Held-out set, opened once (Task 24). Point estimates decide; Wilson 95% intervals are printed. Disciplines per D4 |
 | G2 | Beats every baseline, including the old system's replay, on low-attention recall (paired test) | Held-out low-attention positives. Baselines: random, recency, star rank, Hacker News score, venue prior, embedding similarity, old-system replay. Per baseline: recall difference, exact one-sided McNemar p, Holm-corrected p, day-level paired bootstrap interval (10,000 resamples, seed 0). Verdict per D5. A baseline that could not be run is named as not judged |
 | G3 | Prospective screen sensitivity ≥ 0.90 on the owner's labels | The screen as the primary arm uses it: kept (yes or maybe) in at least one of the three inclusive Gemma passes. Stratified estimate over the 28 counted days, "uncertain" counted as not relevant; the same with "uncertain" as relevant, the single-pass figure, the day-bootstrap interval, the number of confirmed misses and the zero-miss bound are printed. Verdict per D2 |
-| G4 | Runs within the measured daily budget on this PC | For each counted day: model seconds from `llm_calls`. Met when the maximum is ≤ `lab_gpu_seconds_per_day` (10,800, D6), no technology item waits unscreened for more than one lab day, and no call went to a backend other than `ollama`. The same sum is computed for the configuration recommended at the gate |
+| G4 | Runs within the measured daily budget on this PC | For each counted day: the model seconds of its whole cycle, from `llm_calls`. Met when the maximum is ≤ `lab_gpu_seconds_per_day` (10,800, D6), so that a day's work fits a day's budget and no backlog builds in normal running; every backlog after an outage returned to zero; and no call went to a backend other than `ollama`. The same sum is computed for the configuration recommended at the gate |
 
 Reported, not gating: precision at 10 and at 50 and estimated Recall@10 and Recall@50 of every arm with intervals; recall of your top picks; lead time to the mainstream marker on the benchmark (the earliest of a Hacker News story that reached 100 points and the first revision of a Wikipedia article, right-censored when neither exists; the outlet panel cannot be rebuilt for past dates); ablation of each channel; flip rate between orderings; C6 re-entries; the agreement of your blind repeats.
 
@@ -116,6 +116,7 @@ Step 1's constraints stand (`docs/superpowers/plans/2026-11-30-step1-spine-and-i
 - No pay-per-token billing. Product code calls a model only through `Governor.call`, and only the `ollama` backend. No Claude, Codex or Antigravity call is made by the app in Step 2.
 - Nothing is discarded or overwritten: no item, text, trace row, screen result, nomination, ranking, sample or label. A label change appends a row. An id the model did not answer is never recorded as "no".
 - No single channel, score or threshold removes an item: every screened-out item stays eligible through C1, C2, C5 and C6.
+- A budget never removes work. At the GPU budget the cycle waits and resumes; no phase is skipped or shortened and no item dropped because of budget, volume or age. A backlog is shown with its size and the estimated time to clear it.
 - Labelling is blind: before a day is locked, no response to the labelling page carries a verdict, a rank, a stratum, a weight, a nomination or an extracted claim.
 - The held-out set is scored once (Task 24). No task before it computes a rank for a held-out positive.
 - Outbound HTTP: User-Agent `tnl/0.1`, never the owner's name, address or the project's name. Tests never use the network (`httpx.MockTransport`, fake backends). Real requests only in the capture steps a task names and in Tasks 11, 21 to 24. No file over 100 MB is downloaded.
@@ -130,7 +131,7 @@ Step 1's constraints stand (`docs/superpowers/plans/2026-11-30-step1-spine-and-i
 
 1. **The model answers a batch with fewer ids, an id twice, or an id that was not asked.** Answered ids are stored; a missing id is asked again in a smaller batch and, if still missing alone, stays unscreened with a trace row; a stranger is ignored and counted. The cycle goes on. (Task 12)
 2. **Ollama is not running, a model is missing, or its digest differs from the frozen one.** The cycle stops as `blocked` with the reason, nothing is marked screened, the backlog shows on Sources. (Tasks 12, 13)
-3. **The PC was asleep or off for days.** One cycle runs per elapsed lab day, oldest first, each over its own window; a day that cannot finish within the budget is `partial` and does not count toward the 28. (Task 13)
+3. **The PC was off for days or weeks.** Every missed day becomes its own catch-up day with its own list; the newest day is worked first and the oldest next, so neither waits for ever; at the budget the work waits and is never skipped; a job killed mid-batch resumes that batch. (Tasks 1, 13)
 4. **An item's text changes between a screen and a label** (a new version arrives). Each batch stores the hash of the text it read; a sample stores the text it showed. (Tasks 12, 17)
 5. **A stratum is empty or smaller than its draw** (a weekend, a day with no second-reader keeps). The sample takes what exists, weights stay exact, spare labels move to the next stratum in a fixed order, and no non-empty stratum is left with no label. (Task 17)
 
@@ -191,7 +192,7 @@ item_features    item_id PK FK, lab_day Date, discipline, text_chars int, screen
                  c1_groups Json, c1_hits Json, c1_score int, computed_at
 nominations      id, item_id FK, lab_day, channel, score float, rank int|null, detail Json, version, created_at
                  UNIQUE(item_id, lab_day, channel, version)
-lab_cycles       lab_day PK, config_hash, state, phases Json, model_seconds float, started_at, finished_at|null
+lab_cycles       lab_day PK, kind, config_hash, state, phases Json, model_seconds float, started_at, finished_at|null
 rankings         id, lab_day, arm, item_id FK, rank int, score float, slot str|null   UNIQUE(lab_day, arm, item_id)
 reentries        id, item_id FK, trigger, detail_key, detail Json, triggered_at, lab_day|null, batch_id|null
                  UNIQUE(item_id, trigger, detail_key)
@@ -207,14 +208,18 @@ benchmark_runs   id, set_key, system, config Json, config_hash, code_version, bu
 benchmark_results run_id FK, case_id FK, pool_size int, rank int|null, in_budget bool   PK(run_id, case_id)
 ```
   New nullable columns: `screen_batches.lab_day Date`, `screen_batches.pass_no int` (server default 1), `screen_batch_items.text_hash str`.
-  Constants in `models.py`: `CHANNELS = ("C1", "C2K", "C2V", "C2N", "C3", "C5", "C6")`, `CYCLE_STATES = ("running", "done", "partial", "blocked")`, `STRATA = ("S1", "S2", "S3", "S4", "S5", "S6")`, `CASE_SETS = ("v1_dev", "v1_holdout", "missed")`.
-- Produces, settings (defaults): `lab_enabled: bool = False`, `screen_model: str = "gemma4:12b-it-q4_K_M"`, `reader_model: str = "qwen3.5:9b-q4_K_M"`, `ollama_url: str = "http://127.0.0.1:11434"`, `lab_day_cut_hour: int = 12` (UTC), `lab_gpu_seconds_per_day: int = 10800`, `lab_hours: tuple[int, int] | None = None`.
+  Constants in `models.py`: `CHANNELS = ("C1", "C2K", "C2V", "C2N", "C3", "C5", "C6")`, `CYCLE_STATES = ("running", "waiting", "done", "partial", "blocked")`, `CYCLE_KINDS = ("normal", "catchup")`, `STRATA = ("S1", "S2", "S3", "S4", "S5", "S6")`, `CASE_SETS = ("v1_dev", "v1_holdout", "missed")`.
+- Produces, settings (defaults): `lab_enabled: bool = False`, `screen_model: str = "gemma4:12b-it-q4_K_M"`, `reader_model: str = "qwen3.5:9b-q4_K_M"`, `ollama_url: str = "http://127.0.0.1:11434"`, `lab_day_cut_hour: int = 12` (UTC), `lab_gpu_seconds_per_day: int = 10800`, `lab_catchup_gpu_seconds_per_day: int = 28800`, `lab_outage_hours: int = 30`, `lab_hours: tuple[int, int] | None = None`.
 - Produces:
 
 ```python
 # lab/days.py
 def lab_day_of(at: datetime, *, cut_hour: int) -> date      # the UTC date on which the item's window starts
 def window_of(day: date, *, cut_hour: int) -> tuple[datetime, datetime]   # [start, end), 24 hours, starting on `day` at cut_hour
+@dataclass(frozen=True)
+class Outage: start: datetime; end: datetime; caught_up_at: datetime | None
+def outages(s: Session, *, min_hours: int) -> list[Outage]
+def lab_day_for(first_seen_at: datetime, published_at: datetime | None, outages: Sequence[Outage], *, cut_hour: int) -> tuple[date, str]   # day, kind
 # lab/config.py
 @dataclass(frozen=True)
 class LabConfig:
@@ -241,6 +246,8 @@ FROZEN_PATH: Path                                            # server/bench/shad
 
 Sources of the defaults: batch 10 and three orderings (`local-model-benchmark.md`); list of 50 (spec, Call 5); 13 outside the interest profile = a quarter of 50, rounded up (spec, Call 3); sample 2/2/2/2/3/4 (`step2-research.md`, design B); every other number is an assumption fixed here and frozen in Task 21.
 
+Lab days after downtime: an outage is a stretch longer than `lab_outage_hours` in which no source run finished; `caught_up_at` is the first moment after it at which every runnable cursor source has completed a run that started after the outage, and `None` until then. An item first seen between the outage's end and `caught_up_at`, whose publication time lies inside the outage, belongs to the lab day of its publication time, with kind `catchup`. Every other item belongs to the lab day of its first sight, kind `normal`. So a PC that was off for 14 days produces 14 catch-up days, each with its own list of 50, and not one day of 24,000 items. The 30 hours and the 8-hour catch-up budget are assumptions (D6).
+
 - [ ] **Step 1: Write the failing tests.**
 
 ```python
@@ -253,6 +260,15 @@ def test_item_first_seen_before_noon_belongs_to_the_day_before():
 def test_cut_hour_0_is_the_calendar_day():
     assert lab_day_of(datetime(2023, 5, 5, 23, 59, tzinfo=UTC), cut_hour=0) == date(2023, 5, 5)
 def test_window_is_24_hours_and_starts_on_its_day(): ...
+def test_item_delivered_after_an_outage_takes_its_publication_day():
+    off = Outage(datetime(2026, 12, 1, 8, tzinfo=UTC), datetime(2026, 12, 15, 8, tzinfo=UTC), None)
+    seen, published = datetime(2026, 12, 15, 10, tzinfo=UTC), datetime(2026, 12, 7, 9, tzinfo=UTC)
+    assert lab_day_for(seen, published, [off], cut_hour=12) == (date(2026, 12, 6), "catchup")
+def test_item_published_before_the_outage_stays_on_the_day_it_was_seen(): ...     # kind "normal"
+def test_item_without_a_publication_time_stays_on_the_day_it_was_seen(): ...
+def test_item_seen_after_the_catch_up_ended_is_normal(): ...
+def test_outage_is_a_gap_with_no_finished_run_longer_than_the_setting(db): ...   # 29 h: none; 31 h: one
+def test_outage_is_caught_up_only_when_every_cursor_source_has_completed_a_run(db): ...
 def test_config_hash_changes_with_any_field(): ...             # one quota changed -> another hash
 def test_config_hash_ignores_mapping_order(): ...
 def test_frozen_file_is_never_overwritten(tmp_path): ...
@@ -336,12 +352,14 @@ DISCIPLINES = ("iot", "embedded", "embedded_ai", "electronics", "robotics", "sof
 ARXIV_DISCIPLINE: Mapping[str, str]       # primary category -> discipline, written out in this module
 def screen_text(item: Item, *, body_chars: int) -> tuple[str, str, str]   # title, text, sha256 of "title\n\ntext"
 def discipline_of(source_key: str, raw: Mapping[str, Any], title: str, text: str) -> str
-def compute_features(s: Session, item_ids: Sequence[int], *, config: LabConfig, now: datetime) -> int   # rows written; an existing row is kept
+def compute_features(s: Session, item_ids: Sequence[int], *, config: LabConfig, now: datetime,
+                     outages: Sequence[Outage] = ()) -> int      # rows written; an existing row is kept
 ```
 
 Rules:
 - `screen_text` uses `latest_text` when it is set, else `body`, whitespace collapsed, cut to `body_chars`.
 - `screenable` = the item's first source has role `technology` and title plus text has at least `min_text_chars` characters.
+- A feature row carries the item's lab day and kind from `lab_day_for`. The benchmark passes no outages and `cut_hour=0`.
 - `discipline_of`: arXiv by primary category. Fixed map: `cs.RO` robotics; `eess.SP`, `eess.SY`, `cs.AR`, `physics.app-ph`, `physics.ins-det` electronics; `cond-mat.*` materials; `cs.NI` iot; `cs.OS`, `cs.DC`, `cs.SE`, `cs.PL` software; `cs.LG`, `cs.CV`, `cs.CL`, `cs.AI`, `eess.AS`, `eess.IV` software, unless the title or text matches the hardware rule group of Task 2, then embedded_ai. Any category matching none of these is `other`. A non-arXiv item: embedded when the hardware group matches, else `other`. The map is a starting assumption; the report shows the count per discipline.
 
 - [ ] **Step 1: Write the failing tests.**
@@ -445,7 +463,8 @@ def test_need_score_ignores_problem_items_older_than_the_window(db): ...
 ```python
 @dataclass(frozen=True)
 class NominateStats: items: int; screenable: int; c1: int; c2k: int; c2v: int; c2n: int
-def day_items(s: Session, day: date, *, cut_hour: int) -> list[int]          # technology items first seen in the window
+def assign_days(db: Database, *, config: LabConfig, now: datetime) -> int    # feature rows for technology items that have none
+def day_items(s: Session, day: date) -> list[int]                           # technology items whose feature row carries this lab day
 def nominate_day(db: Database, embedder: Embedder, day: date, *, config: LabConfig, now: datetime,
                  with_need: bool = True) -> NominateStats
 def add_nomination(s: Session, item_id: int, day: date, channel: str, *, score: float, rank: int | None,
@@ -828,8 +847,14 @@ PHASES = ("features", "incl-1", "reader", "strict", "incl-2", "incl-3", "reader-
           "rank-base", "logit", "setwise", "rank-final", "sample")
 MODEL_PHASES = ("incl-1", "reader", "strict", "incl-2", "incl-3", "reader-kept", "reentry", "logit", "setwise")
 COUNTED = ("features", "incl-1", "reader", "strict", "incl-2", "incl-3", "rank-base", "rank-final", "sample")
-def due_days(s: Session, *, now: datetime, cut_hour: int) -> list[date]     # closed lab days with items and no finished cycle, oldest first
-def model_seconds(s: Session, day: date) -> float                           # sum of llm_calls.latency_s of the day's batches and rerank calls
+ROUND_ONE = ("features", "incl-1", "reader")
+def due_days(s: Session, *, now: datetime, cut_hour: int, outages: Sequence[Outage]) -> list[date]   # days with items and no finished cycle, to which nothing more will arrive; oldest first
+def next_work(due: Sequence[date], done_round_one: Collection[date], *, newest_share_used: float) -> tuple[date, int] | None   # the day and round to work on now
+def model_seconds(s: Session, day: date) -> float                           # a day's whole cycle: latency of its batches and rerank calls
+def model_seconds_since(s: Session, since: datetime) -> float               # every lab call sent since then, for the 24-hour budget
+@dataclass(frozen=True)
+class Backlog: days: int; items: int; seconds_estimate: float; drain_days_estimate: float | None; warning: str | None
+def backlog(s: Session, *, now: datetime, settings: Settings) -> Backlog
 @dataclass
 class CycleParts:
     db: Database; settings: Settings; governor: Governor; embedder: Embedder
@@ -839,12 +864,15 @@ def make_handlers(parts: CycleParts) -> dict[str, Handler]
 ```
 
 Rules:
-- A lab day is due when its window has closed. `due_days` returns every such day, so after a stop each elapsed day gets its own cycle, in order. One `lab.cycle` job works on one day and requeues itself (`RetryLater(0, …)`) while a day is due.
+- A normal lab day is due when its window has closed. A catch-up day is due when its outage is caught up. One `lab.cycle` job does one piece of work and requeues itself (`RetryLater(0, …)`) while any day is due.
+- **Order.** The newest due day is worked first, through all its phases, so the current list is not held up by a backlog. Then the other due days, oldest first, in two rounds: round one runs `ROUND_ONE` for every backlog day, so that every waiting item is screened once and read by the second model; round two runs the remaining phases, oldest day first. While more than one day is due, the newest day may use at most half of the 24-hour budget; the rest is kept for the oldest days. Neither the newest nor the oldest can be starved.
 - When a frozen file exists the cycle runs with it. Before any model phase it checks that both models' digests, the interest file's version, `RULES_VERSION` and the hashes of the two prompts equal the frozen ones; a difference sets the cycle's state to `blocked` with the reason, and nothing is screened. With no frozen file it runs `default_config` and records the digests it found.
 - Phases run in the order of `PHASES`; each is resumable and records `{state, items, seconds, reason}`. `incl-1` screens C1 and C2 nominees in its first batches (spec: when the budget runs short, nominees first). `reader` reads the items `incl-1` rejected with the second model (purpose `audit`); above `audit_full_max` rejects it reads `audit_sample` of them, allocated by `labelling.allocate` over source × discipline × nominated-or-not with a floor of 10. `strict` is purpose `second_read` with the strict prompt. `reader-kept` reads `incl-1`'s keeps with the second model (purpose `second_read`).
-- Before each model phase, `model_seconds(day)` is compared with `lab_gpu_seconds_per_day`; at or above it the phase and every later model phase are `skipped` with reason `budget`. Outside `lab_hours`, model phases wait (`RetryLater` until the window opens).
+- **Budget.** Before each batch of a model phase, `model_seconds_since(now - 24 h)` is compared with `lab_gpu_seconds_per_day`, or with `lab_catchup_gpu_seconds_per_day` while more than one day is due. At the budget the job defers until enough of the 24 hours has passed, and the phase's state is `waiting`. No phase is skipped or shortened for budget, volume or age. Outside `lab_hours`, model phases wait in the same way.
+- **Backlog.** `backlog` counts due days and their waiting items; `seconds_estimate` = items × the median model seconds per item of the last 7 finished days (4.9 s when there are none: 2 h 20 min for 1,700 items); `drain_days_estimate` = that ÷ (the catch-up budget − a normal day's seconds), `None` when the budget leaves no spare time. Above 7 days (assumption) `warning` says so and names the setting to raise; health, `/lab` and Sources show it. Nothing is degraded automatically.
+- A catch-up day's cycle has kind `catchup`: every phase, lists and traces as on a normal day; no label sample; it never counts toward the 28 days.
 - After the screen phases the cycle writes nominations: `C3` for an item kept in at least one inclusive pass (version `screen-incl-v1`, score = the number of passes that kept it), `C5` for an item the first pass rejected and the second reader kept.
-- State at the end: `done` when every phase in `COUNTED` is `done`; else `partial`. Only `done` days count toward the 28 shadow days.
+- State at the end: `done` when every phase in `COUNTED` is `done`; else `partial` (a phase that is not built, or blocked). Only `done` days count toward the 28 shadow days.
 - Each finished phase emits an event (`lab.phase`) for the live stream.
 - CLI: `tnl lab cycle [--day D]`, `tnl lab status`, `tnl lab freeze` (used in Task 21; it writes `FROZEN_PATH` from the running configuration and refuses when the file exists).
 
@@ -852,12 +880,19 @@ Rules:
 
 ```python
 def test_open_day_is_not_due(db): ...
-def test_three_elapsed_days_give_three_cycles_oldest_first(db): ...
+def test_fourteen_days_off_give_fourteen_catch_up_days_each_with_its_own_lists(db): ...
+def test_catch_up_day_is_not_due_before_its_outage_is_caught_up(db): ...
+def test_newest_day_is_worked_first_then_the_oldest(db): ...
+def test_newest_day_uses_at_most_half_the_budget_while_a_backlog_exists(db): ...
+def test_round_one_covers_every_backlog_day_before_any_second_ordering(db): ...
 def test_changed_digest_blocks_the_cycle_before_any_call(db): ...
 def test_configuration_other_than_the_frozen_one_blocks(db): ...
 def test_nominees_are_in_the_first_batches_of_the_first_pass(db): ...
-def test_budget_reached_skips_later_model_phases_and_says_why(db): ...   # state "partial", reasons "budget"
-def test_ranking_and_sampling_still_run_on_a_partial_day(db): ...
+def test_budget_reached_makes_the_phase_wait_and_it_finishes_later(db): ...   # state "waiting"; no phase is ever "skipped"
+def test_catch_up_budget_applies_only_while_a_backlog_exists(db): ...
+def test_backlog_estimate_for_14_days_at_8_hours_is_about_6_days(db): ...    # 14 x 1,700 items, 4.9 s each, 8 h budget -> 5.8
+def test_backlog_warning_above_7_days_names_the_setting(db): ...
+def test_catch_up_day_gets_lists_but_no_sample_and_is_not_counted(db): ...
 def test_killed_cycle_resumes_at_the_phase_it_was_in(db): ...       # no result stored twice
 def test_done_needs_every_counted_phase(db): ...
 def test_reader_samples_300_above_1500_rejects(db): ...
@@ -1043,6 +1078,7 @@ def repeat_agreement(pairs: Sequence[tuple[str, str]]) -> tuple[float, float]   
 
 Rules:
 - Strata, exclusive, in this order of precedence: **S1** the primary list's places 1–10; **S2** its places 11–50; **S3** in the first 50 of another arm among `rrf`, `no_ai`, `screen_only`, `logit`, `setwise` only; **S4** nominated by any channel or kept in any inclusive pass, in no list; **S5** rejected by every inclusive pass, kept by the second reader, not nominated; **S6** every other screenable item of the day. Unscreenable items are outside the frame and are counted in the report.
+- A sample is drawn for normal days only. A catch-up day has none: its items are dated by publication, an approximation, so it is kept out of every estimate.
 - The draw: `config.sample[stratum]` items per stratum without replacement, by `random.Random(config.seed + day.toordinal())`. A stratum smaller than its draw is taken whole and its unused labels go to the next stratum of `SPILL` that has items left. No stratum with items is left with no label; if the total cannot satisfy that, the smallest draws are reduced last.
 - From shadow day `repeat_from_day` on, one S3 label becomes a blind repeat: an item sampled at least `repeat_delay_days` lab days earlier, chosen by the same generator, stored with `repeat_of` and weight 0.
 - A sample row stores `stratum_size`, `stratum_drawn`, `weight = stratum_size / stratum_drawn` and a snapshot of the title, text, source name, date and URL shown.
@@ -1181,10 +1217,10 @@ def test_replay_of_an_old_rejected_record_keeps_the_newer_text(db): ...     # ro
 ```python
 @dataclass(frozen=True)
 class DayRow:
-    lab_day: date; state: str; items: int; screenable: int; unscreened: int
+    lab_day: date; kind: str; state: str; items: int; screenable: int; unscreened: int
     nominated: dict[str, int]; unique: dict[str, int]         # per channel; unique = nominated by that channel only
     kept_first_pass: int; kept_any_pass: int; flipped: int    # flipped = kept in some inclusive passes and not in others
-    reader_kept: int; reentries: int; model_seconds: float; skipped: list[str]
+    reader_kept: int; reentries: int; model_seconds: float; waiting: list[str]
     labels_due: int; labels_done: int; locked: bool
 def day_rows(s: Session, *, last: int = 35) -> list[DayRow]
 def shadow_days(s: Session, frozen_hash: str) -> list[date]   # days in state "done" under the frozen configuration, in order
@@ -1225,7 +1261,7 @@ Acceptance: three consecutive `done` days under one configuration; the frozen fi
 
 ### Task 22: Four weeks of shadow mode
 
-- [ ] **Step 1: Run.** 28 lab days in state `done` under the frozen hash, each labelled and locked by the owner. A `partial` or `blocked` day does not count; the run is extended by it. Labels may lag; a day is judged from the stored snapshot whenever it is labelled.
+- [ ] **Step 1: Run.** 28 lab days in state `done` under the frozen hash, each labelled and locked by the owner. A `partial` or `blocked` day does not count, nor does a catch-up day after an outage; the run is extended by them and the clock does not restart. Labels may lag; a day is judged from the stored snapshot whenever it is labelled.
 - [ ] **Step 2: Weekly check (four times), appended to `docs/research/step2-shadow-log.md`:** counted days so far; backlog zero; maximum model seconds; both digests unchanged; sources healthy (`/sources`); labels done; missed items recorded and their stages; database size. Estimates are not looked at before the last lock, except the count of confirmed misses, which opens post-mortems (R5).
 - [ ] **Step 3: Post-mortem for every confirmed miss and every missed item** in `step2-shadow-log.md`: the item, the stage, the verdicts and neighbours, the cause as far as it can be told, a proposed rule or channel. Nothing in the frozen configuration changes.
 - [ ] **Step 4: In parallel, allowed by the spec:** the design pass, source-registry metrics, problem-intake checks. Not allowed: matching, fusion, opportunity cards.
