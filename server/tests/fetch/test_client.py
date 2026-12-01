@@ -959,3 +959,134 @@ def test_probe_still_exports_host_throttle() -> None:
     assert USER_AGENT is throttle.USER_AGENT
     assert probe.USER_AGENT is throttle.USER_AGENT
     assert USER_AGENT == "tnl/0.1"
+
+
+# --- final review: quota, rate limits, token and wire logs -----------------------------------
+
+
+async def test_a_github_403_with_its_quota_spent_is_a_budget_with_the_reset_delay(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    # Final review finding 7: GitHub answers a spent quota with 403 (or 429) and
+    # x-ratelimit-remaining 0. It is a budget to wait for, not an error of the repository.
+    gh = "https://api.github.com/repos/a/b/releases"
+    spent = httpx.Response(
+        403,
+        json={"message": "API rate limit exceeded"},
+        headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": str(int(fake.wall + 100))},
+    )
+    calls = Calls(fake, spent)
+    fetcher = make(calls, policies={"api.github.com": HostPolicy(0.0)})
+    with pytest.raises(BudgetExhaustedError) as info:
+        await fetcher.get(gh)
+    assert info.value.retry_in_s == pytest.approx(100)
+    assert info.value.http_status == 403
+    with pytest.raises(BudgetExhaustedError):
+        await fetcher.strict_client.get(gh)  # the host stays closed, for any client
+    assert len(calls.requests) == 1
+
+
+async def test_the_strict_client_turns_a_429_into_a_budget(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    # Final review finding 8: the scraper's client used to raise a plain FetchError for 429.
+    calls = Calls(fake, httpx.Response(429, headers={"Retry-After": "300"}))
+    fetcher = make(calls)
+    with pytest.raises(BudgetExhaustedError) as info:
+        await fetcher.strict_client.get(URL)
+    assert info.value.retry_in_s == pytest.approx(300)
+    assert info.value.http_status == 429
+    calls = Calls(fake, httpx.Response(429))
+    with pytest.raises(BudgetExhaustedError) as plain:
+        await make(calls).strict_client.get(URL)
+    assert plain.value.retry_in_s == pytest.approx(900)
+
+
+async def test_a_429_closes_the_host_for_every_later_request(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    # Final review finding 9: the deferral of one job left the host open to the others.
+    calls = Calls(fake, httpx.Response(429, headers={"Retry-After": "600"}))
+    fetcher = make(calls)
+    with pytest.raises(BudgetExhaustedError):
+        await fetcher.get(URL)
+    with pytest.raises(BudgetExhaustedError) as again:
+        await fetcher.get("https://example.test/other")
+    assert again.value.retry_in_s == pytest.approx(600)
+    assert len(calls.requests) == 1  # the second request was never sent
+
+
+async def test_a_429_with_retry_after_zero_defers_by_a_positive_minimum(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    calls = Calls(fake, httpx.Response(429, headers={"Retry-After": "0"}))
+    with pytest.raises(BudgetExhaustedError) as info:
+        await make(calls).get(URL)
+    assert info.value.retry_in_s >= 30
+    assert len(calls.requests) == 4
+
+
+async def test_the_cooldown_is_checked_again_after_the_spacing_wait(fake: FakeTime) -> None:
+    # A request waits for its slot; meanwhile another request of the host meets a 429. The
+    # waiting one must not be sent when its slot comes.
+    calls = Calls(
+        fake,
+        httpx.Response(200, text="first"),
+        httpx.Response(429, headers={"Retry-After": "500"}),
+        httpx.Response(200, text="never"),
+    )
+    nested: list[BaseException] = []
+
+    async def sleep(seconds: float) -> None:
+        await fake.sleep(seconds)
+        if not nested:
+            nested.append(AssertionError("running"))
+            try:
+                await fetcher.get("https://example.test/meanwhile")
+            except BudgetExhaustedError as exc:
+                nested[0] = exc
+
+    fetcher = Fetcher(
+        transport=httpx.MockTransport(calls),
+        policies={"example.test": HostPolicy(3.0)},
+        sleep=sleep,
+        clock=fake.clock,
+        wall_clock=fake.wall_clock,
+    )
+    try:
+        await fetcher.get(URL)
+        with pytest.raises(BudgetExhaustedError):
+            await fetcher.get(URL)
+    finally:
+        await fetcher.aclose()
+    assert isinstance(nested[0], BudgetExhaustedError)
+    assert len(calls.requests) == 2  # the waiting request was not sent
+
+
+async def test_the_github_token_goes_only_to_https_on_the_default_port(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    # Final review finding 11: a redirect to http://api.github.com got the token again.
+    calls = Calls(fake, httpx.Response(200, text="x"))
+    fetcher = make(calls, github_token="tok-123", policies={})
+    await fetcher.get("http://api.github.com/x")
+    await fetcher.get("https://api.github.com:8443/x")
+    await fetcher.get("https://api.github.com:443/x")
+    plain, other_port, default_port = calls.requests
+    assert "authorization" not in plain.headers
+    assert "authorization" not in other_port.headers
+    assert default_port.headers["authorization"] == "Bearer tok-123"
+
+
+def test_httpcore_debug_lines_never_show_a_secret(caplog: pytest.LogCaptureFixture) -> None:
+    # Final review finding 12: httpcore's DEBUG trace logs response headers, and a redirect's
+    # Location can carry the Stack Exchange key.
+    caplog.set_level(logging.DEBUG)
+    for name in ("httpcore.http11", "httpcore.http2", "httpcore.connection", "httpcore.proxy"):
+        logging.getLogger(name).debug(
+            "receive_response_headers.complete return_value=(b'HTTP/1.1', 302, b'Found', "
+            "[(b'Location', b'https://api.stackexchange.com/2.3/q?key=SECRET1&site=x')])"
+        )
+        logging.getLogger(name).debug("%s", "https://x.test/?access_token=SECRET2")
+    assert "SECRET" not in caplog.text
+    assert "key=***" in caplog.text

@@ -44,6 +44,9 @@ RETRY_WAITS_S = (2.0, 8.0, 30.0)
 MAX_RETRY_AFTER_S = 120.0
 UNKNOWN_RESET_S = 3600.0  # how long a host stays closed when its reset time is unreadable
 RATE_LIMIT_RETRY_S = 900.0  # how long a host that still says 429 after the retries is left alone
+MIN_RATE_LIMIT_DEFER_S = 30.0  # the least a 429 that ends a request defers it ("Retry-After: 0")
+MIN_COOLDOWN_S = RETRY_WAITS_S[0]  # every 429 closes its host at least this long
+EARLY_WAKE_S = 0.5  # a closed host opens this much before its deadline (timer resolution)
 DECODE_STEP = 64 * 1024  # decoded bytes produced per step, so a bomb is stopped near the cap
 _CAP_EXTENSION = "tnl_max_bytes"
 
@@ -60,18 +63,52 @@ def redact(text: str) -> str:
 
 
 class _RedactHttpxLog(logging.Filter):
-    """httpx logs every request URL at INFO, query string included."""
+    """httpx logs every request URL at INFO, query string included; httpcore's DEBUG trace logs
+    response headers, a redirect's ``Location`` among them (final review, finding 12).
+
+    The message and every argument that is text or a URL are redacted. A filter acts only on
+    the logger it is added to, so it is added to each logger of the two libraries.
+    """
 
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.args, tuple):
             record.args = tuple(
-                redact(str(arg)) if isinstance(arg, httpx.URL) else arg for arg in record.args
+                redact(str(arg)) if isinstance(arg, httpx.URL | str | bytes) else arg
+                for arg in record.args
             )
         record.msg = redact(str(record.msg))
         return True
 
 
-logging.getLogger("httpx").addFilter(_RedactHttpxLog())
+_WIRE_LOGGERS = (
+    "httpx",
+    "httpcore",
+    "httpcore.connection",
+    "httpcore.http11",
+    "httpcore.http2",
+    "httpcore.proxy",
+    "httpcore.socks",
+)
+for _name in _WIRE_LOGGERS:
+    logging.getLogger(_name).addFilter(_RedactHttpxLog())
+
+
+def retry_after_s(headers: Mapping[str, str], wall_now: float) -> float | None:
+    """The delay a ``Retry-After`` header asks for, in seconds (0 or more); None without one."""
+    value = headers.get("retry-after", "").strip()
+    if not value:
+        return None
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        pass
+    try:
+        moment = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return max(0.0, moment.timestamp() - wall_now)
 
 
 @dataclass(frozen=True)
@@ -169,9 +206,13 @@ class _CappedStream(httpx.AsyncByteStream):
 class PoliteTransport(httpx.AsyncBaseTransport):
     """Throttle, hourly budget and a raw byte cap for any client built on it.
 
-    It also adds the GitHub token to requests for ``api.github.com`` and nothing to any other
-    host, and closes a host's budget when GitHub says its quota is spent. A budget that is out
-    raises :class:`BudgetExhaustedError`; it never sleeps through the hour.
+    It also adds the GitHub token to HTTPS requests for ``api.github.com`` on the default port
+    and to nothing else (final review, finding 11), and closes a host's budget when GitHub says
+    its quota is spent; the answer that says so is a :class:`BudgetExhaustedError` when it is a
+    403 or a 429 (finding 7). Every 429 closes its host for its ``Retry-After``, at least
+    ``MIN_COOLDOWN_S``, so that no other request of the host goes out meanwhile (finding 9); the
+    cooldown is checked before and again after the spacing wait. A budget that is out raises
+    :class:`BudgetExhaustedError`; it never sleeps through the hour.
     """
 
     def __init__(
@@ -196,18 +237,28 @@ class PoliteTransport(httpx.AsyncBaseTransport):
         self._budget = HourlyBudget(clock=clock)
         self._closed_until: dict[str, float] = {}  # host -> monotonic deadline
 
+    def hold(self, host: str, seconds: float) -> None:
+        """Close ``host`` for ``seconds`` from now (a deadline already later is kept)."""
+        host = host.lower()
+        until = self._clock() + max(0.0, seconds)
+        self._closed_until[host] = max(until, self._closed_until.get(host, until))
+
+    def _check_closed(self, host: str, url: str) -> None:
+        now = self._clock()
+        closed = self._closed_until.get(host)
+        if closed is not None:
+            # A timer may wake a little early: a retry that waited out its Retry-After passes.
+            if closed > now + EARLY_WAKE_S:
+                raise BudgetExhaustedError(
+                    f"{host} asked to be left alone", url=url, retry_in_s=closed - now
+                )
+            del self._closed_until[host]
+
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         host = request.url.host.lower()
         url = str(request.url)
         policy = self._policies.get(host, HostPolicy())
-        now = self._clock()
-        closed = self._closed_until.get(host)
-        if closed is not None:
-            if closed > now:
-                raise BudgetExhaustedError(
-                    f"{host} says its quota is spent", url=url, retry_in_s=closed - now
-                )
-            del self._closed_until[host]
+        self._check_closed(host, url)
         if policy.hourly_budget is not None:
             wait = self._budget.take(host, policy.hourly_budget)
             if wait is not None:
@@ -217,12 +268,31 @@ class PoliteTransport(httpx.AsyncBaseTransport):
         delay = self._throttle.reserve(host, policy.min_interval_s)
         if delay > 0:
             await self._sleep(delay)
-        if host == GITHUB_HOST and self._github_token and "authorization" not in request.headers:
+            self._check_closed(host, url)  # another request may have met a 429 meanwhile
+        if (
+            host == GITHUB_HOST
+            and request.url.scheme == "https"
+            and request.url.port in (None, 443)
+            and self._github_token
+            and "authorization" not in request.headers
+        ):
             request.headers["Authorization"] = f"Bearer {self._github_token}"
 
         response = await self._inner.handle_async_request(request)
+        status = response.status_code
+        if status == 429:
+            advised = retry_after_s(response.headers, self._wall_clock())
+            self.hold(host, max(advised or 0.0, MIN_COOLDOWN_S))
         if host == GITHUB_HOST:
-            self._note_quota(host, response)
+            spent = self._note_quota(host, response)
+            if spent is not None and status in (403, 429):
+                await response.aclose()
+                raise BudgetExhaustedError(
+                    f"HTTP {status}, {host} says its quota is spent",
+                    url=url,
+                    retry_in_s=spent,
+                    http_status=status,
+                )
         limit = request.extensions.get(_CAP_EXTENSION, self._max_bytes)
         # A new Response, so that a client reading it in one go meets the cap as well.
         return httpx.Response(
@@ -232,14 +302,16 @@ class PoliteTransport(httpx.AsyncBaseTransport):
             extensions=response.extensions,
         )
 
-    def _note_quota(self, host: str, response: httpx.Response) -> None:
+    def _note_quota(self, host: str, response: httpx.Response) -> float | None:
+        """Close ``host`` when GitHub says its quota is spent; the wait, else None."""
         if response.headers.get("x-ratelimit-remaining", "").strip() != "0":
-            return
+            return None
         try:
             wait = max(0.0, float(response.headers["x-ratelimit-reset"]) - self._wall_clock())
         except (KeyError, ValueError):
             wait = UNKNOWN_RESET_S
-        self._closed_until[host] = self._clock() + wait
+        self.hold(host, wait)
+        return wait
 
     async def aclose(self) -> None:
         await self._inner.aclose()
@@ -251,10 +323,13 @@ def _status_error(status: int, url: str) -> FetchError:
     return FetchError("unexpected_status", f"HTTP {status}, not 200", url=url, http_status=status)
 
 
-async def _require_200(response: httpx.Response) -> None:
-    """Response hook of the strict client; a redirect is followed, not judged."""
-    if response.status_code != 200 and not response.is_redirect:
-        raise _status_error(response.status_code, str(response.request.url))
+def _rate_limited(
+    status: int, advised: float | None, url: str, *, attempts: int | None = None
+) -> BudgetExhaustedError:
+    """The budget error of a 429 that ends a request: never a delay below the minimum."""
+    delay = RATE_LIMIT_RETRY_S if advised is None else max(advised, MIN_RATE_LIMIT_DEFER_S)
+    said = f"HTTP {status}" if attempts is None else f"HTTP {status} after {attempts} attempts"
+    return BudgetExhaustedError(said, url=url, retry_in_s=delay, http_status=status)
 
 
 async def _decoded(response: httpx.Response, url: str) -> AsyncGenerator[bytes]:
@@ -384,8 +459,25 @@ class Fetcher:
             "max_redirects": 5,
             "timeout": timeout_s,
         }
+        self._polite = polite
         self.client = httpx.AsyncClient(**common)
-        self.strict_client = httpx.AsyncClient(**common, event_hooks={"response": [_require_200]})
+        self.strict_client = httpx.AsyncClient(
+            **common, event_hooks={"response": [self._require_200]}
+        )
+
+    async def _require_200(self, response: httpx.Response) -> None:
+        """Response hook of the strict client; a redirect is followed, not judged.
+
+        A 429 is the budget of the whole host, as for :meth:`get` (final review, finding 8).
+        """
+        if response.status_code == 200 or response.is_redirect:
+            return
+        url = str(response.request.url)
+        if response.status_code == 429:
+            error = _rate_limited(429, self._retry_after(response.headers), url)
+            self._polite.hold(response.request.url.host, error.retry_in_s)
+            raise error
+        raise _status_error(response.status_code, url)
 
     async def get(
         self,
@@ -479,6 +571,7 @@ class Fetcher:
                 raise _status_error(status, key)
             advised = self._retry_after(answer.headers)
             if advised is not None and advised > MAX_RETRY_AFTER_S:
+                self._polite.hold(target.host, advised)
                 raise BudgetExhaustedError(
                     f"HTTP {status}, the host asks for {advised:.0f} s",
                     url=key,
@@ -487,13 +580,11 @@ class Fetcher:
                 )
             if last:
                 if status == 429:
-                    # Still rate limited after the retries: the whole host is, not one request.
-                    raise BudgetExhaustedError(
-                        f"HTTP 429 after {self._retries + 1} attempts",
-                        url=key,
-                        retry_in_s=RATE_LIMIT_RETRY_S if advised is None else advised,
-                        http_status=status,
-                    )
+                    # Still rate limited after the retries: the whole host is, not one request,
+                    # and every other request of the host waits as long (finding 9).
+                    error = _rate_limited(429, advised, key, attempts=self._retries + 1)
+                    self._polite.hold(target.host, error.retry_in_s)
+                    raise error
                 raise _status_error(status, key)
             wait = max(wait, advised or 0.0)
             log.warning("fetch %s: HTTP %s, retrying in %.0f s", redact(key), status, wait)
@@ -513,20 +604,7 @@ class Fetcher:
             await response.aclose()
 
     def _retry_after(self, headers: httpx.Headers) -> float | None:
-        value = headers.get("retry-after", "").strip()
-        if not value:
-            return None
-        try:
-            return max(0.0, float(value))
-        except ValueError:
-            pass
-        try:
-            moment = parsedate_to_datetime(value)
-        except (TypeError, ValueError):
-            return None
-        if moment.tzinfo is None:
-            moment = moment.replace(tzinfo=UTC)
-        return max(0.0, moment.timestamp() - self._wall_clock())
+        return retry_after_s(headers, self._wall_clock())
 
     def _result(
         self,

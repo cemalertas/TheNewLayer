@@ -772,6 +772,31 @@ async def test_resume_continues_where_the_last_page_stopped(
 
 
 @BOTH
+async def test_a_spent_quota_on_a_resumed_page_defers_and_keeps_the_position(
+    flavor: Flavor, small_pages: None
+) -> None:
+    # Final review finding 7: GitHub answers a spent quota with 403 and remaining 0. On a
+    # resumed page that used to be a warning of the repository, whose page carried the next
+    # repository's resume: the saved position of this one was lost.
+    listings = {repo: rows(flavor, repo, 12) for repo in (A, B)}
+    pages = await pages_of(flavor, FakeGitHub(flavor, listings), repos=[A, B])
+    resume = json.loads(json.dumps(pages[1].resume))  # after page 2 of A
+
+    def spent(request: httpx.Request) -> httpx.Response:
+        reset = str(int(time.time()) + 1800)
+        return httpx.Response(
+            403,
+            json={"message": "API rate limit exceeded"},
+            headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": reset},
+        )
+
+    rest, error = await drain(flavor, make_fetcher(spent), repos=[A, B], resume=resume)
+    assert isinstance(error, BudgetExhaustedError) and error.http_status == 403
+    assert 1700 < error.retry_in_s <= 1800
+    assert rest == []  # no warning page: the stored resume still names page 3 of A
+
+
+@BOTH
 async def test_a_resume_naming_a_repository_the_config_no_longer_has_is_ignored(
     flavor: Flavor,
 ) -> None:
@@ -920,6 +945,10 @@ async def test_budget_stop_resumes_at_the_saved_next_link(
 
     fake.limited_from = None
     fake.seen.clear()
+    # The fetcher keeps the host closed for the 600 s (final review, finding 9); the next run
+    # comes after them, here with a fetcher of its own.
+    await fetcher.aclose()
+    fetcher = make_fetcher(fake)
     run = await intake.run_source(db, fetcher, settings, flavor.name, clock=lambda: NOW)
     assert fake.seen == [(A, 3, False)]  # page 3 of the same repository, nothing before it
     assert (run.outcome, run.items_new) == ("ok", 4)
