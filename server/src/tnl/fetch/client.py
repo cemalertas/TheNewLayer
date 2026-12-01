@@ -15,6 +15,7 @@ import argparse
 import asyncio
 import json
 import logging
+import math
 import re
 import sys
 import time
@@ -49,6 +50,7 @@ MIN_COOLDOWN_S = RETRY_WAITS_S[0]  # every 429 closes its host at least this lon
 EARLY_WAKE_S = 0.5  # a closed host opens this much before its deadline (timer resolution)
 DECODE_STEP = 64 * 1024  # decoded bytes produced per step, so a bomb is stopped near the cap
 _CAP_EXTENSION = "tnl_max_bytes"
+_ORIGIN_EXTENSION = "tnl_origin_host"  # the host a request was sent to before any redirect
 
 # Query parameters that carry secrets, matched in any URL or message text.
 _SECRET_PARAM = re.compile(
@@ -99,9 +101,11 @@ def retry_after_s(headers: Mapping[str, str], wall_now: float) -> float | None:
     if not value:
         return None
     try:
-        return max(0.0, float(value))
+        seconds = float(value)
     except ValueError:
         pass
+    else:  # "inf", "nan" or 1e400 say nothing usable: as if there were no header
+        return max(0.0, seconds) if math.isfinite(seconds) else None
     try:
         moment = parsedate_to_datetime(value)
     except (TypeError, ValueError):
@@ -209,10 +213,13 @@ class PoliteTransport(httpx.AsyncBaseTransport):
     It also adds the GitHub token to HTTPS requests for ``api.github.com`` on the default port
     and to nothing else (final review, finding 11), and closes a host's budget when GitHub says
     its quota is spent; the answer that says so is a :class:`BudgetExhaustedError` when it is a
-    403 or a 429 (finding 7). Every 429 closes its host for its ``Retry-After``, at least
-    ``MIN_COOLDOWN_S``, so that no other request of the host goes out meanwhile (finding 9); the
-    cooldown is checked before and again after the spacing wait. A budget that is out raises
-    :class:`BudgetExhaustedError`; it never sleeps through the hour.
+    403 or a 429 (finding 7), and defers by at least ``MIN_RATE_LIMIT_DEFER_S`` even when the
+    reset time has passed. Every 429 closes the host that answered, and the host first asked
+    when a redirect led there, for its ``Retry-After``, at least ``MIN_COOLDOWN_S``, so that no
+    other request of the host goes out meanwhile (finding 9); the cooldown is checked before and
+    again after the spacing wait. A delay that is not a finite number never closes a host for
+    good. A budget that is out raises :class:`BudgetExhaustedError`; it never sleeps through
+    the hour.
     """
 
     def __init__(
@@ -238,8 +245,13 @@ class PoliteTransport(httpx.AsyncBaseTransport):
         self._closed_until: dict[str, float] = {}  # host -> monotonic deadline
 
     def hold(self, host: str, seconds: float) -> None:
-        """Close ``host`` for ``seconds`` from now (a deadline already later is kept)."""
+        """Close ``host`` for ``seconds`` from now (a deadline already later is kept).
+
+        A delay that is not a finite number closes it for ``UNKNOWN_RESET_S``, never for good.
+        """
         host = host.lower()
+        if not math.isfinite(seconds):
+            seconds = UNKNOWN_RESET_S
         until = self._clock() + max(0.0, seconds)
         self._closed_until[host] = max(until, self._closed_until.get(host, until))
 
@@ -258,6 +270,8 @@ class PoliteTransport(httpx.AsyncBaseTransport):
         host = request.url.host.lower()
         url = str(request.url)
         policy = self._policies.get(host, HostPolicy())
+        # A redirect copies the extensions: the answer of the last hop knows the first host.
+        origin = request.extensions.setdefault(_ORIGIN_EXTENSION, host)
         self._check_closed(host, url)
         if policy.hourly_budget is not None:
             wait = self._budget.take(host, policy.hourly_budget)
@@ -282,15 +296,20 @@ class PoliteTransport(httpx.AsyncBaseTransport):
         status = response.status_code
         if status == 429:
             advised = retry_after_s(response.headers, self._wall_clock())
-            self.hold(host, max(advised or 0.0, MIN_COOLDOWN_S))
+            # The host that answered, and the one first asked when a redirect led here.
+            for closed in {host, str(origin).lower()}:
+                self.hold(closed, max(advised or 0.0, MIN_COOLDOWN_S))
         if host == GITHUB_HOST:
             spent = self._note_quota(host, response)
             if spent is not None and status in (403, 429):
                 await response.aclose()
+                # A reset already passed (clock skew) still defers by the positive minimum.
+                wait = max(spent, MIN_RATE_LIMIT_DEFER_S)
+                self.hold(host, wait)
                 raise BudgetExhaustedError(
                     f"HTTP {status}, {host} says its quota is spent",
                     url=url,
-                    retry_in_s=spent,
+                    retry_in_s=wait,
                     http_status=status,
                 )
         limit = request.extensions.get(_CAP_EXTENSION, self._max_bytes)
@@ -309,6 +328,8 @@ class PoliteTransport(httpx.AsyncBaseTransport):
         try:
             wait = max(0.0, float(response.headers["x-ratelimit-reset"]) - self._wall_clock())
         except (KeyError, ValueError):
+            wait = UNKNOWN_RESET_S
+        if not math.isfinite(wait):
             wait = UNKNOWN_RESET_S
         self.hold(host, wait)
         return wait
@@ -405,6 +426,7 @@ class _Answer:
     status: int
     headers: httpx.Headers
     body: bytes
+    host: str  # the host that answered, after any redirect
 
 
 class Fetcher:
@@ -475,7 +497,9 @@ class Fetcher:
         url = str(response.request.url)
         if response.status_code == 429:
             error = _rate_limited(429, self._retry_after(response.headers), url)
-            self._polite.hold(response.request.url.host, error.retry_in_s)
+            first = response.request.extensions.get(_ORIGIN_EXTENSION)
+            for host in {response.request.url.host, *([str(first)] if first else [])}:
+                self._polite.hold(host, error.retry_in_s)
             raise error
         raise _status_error(response.status_code, url)
 
@@ -571,7 +595,8 @@ class Fetcher:
                 raise _status_error(status, key)
             advised = self._retry_after(answer.headers)
             if advised is not None and advised > MAX_RETRY_AFTER_S:
-                self._polite.hold(target.host, advised)
+                for host in {target.host, answer.host}:
+                    self._polite.hold(host, advised)
                 raise BudgetExhaustedError(
                     f"HTTP {status}, the host asks for {advised:.0f} s",
                     url=key,
@@ -583,7 +608,8 @@ class Fetcher:
                     # Still rate limited after the retries: the whole host is, not one request,
                     # and every other request of the host waits as long (finding 9).
                     error = _rate_limited(429, advised, key, attempts=self._retries + 1)
-                    self._polite.hold(target.host, error.retry_in_s)
+                    for host in {target.host, answer.host}:  # first asked, and answered
+                        self._polite.hold(host, error.retry_in_s)
                     raise error
                 raise _status_error(status, key)
             wait = max(wait, advised or 0.0)
@@ -599,7 +625,7 @@ class Fetcher:
             body = b""
             if response.status_code == 200 and read_body:
                 body = await _read_capped(response, limit, key)
-            return _Answer(response.status_code, response.headers, body)
+            return _Answer(response.status_code, response.headers, body, response.request.url.host)
         finally:
             await response.aclose()
 

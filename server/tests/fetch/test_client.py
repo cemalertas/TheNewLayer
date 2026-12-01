@@ -4,6 +4,7 @@ import asyncio
 import gzip
 import json
 import logging
+import math
 import random
 import zlib
 from collections.abc import AsyncIterator, Callable
@@ -1090,3 +1091,66 @@ def test_httpcore_debug_lines_never_show_a_secret(caplog: pytest.LogCaptureFixtu
         logging.getLogger(name).debug("%s", "https://x.test/?access_token=SECRET2")
     assert "SECRET" not in caplog.text
     assert "key=***" in caplog.text
+
+
+# --- targeted round: the host that answered, non-finite delays, a passed reset -------------
+
+
+async def test_a_redirected_429_closes_the_host_that_answered_and_the_first_one(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    # Re-review, finding 9: the cooldown went to the first host only; the host that said 429
+    # reopened after two seconds.
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "example.test":
+            return httpx.Response(302, headers={"location": "https://mirror.test/data"})
+        return httpx.Response(429)
+
+    calls = Calls(fake, answer)
+    policies = {"example.test": HostPolicy(0.0), "mirror.test": HostPolicy(0.0)}
+    fetcher = make(calls, policies=policies, retries=0)
+    with pytest.raises(BudgetExhaustedError) as first:
+        await fetcher.get(URL)
+    assert first.value.retry_in_s == pytest.approx(900)
+    for url in ("https://mirror.test/other", "https://example.test/other"):
+        with pytest.raises(BudgetExhaustedError) as closed:
+            await fetcher.get(url)
+        assert closed.value.retry_in_s == pytest.approx(900)
+    assert len(calls.requests) == 2  # the redirect and the 429; nothing after
+
+    strict = make(Calls(fake, answer), policies=policies)
+    with pytest.raises(BudgetExhaustedError):
+        await strict.strict_client.get(URL)
+    with pytest.raises(BudgetExhaustedError) as by_strict:
+        await strict.get("https://mirror.test/other")
+    assert by_strict.value.retry_in_s == pytest.approx(900)
+
+
+@pytest.mark.parametrize("value", ["inf", "nan", "1e400"])
+async def test_a_non_finite_retry_after_never_closes_a_host_for_good(
+    fake: FakeTime, make: Callable[..., Fetcher], value: str
+) -> None:
+    calls = Calls(fake, httpx.Response(429, headers={"Retry-After": value}))
+    fetcher = make(calls, retries=0)
+    with pytest.raises(BudgetExhaustedError) as info:
+        await fetcher.get(URL)
+    assert math.isfinite(info.value.retry_in_s) and info.value.retry_in_s >= 30
+    fake.now += 3601
+    fake.wall += 3601
+    calls.answers = [httpx.Response(200, text="ok")]
+    assert (await fetcher.get(URL)).status == 200  # the host opened again
+
+
+async def test_a_github_quota_with_a_non_finite_or_passed_reset_keeps_a_finite_positive_wait(
+    fake: FakeTime, make: Callable[..., Fetcher]
+) -> None:
+    gh = "https://api.github.com/repos/a/b/issues"
+    for reset in ("inf", "nan", str(int(fake.wall - 50))):
+        spent = httpx.Response(
+            403, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": reset}
+        )
+        fetcher = make(Calls(fake, spent), policies={"api.github.com": HostPolicy(0.0)})
+        with pytest.raises(BudgetExhaustedError) as info:
+            await fetcher.get(gh)
+        wait = info.value.retry_in_s
+        assert math.isfinite(wait) and 30 <= wait <= 3600, (reset, wait)
