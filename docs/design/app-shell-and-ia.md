@@ -8,6 +8,27 @@ Nothing here is applied. It can be judged in three places:
 - a working spike, `spikes/working-screens/shell.html`, with the sidebar, the command palette, the detail panel, the density settings and all nine parts;
 - the candidate design system it is drawn from: `tokens.candidate.css` and `components.candidate.css` in the same folder.
 
+## The owner's decisions (2026-12-01)
+
+The owner approved the shell and the information architecture, and did not approve the visual identity ("cleaner now, but it remains somewhat plain"). The full text is in `working-screens-brief.md`. The eight decisions, and where each is now in the spike:
+
+| # | Decision | In the spike |
+|---|---|---|
+| 1 | Shell A, with the sidebar that closes completely and the focus state | As built |
+| 2 | The four groups; Trace stays in the navigation | As built |
+| 3 | Sans titles by default; serif as a display preference | The default is sans; "Display" offers serif |
+| 4 | A click opens the detail panel; the page on Enter and by an explicit action | Changed: a click always opens the panel; Enter, a double click and the panel's first action open the page |
+| 5 | Cyan, provisionally | Unchanged |
+| 6 | Comfortable by default, compact available | As built |
+| 7 | Sources that need attention first | As built ("Needs you" is the first group) |
+| 8 | The order of work | Accepted; nothing is integrated yet |
+
+Also asked for, and done in the spike: the decisions of Paper Review can be told apart (each has its own shape, word and key, and the chosen one is filled); the state of saving is always in the header ("All saved · 12:14", "Saving…", "1 decision not saved"); the count of decided papers counts only saved decisions; a failed save puts a red piece on the progress line, a sentence under the decision and a notice with "Try again" that stays until the save succeeds.
+
+Still open, by the owner's own words: the visual identity (three candidates are in `spikes/working-screens/README.md`), and the look of every page the owner has not judged. The checks asked for before integration are in `shell-verification.md`.
+
+Where the sections below describe a click that follows the panel's state, or a serif title as the default, the table above replaces them.
+
 ## What was wrong, in the owner's words, and the answer in one line each
 
 | Criticism | Answer |
@@ -67,7 +88,7 @@ Three columns: sidebar, view, detail panel. Only the view is always there.
 | Detail panel, 360 to 640 px | The second depth of the chosen row | Gone; the list takes the room | `]` or Space, Esc, the button; drag the edge or use the arrow keys on it |
 | Command palette | Over the page | | Ctrl K |
 
-A click on a row follows the panel's state: with the panel open it shows the row there; with the panel closed it opens the row's page. So the panel is the reader's standing choice, not something a click forces.
+A click on a row opens the detail panel on it (the owner's decision 4). Enter, a double click and the first action of the panel open the row's page. The panel closes with Esc.
 
 ### Three concepts were drawn
 
@@ -116,7 +137,7 @@ Two settings, kept apart (the research found the two are often confused).
 
 - **Graphite and one accent.** Near-black cool graphite, cool white, one cyan. The accent marks four things only: where you are, what is chosen, progress, and keyboard focus.
 - **The thread.** The one recurring shape is a thin line with a dot: the marker of the current part, the marker of the chosen row, the timeline of an item, the stages an item went through, the progress of a review. It is the product's idea (follow a thing through time) and it is never ornament.
-- **Three faces, one job each.** A grotesque sans for the interface and everything in a list. A modern display serif for the title of the one thing being read: in the panel, on a page, in the Edition. A mono face for an identifier, a time, a count and a key, never for a sentence. The serif appears nowhere else, is never larger than 34 px, and sits on cool graphite, not on paper. The spike can switch titles to the sans face, to compare.
+- **Faces with one job each.** A grotesque sans for the interface, for everything in a list, and (the owner's decision 3) for the title of the thing being read. A mono face for an identifier, a time, a count and a key, never for a sentence. A modern display serif is kept as a display preference for titles only: never larger than 34 px, on cool graphite, not on paper.
 - **No decoration.** No gradient, glow, texture, illustration or icon beyond three functional glyphs. Two shadows exist, under the palette and under a menu. The only motion is a panel or the sidebar opening (140 ms), and it is off under "reduce motion".
 - The ink motion of the landing and the Edition cover is unchanged and is not part of the shell.
 
@@ -173,7 +194,7 @@ Not verified:
 - A screen reader. The roles are in the markup (listbox, separator, dialog, combobox) but were not tested with one.
 - Whether saved views, the facet counts or seconds in event times can be delivered by the server.
 
-## What the owner needs to decide
+## What the owner was asked to decide (answered on 2026-12-01, see the top)
 
 1. **The shell**: concept A (a sidebar that folds away, with Focus as its closed state), or concept C (a top line of four spaces).
 2. **The four groups and their names**: Today, Discover, Library, Workshop. And whether Trace is a part in the sidebar or only a depth of an item, reached from a row and from the palette.

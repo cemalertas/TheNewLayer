@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-density="comfortable" data-titles="serif">
+<html lang="en" data-theme="dark" data-density="comfortable" data-titles="sans" data-identity="thread">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TheNewLayer: application shell (candidate)</title>
-<!-- The three faces come from Google Fonts for this spike only; the app would carry them as files. Without a network the page falls back to Segoe UI, Georgia and Cascadia Mono. -->
+<!-- The faces come from Google Fonts for this spike only; the app would carry them as files. Without a network, or with fonts=0 in the address, the page falls back to Segoe UI, Georgia and Cascadia Mono. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Geist:wght@300..600&family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&display=swap">
 <link rel="stylesheet" href="tokens.candidate.css">
 <link rel="stylesheet" href="components.candidate.css">
 <style>
@@ -21,7 +21,7 @@ html, body, #root { height: 100%; overflow: hidden; }
   <div class="tnl-app" id="app" data-nav="shown" data-panel="closed">
     <aside class="tnl-sidebar" id="sidebar" aria-label="Navigation">
       <div class="tnl-sidebar__inner">
-        <p class="tnl-wordmark">TheNewLayer<button class="tnl-iconbutton" type="button" data-act="nav" aria-label="Hide the sidebar" title="Hide the sidebar   ["></button></p>
+        <p class="tnl-wordmark"><span class="tnl-wordmark__name">The<span>New</span>Layer</span><button class="tnl-iconbutton" type="button" data-act="nav" aria-label="Hide the sidebar" title="Hide the sidebar   ["></button></p>
         <button class="tnl-searchtrigger" type="button" data-act="palette"><span>Search or jump to…</span><span class="tnl-kbd">Ctrl K</span></button>
         <nav id="nav" aria-label="Parts of the product"></nav>
         <p class="tnl-sidebar__foot"><span class="tnl-status">Live · 212 new today</span></p>
@@ -29,7 +29,7 @@ html, body, #root { height: 100%; overflow: hidden; }
     </aside>
     <main class="tnl-main" id="main"></main>
     <aside class="tnl-panel" id="panel" aria-label="Details">
-      <div class="tnl-splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Width of the detail panel" tabindex="0"></div>
+      <div class="tnl-splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Width of the detail panel" aria-valuemin="360" aria-valuemax="640" tabindex="0"></div>
       <div class="tnl-panel__inner" id="panel-inner"></div>
     </aside>
   </div>
@@ -58,6 +58,11 @@ const ICON = {
   nav: '<svg class="tnl-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg>',
   panel: '<svg class="tnl-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M10 3v10"/></svg>',
   close: '<svg class="tnl-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+  // The four decisions of Paper Review are told apart by shape, not by colour.
+  relevant: '<svg class="tnl-choice__mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="currentColor"/></svg>',
+  not: '<svg class="tnl-choice__mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M4.1 11.9l7.8-7.8"/></svg>',
+  uncertain: '<svg class="tnl-choice__mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 0 0 11z" fill="currentColor" stroke="none"/></svg>',
+  pick: '<svg class="tnl-choice__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l1.85 3.75 4.15.6-3 2.92.7 4.13L8 11.45 4.3 13.4l.7-4.13-3-2.92 4.15-.6z"/></svg>',
 };
 const kbd = (text, bare) => h("span", { class: bare ? "tnl-kbd tnl-kbd--bare" : "tnl-kbd" }, text);
 function spark(points) {
@@ -89,6 +94,7 @@ const item = (title, summary, source, age, kind, published, id, embedded = true,
 const LISTS = {
   inbox: {
     count: "10,412 items",
+    rail: true, // the groups are days, so the list is a thread through time
     filter: "Role: technology",
     facts: [
       { key: "source", label: "Source", w: "w3" },
@@ -148,9 +154,9 @@ const LISTS = {
     groups: [
       { label: "Needs you", count: "4", rows: [
         { title: "Papers with Code", summary: "HTTP 503, three runs in a row. The last success was two days ago.", danger: true, facts: { state: { tone: "danger", text: "failing" }, next: "next 12:20", total: "76 in all", day: "none in 24 h", age: "2 d ago" } },
-        { title: "Semantic Scholar", summary: "An API key is required. It has never run.", facts: { state: { tone: "warn", text: "needs key" }, next: "—", total: "0 in all", day: "0", age: "—" } },
-        { title: "USPTO applications", summary: "The terms forbid automated reading.", facts: { state: { tone: "danger", text: "blocked" }, next: "—", total: "0 in all", day: "0", age: "—" } },
-        { title: "SAM.gov opportunities", summary: "Access is granted on request.", facts: { state: { tone: "warn", text: "needs contact" }, next: "—", total: "0 in all", day: "0", age: "—" } },
+        { title: "Semantic Scholar", summary: "An API key is required. It has never run.", facts: { state: { tone: "warn", text: "needs key" }, next: "—", total: "0 in all", day: "—", age: "—" } },
+        { title: "USPTO applications", summary: "The terms forbid automated reading.", facts: { state: { tone: "danger", text: "blocked" }, next: "—", total: "0 in all", day: "—", age: "—" } },
+        { title: "SAM.gov opportunities", summary: "Access is granted on request.", facts: { state: { tone: "warn", text: "needs contact" }, next: "—", total: "0 in all", day: "—", age: "—" } },
       ] },
       { label: "Technology", count: "34", rows: [
         { title: "arXiv", summary: "212 new, 31 seen again, 4 pages.", facts: { state: "", next: "next 10:40", total: "8,214 in all", day: "1,902 in 24 h", age: "20 min ago" } },
@@ -255,8 +261,8 @@ const PAPERS = [
 ];
 
 // ---------- state ----------
-const state = { route: "inbox", sub: null, nav: "shown", reviewNav: null, panel: false, panelW: 440, density: "comfortable", theme: "dark", titles: "serif", hidden: {}, selected: 0, filter: null, palette: false, menu: false, paper: 0 };
-const PREFS = ["nav", "panelW", "density", "theme", "titles", "hidden"];
+const state = { route: "inbox", sub: null, nav: "shown", narrowNav: "hidden", reviewNav: null, panel: false, panelW: 440, density: "comfortable", theme: "dark", titles: "sans", identity: "thread", hidden: {}, selected: 0, filter: null, palette: false, menu: false, paper: 0, stress: false };
+const PREFS = ["nav", "panelW", "density", "theme", "titles", "identity", "hidden"];
 try { Object.assign(state, JSON.parse(localStorage.getItem("tnl-shell-spike") || "{}")); } catch { /* storage is optional */ }
 function save() { try { localStorage.setItem("tnl-shell-spike", JSON.stringify(Object.fromEntries(PREFS.map((k) => [k, state[k]])))); } catch { /* optional */ } }
 
@@ -266,10 +272,15 @@ function readHash() {
   state.route = part(route) ? route : "inbox";
   state.sub = sub || null;
   const q = new URLSearchParams(query || "");
-  if (q.has("nav")) state.nav = q.get("nav") === "0" ? "hidden" : "shown";
+  if (q.has("nav")) state.nav = state.narrowNav = q.get("nav") === "0" ? "hidden" : "shown";
+  else state.narrowNav = "hidden"; // on a narrow window the sidebar lies over the view, and going somewhere closes it
   if (q.has("panel")) state.panel = q.get("panel") === "1";
-  for (const key of ["density", "theme", "titles"]) if (q.has(key)) state[key] = q.get(key);
+  for (const key of ["density", "theme", "titles", "identity"]) if (q.has(key)) state[key] = q.get(key);
   if (q.has("show")) state.hidden[state.route] = (LISTS[state.route]?.facts || []).map((f) => f.key).filter((k) => !q.get("show").split(",").includes(k));
+  if (q.has("stress")) state.stress = q.get("stress") === "1";
+  if (q.get("fonts") === "0") document.querySelector('link[href*="fonts.googleapis.com/css2"]')?.remove();
+  if (q.has("fail")) review.failNext = q.get("fail") === "1";
+  if (q.get("motion") === "0") document.documentElement.style.setProperty("--tnl-motion", "0ms"); // for measuring: a page that draws no frames never finishes a transition
   state.palette = q.get("palette") === "1";
   state.menu = q.get("menu") === "1";
   state.selected = Number(q.get("sel") || 0);
@@ -277,10 +288,21 @@ function readHash() {
   if (state.route !== "review") state.reviewNav = null;
 }
 const go = (path) => { if (location.hash === "#" + path) { readHash(); render(); } else location.hash = "#" + path; };
-const navState = () => (state.route === "review" ? state.reviewNav || "hidden" : state.nav);
+const narrow = () => matchMedia("(max-width: 860px)").matches;
+const navState = () => (state.route === "review" ? state.reviewNav || "hidden" : narrow() ? state.narrowNav : state.nav);
 
 // ---------- rows ----------
-const rowsOf = (route) => (LISTS[route]?.groups || []).flatMap((g) => g.rows);
+// Rows of unusual length, shown with stress=1 in the address, to see what real content does to the layout.
+const STRESS = { label: "Stress test", count: "5", rows: [
+  item("A unified framework for the joint optimisation of quantisation, pruning, knowledge distillation and neural architecture search for transformer-based keyword-spotting and speaker-verification models deployed on heterogeneous ultra-low-power microcontrollers with less than 256 kilobytes of flash memory and 64 kilobytes of static RAM", "A summary that runs on and on to see where it is cut: the method combines four techniques that are usually applied one after another, evaluates them on nine boards from four vendors, reports energy per inference at three supply voltages and two temperatures, and compares against twenty-three published baselines of which eleven could be reproduced from their released code and twelve could not.", "Proceedings of the IEEE International Solid-State Circuits Conference", "14 mo", "preprint", "28 Nov", "doi 10.48550/arXiv.2611.03842-a-very-long-identifier-with-a-suffix-that-does-not-end", true, 22),
+  item("github.com/an-organisation-with-a-very-long-name/an-extremely-long-repository-name-with-many-words-and-no-spaces/releases/tag/v2026.11.30-rc.1+build.5129", "A title that is one unbroken address.", "GitHub", "3 h", "release", "30 Nov", "github an-organisation-with-a-very-long-name/an-extremely-long-repository-name-with-many-words-and-no-spaces"),
+  item("TinyML", "", "arXiv", "1 min", "preprint", "1 Dec", "arxiv 2612.00001"),
+  item("Über die Größenordnung der Stromaufnahme energieautarker Funksensorknoten im Dauerbetrieb: Messungen, Fehlerquellen und Grenzfälle", "Ein Titel mit Umlauten und langen zusammengesetzten Wörtern wie Energieversorgungsschaltungsentwurf.", "arXiv", "2 d", "preprint", "27 Nov", "arxiv 2611.03000"),
+  item("低功耗唤醒词检测：面向电池供电边缘设备的事件驱动神经前端与自适应量化方法研究", "A title in Chinese, to see the fallback face and the line breaking.", "arXiv", "2 d", "preprint", "26 Nov", "arxiv 2611.02999"),
+] };
+STRESS.rows[0].ids = Array.from({ length: 23 }, (_, i) => [["arxiv", "doi", "github", "hf_paper", "openreview", "pubmed", "url"][i % 7], i % 7 === 6 ? "https://example.org/a/very/long/path/that/keeps/going/and/going/without/a/break/" + "segment-".repeat(6) + i : "2611.0" + (3842 + i)]);
+const groupsOf = (route) => { const g = LISTS[route]?.groups || []; return state.stress && route === "inbox" ? [STRESS, ...g] : g; };
+const rowsOf = (route) => groupsOf(route).flatMap((g) => g.rows);
 function hiddenFacts(route) {
   if (!state.hidden[route]) state.hidden[route] = (LISTS[route]?.facts || []).filter((f) => f.off).map((f) => f.key);
   return state.hidden[route];
@@ -313,15 +335,11 @@ function listNode(route, groups) {
     kids.push(rows.map(({ row, index }) => rowNode(route, row, index)));
   }
   if (kids.length === 0) kids.push(h("li", { class: "tnl-prose tnl-prose--muted", role: "presentation" }, "Nothing here matches the filter."));
-  return h("ul", { class: "tnl-list", role: "listbox", "aria-label": part(route).name, "data-hide": hiddenFacts(route).includes("summary") ? "summary" : null }, kids);
+  return h("ul", { class: "tnl-list", role: "listbox", "aria-label": part(route).name, "data-rail": LISTS[route].rail ? "" : null, "data-hide": hiddenFacts(route).includes("summary") ? "summary" : null }, kids);
 }
-// A click previews when the panel is open and opens the page when it is closed: the panel is the reader's choice.
-function activate(route, index) {
-  state.selected = index;
-  const row = rowsOf(route)[index];
-  if (state.panel || !row.page) { state.panel = true; render(); } else go(row.page);
-}
-function open(route, index) { const row = rowsOf(route)[index]; if (row?.page) go(row.page); }
+// A click opens the detail panel on the row (the owner's decision of 2026-12-01). The whole page is on Enter, on a double click and on the panel's first action.
+function activate(route, index) { state.selected = index; state.panel = true; render(); $("row-" + index)?.focus(); }
+function open(route, index) { const row = rowsOf(route)[index]; if (row?.page) go(row.page); else activate(route, index); }
 
 // ---------- the detail panel: the second level of a thing ----------
 function disclosure(name, count, body, opts = {}) {
@@ -354,7 +372,7 @@ function panelContent() {
       h("h2", { class: "tnl-title" }, row.title),
       h("p", { class: "tnl-statusline" }, stages(row.embedded ? 2 : 1), row.embedded ? "Stored and embedded. Not screened yet." : "Stored. It has no vector yet."),
       h("p", { class: "tnl-prose" }, row.title === LONG ? ABSTRACT : row.summary),
-      disclosure("Identifiers", String(1 + row.more), kv(row.title === LONG ? IDS : [row.facts.id.split(" ")], "tnl-kv--mono")),
+      disclosure("Identifiers", String(row.ids ? row.ids.length : 1 + row.more), kv(row.ids || (row.title === LONG ? IDS : [row.facts.id.split(" ")]), "tnl-kv--mono")),
       disclosure("History", row.title === LONG ? "6 events" : "2 events", h("ol", { class: "tnl-timeline" }, (row.title === LONG ? EVENTS : EVENTS.slice(1, 2).concat([EVENTS[5]])).map(([t, s]) => h("li", {}, h("time", {}, t), h("span", {}, s)))))),
     h("div", { class: "tnl-panel__actions" },
       action("Open trace", "↵", { strong: true, run: () => go("trace/item") }), action("Open source", "O"), action("Record as missed", "M"))];
@@ -378,6 +396,7 @@ function header(extra = {}) {
     hiddenNav ? h("button", { class: "tnl-iconbutton", type: "button", style: "margin-left: calc(var(--tnl-space-unit) * -2)", "aria-label": "Show the sidebar", title: "Show the sidebar   [", html: ICON.nav, onclick: toggleNav }) : null,
     h("p", { class: "tnl-crumbs" }, crumbs.flatMap((c) => [typeof c === "string" ? h("span", {}, c) : h("a", { href: c.href }, c.name), h("span", { "aria-hidden": "true" }, "/")]), h("h1", {}, p.name)),
     extra.note ? h("span", { class: "tnl-header__note" }, extra.note) : null,
+    extra.note2 ? h("span", { class: "tnl-header__note" }, extra.note2) : null,
     p.built ? null : h("span", { class: "tnl-header__note tnl-header__note--faint", title: "This part is not built yet; the rows are invented to show how it would sit in the shell." }, "illustrative"),
     h("div", { class: "tnl-header__end" },
       hiddenNav ? h("button", { class: "tnl-searchtrigger", type: "button", onclick: () => togglePalette(true) }, h("span", {}, "Search or jump to…"), kbd("Ctrl K")) : null,
@@ -401,12 +420,12 @@ function body() {
     return h("div", { class: "tnl-view tnl-view--list" }, h("div", { class: "tnl-view__body" },
       list.filter && state.filter === null ? h("button", { class: "tnl-chip", type: "button", title: "Remove this filter" }, list.filter, h("span", { "aria-hidden": "true" }, "×")) : null,
       summaryNode(list.summary),
-      listNode(route, list.groups)));
+      listNode(route, groupsOf(route))));
   }
   if (route === "edition") {
     const pick = (r, n) => LISTS[r].groups.flatMap((g) => g.rows).slice(0, n);
     const section = (label, note, r, rows) => [h("h2", { class: "tnl-sectionlabel" }, label, h("span", {}, note)),
-      h("ul", { class: "tnl-list" }, rows.map((row) => h("li", { class: "tnl-row", onclick: () => go(r) }, h("span", { class: "tnl-row__title" }, row.title), h("span", { class: "tnl-row__facts" }, h("span", { class: "tnl-fact" }, part(r).name)), h("span", { class: "tnl-row__summary" }, row.summary))))];
+      h("ul", { class: "tnl-list" }, rows.map((row) => h("li", {}, h("a", { class: "tnl-row", href: "#" + r }, h("span", { class: "tnl-row__title" }, row.title), h("span", { class: "tnl-row__facts" }, h("span", { class: "tnl-fact" }, part(r).name)), h("span", { class: "tnl-row__summary" }, row.summary)))))];
     return h("div", { class: "tnl-view tnl-view--reading" }, h("div", { class: "tnl-view__body" },
       h("p", { class: "tnl-meta" }, "Tuesday 1 December 2026 · Edition 14"),
       h("h2", { class: "tnl-title tnl-title--page" }, "One match is ready for a first test, and a capability you watch crossed a line overnight."),
@@ -427,7 +446,7 @@ function body() {
         h("input", { class: "tnl-input tnl-input--large", type: "search", placeholder: "https://arxiv.org/abs/2611.04217", "aria-label": "Reference" }),
         h("button", { class: "tnl-button tnl-button--primary", type: "submit", style: "height: calc(var(--tnl-space-unit) * 12); padding: 0 calc(var(--tnl-space-unit) * 5)" }, "Look up")),
       h("h2", { class: "tnl-sectionlabel" }, "Recently traced"),
-      h("ul", { class: "tnl-list" }, rowsOf("inbox").slice(0, 3).map((row) => h("li", { class: "tnl-row", onclick: () => go("trace/item") }, h("span", { class: "tnl-row__title" }, row.title), h("span", { class: "tnl-row__facts" }, h("span", { class: "tnl-fact tnl-fact--mono" }, row.facts.age)), h("span", { class: "tnl-row__summary" }, row.embedded ? "Stored and embedded. Not screened yet." : "Stored. It has no vector yet."))))));
+      h("ul", { class: "tnl-list" }, rowsOf("inbox").slice(0, 3).map((row) => h("li", {}, h("a", { class: "tnl-row", href: "#trace/item" }, h("span", { class: "tnl-row__title" }, row.title), h("span", { class: "tnl-row__facts" }, h("span", { class: "tnl-fact tnl-fact--mono" }, row.facts.age)), h("span", { class: "tnl-row__summary" }, row.embedded ? "Stored and embedded. Not screened yet." : "Stored. It has no vector yet.")))))));
   }
   if (route === "trace") {
     const moreIds = h("div", { hidden: true }, kv(IDS.slice(3), "tnl-kv--mono tnl-kv--end"));
@@ -456,18 +475,42 @@ function body() {
   }
   // Paper Review
   const paper = PAPERS[state.paper];
-  const choice = (value, label, key, apart) => h("button", { class: "tnl-choice" + (apart ? " tnl-choice--apart" : ""), type: "button", "aria-pressed": String(apart ? paper.pick : paper.decision === value), onclick: () => decide(value) }, label, kbd(key));
+  const pressed = (value) => (value === "pick" ? paper.pick : paper.decision === value);
+  const choice = (value, label, key) => h("button", { class: "tnl-choice tnl-choice--" + value, type: "button", "aria-pressed": String(pressed(value)), onclick: () => decide(value) }, h("span", { html: ICON[value] }), label, kbd(key));
+  const mine = review.unsaved === paper.n;
+  const saved = mine && review.save === "failed" ? h("span", { class: "tnl-status tnl-status--danger" }, "This decision is not saved")
+    : mine ? h("span", { class: "tnl-status tnl-status--info" }, "Saving…")
+    : paper.decision ? h("span", { class: "tnl-status" }, "Saved") : h("span", { class: "tnl-status tnl-status--neutral" }, "Not decided yet");
   return h("div", { class: "tnl-view tnl-view--reading" }, h("div", { class: "tnl-view__body" },
-    h("p", { class: "tnl-meta" }, `Paper ${paper.n} · ${paper.date} · ${paper.field}`, h("a", { class: "tnl-link is-end", href: "#review" }, "Open on arXiv ↗")),
+    h("p", { class: "tnl-meta" }, `Paper ${paper.n} of 60 · ${paper.date} · ${paper.field}`, h("a", { class: "tnl-link is-end", href: "#review" }, "Open on arXiv ↗")),
     h("h2", { class: "tnl-title tnl-title--page" }, paper.title),
     h("p", { class: "tnl-prose tnl-prose--reading" }, paper.abstract),
-    h("div", { class: "tnl-choices", role: "group", "aria-label": "Decision" }, choice("relevant", "Relevant", "1"), choice("not", "Not relevant", "2"), choice("uncertain", "Uncertain", "3"), choice("pick", "Top pick", "S", true)),
+    h("div", { class: "tnl-choices", role: "group", "aria-label": "Decision" }, choice("relevant", "Relevant", "1"), choice("not", "Not relevant", "2"), choice("uncertain", "Uncertain", "3"), choice("pick", "Top pick", "S")),
+    h("p", { class: "tnl-choices__state", "aria-live": "polite" }, saved),
     disclosure("Three separate questions", h("span", {}, kbd("T"), " ", kbd("P"), " ", kbd("I")), kv([["Technical advance", "not answered"], ["Product potential", "not answered"], ["Personal interest", "not answered"]]), { hint: "optional" }),
     disclosure("Why not", "", h("p", { class: "tnl-prose tnl-prose--muted" }, "Incremental · survey · no evidence · not a technology · outside my field"), { hint: "optional" }),
     disclosure("Note", kbd("N"), h("input", { class: "tnl-input", type: "text", placeholder: "Anything you want to remember about this paper", "aria-label": "Note" })),
-    h("div", { class: "tnl-pager" }, action("← Back", "K", { run: () => step(-1) }), action("Next", "J", { run: () => step(1) }), action("Next undecided", "U", { run: () => step(1) }))));
+    h("div", { class: "tnl-pager" }, action("← Back", "K", { run: () => step(-1) }), action("Next", "J", { run: () => step(1) }), action(`Next undecided · ${60 - decidedCount()} left`, "U", { run: () => step(1) }))));
 }
-function decide(value) { const p = PAPERS[state.paper]; if (value === "pick") p.pick = !p.pick; else p.decision = value; renderBody(); }
+
+// ---------- Paper Review: what is decided, and whether it is saved ----------
+// The spike has no server. A decision is "saved" after 600 ms, unless the next save was told to fail.
+const review = { save: "saved", savedAt: "12:14", unsaved: null, failNext: false };
+const decidedCount = () => 11 + PAPERS.filter((x) => x.decision).length - (review.unsaved !== null && PAPERS.find((x) => x.n === review.unsaved)?.decision ? 1 : 0);
+function saveNote() {
+  if (review.save === "saving") return h("span", { class: "tnl-status tnl-status--info", role: "status" }, "Saving…");
+  if (review.save === "failed") return h("span", { class: "tnl-status tnl-status--danger", role: "alert" }, "1 decision not saved");
+  return h("span", { class: "tnl-status", role: "status" }, "All saved · " + review.savedAt);
+}
+function persist(n) {
+  review.save = "saving"; review.unsaved = n; render();
+  setTimeout(() => {
+    if (review.failNext) { review.failNext = false; review.save = "failed"; }
+    else { review.save = "saved"; review.unsaved = null; review.savedAt = new Date().toTimeString().slice(0, 5); }
+    render();
+  }, 600);
+}
+function decide(value) { const p = PAPERS[state.paper]; if (value === "pick") p.pick = !p.pick; else p.decision = value; persist(p.n); }
 function step(by) { state.paper = (state.paper + by + PAPERS.length) % PAPERS.length; renderBody(); }
 
 // ---------- display options ----------
@@ -480,8 +523,10 @@ function menu() {
   return h("div", { class: "tnl-menu", role: "dialog", "aria-label": "Display options", onclick: (e) => e.stopPropagation() },
     p.kind === "list" ? [h("p", { class: "tnl-menu__label" }, "Density"), seg("density", [["comfortable", "Comfortable"], ["compact", "Compact"]]),
       h("p", { class: "tnl-menu__label" }, "Show in each row"), check("summary", "Summary sentence"), list.facts.map((f) => check(f.key, f.label, f.tech))] : null,
-    h("p", { class: "tnl-menu__label" }, "Titles"), seg("titles", [["serif", "Serif"], ["sans", "Sans"]]),
-    h("p", { class: "tnl-menu__label" }, "Theme"), seg("theme", [["dark", "Dark"], ["light", "Light"]]));
+    h("p", { class: "tnl-menu__label" }, "Titles"), seg("titles", [["sans", "Sans"], ["serif", "Serif"]]),
+    h("p", { class: "tnl-menu__label" }, "Theme"), seg("theme", [["dark", "Dark"], ["light", "Light"]]),
+    h("p", { class: "tnl-menu__label" }, "Identity (candidates, spike only)"), seg("identity", [["plain", "Plain"], ["thread", "Thread"], ["ink", "Ink"], ["scale", "Scale"]]),
+    state.route === "review" ? [h("p", { class: "tnl-menu__label" }, "Spike only"), h("label", { class: "tnl-menu__check" }, h("input", { type: "checkbox", checked: review.failNext, onchange: (e) => { review.failNext = e.target.checked; } }), "Make the next save fail")] : null);
 }
 
 // ---------- the command palette ----------
@@ -498,7 +543,9 @@ function paletteItems() {
     { group: "Actions", label: state.density === "compact" ? "Density: comfortable" : "Density: compact", run: () => { state.density = state.density === "compact" ? "comfortable" : "compact"; save(); render(); } },
     { group: "Actions", label: state.theme === "dark" ? "Theme: light" : "Theme: dark", run: () => { state.theme = state.theme === "dark" ? "light" : "dark"; save(); render(); } },
     { group: "Actions", label: state.titles === "serif" ? "Titles: sans" : "Titles: serif", run: () => { state.titles = state.titles === "serif" ? "sans" : "serif"; save(); render(); } },
-    { group: "Actions", label: "Record a missed discovery", key: "M", run: () => go("trace") });
+    { group: "Actions", label: "Record a missed discovery", key: "M", run: () => go("trace") },
+    { group: "Spike only", label: "Next identity candidate (now: " + state.identity + ")", run: () => { const all = ["plain", "thread", "ink", "scale"]; state.identity = all[(all.indexOf(state.identity) + 1) % all.length]; save(); render(); } },
+    { group: "Spike only", label: "Make the next save in Paper Review fail", run: () => { review.failNext = true; } });
   return q ? items.filter((i) => i.group === "Trace" || (i.label + " " + (i.hint || "")).toLowerCase().includes(q)) : items.filter((i) => !i.item);
 }
 function palette() {
@@ -531,15 +578,37 @@ function refreshPalette() {
   $("palette-" + paletteIndex)?.scrollIntoView({ block: "nearest" });
 }
 function runPalette(i) { const it = paletteItems()[i]; if (!it) return; togglePalette(false); it.run(); }
-function togglePalette(on) { state.palette = on ?? !state.palette; paletteQuery = ""; paletteIndex = 0; render(); if (state.palette) $("palette-input").focus(); }
-function toggleNav() { const next = navState() === "hidden" ? "shown" : "hidden"; if (state.route === "review") state.reviewNav = next; else { state.nav = next; save(); } render(); }
+// The spike redraws whole regions, so the element that had focus is replaced by a new one. These two
+// find its successor by id, or by tag and name. (React keeps the element; production needs neither.)
+function focusKey(el) {
+  if (!el || el === document.body) return null;
+  return { id: el.id || null, tag: el.tagName, name: el.getAttribute("aria-label") || el.textContent.trim().slice(0, 40) };
+}
+function refocus(key) {
+  if (!key) return;
+  const el = key.id ? $(key.id) : [...document.querySelectorAll(key.tag)].find((e) => !e.closest("[inert]") && (e.getAttribute("aria-label") || e.textContent.trim().slice(0, 40)) === key.name);
+  el?.focus();
+}
+let focusBefore = null;
+function togglePalette(on) {
+  const next = on ?? !state.palette;
+  if (next && !state.palette) focusBefore = focusKey(document.activeElement);
+  state.palette = next; paletteQuery = ""; paletteIndex = 0; render();
+  if (state.palette) $("palette-input").focus(); else refocus(focusBefore);
+}
+function toggleNav() {
+  const next = navState() === "hidden" ? "shown" : "hidden";
+  if (state.route === "review") state.reviewNav = next; else if (narrow()) state.narrowNav = next; else { state.nav = next; save(); }
+  render();
+}
 function togglePanel() { state.panel = !state.panel; render(); }
 
 // ---------- render ----------
 function renderBody() { const old = document.querySelector("#main .tnl-view"); const fresh = body(); if (old) old.replaceWith(fresh); else $("main").append(fresh); }
 function render() {
+  const hadFocus = focusKey(document.activeElement);
   const root = document.documentElement;
-  root.dataset.theme = state.theme; root.dataset.density = state.density; root.dataset.titles = state.titles;
+  root.dataset.theme = state.theme; root.dataset.density = state.density; root.dataset.titles = state.titles; root.dataset.identity = state.identity;
   const app = $("app"), p = part(state.route);
   app.dataset.nav = navState();
   const panelOpen = state.panel && (p.kind === "list" || p.kind === "reading" || p.kind === "review") && !(state.route === "trace");
@@ -560,12 +629,26 @@ function render() {
   const extra = {};
   if (p.kind === "list") extra.note = LISTS[state.route].count;
   if (state.route === "trace" && state.sub) { extra.crumbs = [{ name: "Inbox", href: "#inbox" }]; extra.actions = [action("Record as missed", "M"), action("Open source ↗", "O")]; }
-  if (state.route === "review") { extra.note = `${PAPERS.filter((x) => x.decision).length + 11} of 60 decided`; extra.actions = [h("button", { class: "tnl-button", type: "button", disabled: true }, "Submit and lock")]; }
-  $("main").replaceChildren(...[header(extra), state.route === "review" ? h("div", { class: "tnl-progress", role: "progressbar", "aria-label": "Papers decided", "aria-valuemin": "0", "aria-valuemax": "60", "aria-valuenow": "12" }, h("i", { style: "width: 20%" })) : null, body(), state.menu ? menu() : null].filter(Boolean));
+  let reviewBars = [];
+  if (state.route === "review") {
+    const done = decidedCount(), failed = review.save === "failed";
+    extra.note = `${done} of 60 decided`;
+    extra.note2 = saveNote();
+    extra.actions = [h("button", { class: "tnl-button", type: "button", disabled: true, title: "Available when all 60 are decided and saved" }, "Submit and lock")];
+    reviewBars = [
+      h("div", { class: "tnl-progress", role: "progressbar", "aria-label": "Papers decided and saved", "aria-valuemin": "0", "aria-valuemax": "60", "aria-valuenow": String(done) },
+        h("i", { style: `width: ${done / 60 * 100}%` }), failed ? h("i", { class: "is-failed", style: `width: ${1 / 60 * 100}%` }) : null),
+      failed ? h("div", { class: "tnl-alert", role: "alert" },
+        h("p", {}, h("strong", {}, `The decision for paper ${review.unsaved} was not saved.`), " It is kept on this page. Do not close the page before it is saved."),
+        h("button", { class: "tnl-button tnl-button--outline", type: "button", onclick: () => persist(review.unsaved) }, "Try again")) : null,
+    ];
+  }
+  $("main").replaceChildren(...[header(extra), ...reviewBars, body(), state.menu ? menu() : null].filter(Boolean));
   $("panel-inner").replaceChildren(...(panelOpen ? panelContent().filter(Boolean) : []));
   $("splitter").setAttribute("aria-valuenow", String(state.panelW));
   $("overlay").replaceChildren(...(state.palette ? [palette()] : []));
   document.title = `${p.name} · TheNewLayer shell (candidate)`;
+  if (document.activeElement === document.body) refocus(hadFocus);
 }
 
 // ---------- the splitter: drag, or the arrow keys ----------

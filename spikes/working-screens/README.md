@@ -1,14 +1,63 @@
 # Working screens and application shell
 
-The design pass for the product's interface (Task 26 of the step 1 plan, Track D). Three rounds so far; the newest is first. Nothing here is applied, and nothing under `web/` was changed.
+The design pass for the product's interface (Task 26 of the step 1 plan, Track D). Four rounds so far; the newest is first. Nothing here is applied, and nothing under `web/` was changed.
 
 | Round | What | Where |
 |---|---|---|
-| **Three** (2026-12-01) | The application shell and information architecture of all nine parts, a design system, five reference images and a working spike | [`shell.html`](shell.html), [`tokens.candidate.css`](tokens.candidate.css), [`components.candidate.css`](components.candidate.css), `ref/R3-*`, [`docs/design/app-shell-and-ia.md`](../../docs/design/app-shell-and-ia.md), [`docs/design/product-research.md`](../../docs/design/product-research.md) |
+| **Four** (2026-12-01) | The owner's decisions carried out in the spike, Paper Review reworked, the checks asked for before integration, and three candidates for a more distinctive identity | [`shell.html`](shell.html), `ref/R4-*`, [`docs/design/shell-verification.md`](../../docs/design/shell-verification.md) |
+| Three (2026-12-01) | The application shell and information architecture of all nine parts, a design system, five reference images and a working spike. **The shell and the architecture are approved; the identity is not** | [`shell.html`](shell.html), [`tokens.candidate.css`](tokens.candidate.css), [`components.candidate.css`](components.candidate.css), `ref/R3-*`, [`docs/design/app-shell-and-ia.md`](../../docs/design/app-shell-and-ia.md), [`docs/design/product-research.md`](../../docs/design/product-research.md) |
 | Two (2026-12-01) | One direction for the Inbox, Trace and Sources as dense tables. Superseded by round three; kept as the dense end of the density range | [`round2/`](round2/), `ref/R2-*` |
 | One (2026-11-30) | Three layouts for the Inbox and the Trace | `ref/A*`, `ref/B*`, `ref/C*` |
 
 [`index.html`](index.html) shows the reference images of all rounds side by side. The owner's requirements are in [`docs/design/working-screens-brief.md`](../../docs/design/working-screens-brief.md).
+
+## Round four (2026-12-01): decisions, checks, and the identity
+
+The owner approved the shell and the information architecture and gave eight decisions (quoted in full in the brief, tabled at the top of [`app-shell-and-ia.md`](../../docs/design/app-shell-and-ia.md)). The approval does not cover the visual identity: "cleaner now, but it remains somewhat plain". No approved layout or interaction was changed in this round.
+
+### What changed in the spike
+
+- **Titles are sans by default**; serif is a preference under "Display".
+- **A click on a row opens the detail panel.** Enter, a double click and the panel's first action open the page.
+- **Paper Review.** The four decisions are outlined buttons, each with its own shape (a solid dot, a struck ring, a half dot, a star), its word and its key; the chosen one is filled. The header always says where the work stands ("13 of 60 decided") and whether it is saved ("All saved · 12:25", "Saving…", "1 decision not saved"). Only saved decisions count. A failed save shows in four places: red in the header, a red piece on the progress line, a sentence under the decision, and a notice with "Try again" that stays until the save succeeds. To see it: in Paper Review open "Display", tick "Make the next save fail", then decide.
+- **Narrower windows.** Under 1180 px the panel lies over the view; under 860 px the sidebar does too and a row's facts move under its text.
+- **Contrast.** The third text level failed 4.5 to 1 on raised rows; its token was raised in every palette.
+
+### Three candidates for the identity
+
+The same shell, components, content and interaction in all of them. Each is a set of token values and at most a dozen rules, so the choice does not hold up the integration of the shell. They can be compared live: "Display", then "Identity", or `Ctrl K` and "Next identity candidate". The images were made with Codex's image tool, one per task, each looked at and recorded as a reference.
+
+| Candidate | The idea | What it changes | Image | Weakest point |
+|---|---|---|---|---|
+| **Thread** (the spike opens with it) | The product follows things through time, so its one shape, a line with dots, also runs down a list that is ordered by time: day labels are nodes, rows hang from it, the chosen row's dot is the accent. A grotesque with ink traps (Bricolage Grotesque) is the display face: the wordmark, the name of a view, a title. | A rail in the Inbox; a dot for the current part; a new display face | `R4-1-identity-thread` | The rail only makes sense where a list is ordered by time, so Sources and Radar do not have it; the display face is the most opinionated choice of the three. |
+| **Ink** | The ink identity as colour and tone only: blue-black surfaces and a soft white in place of neutral grey, and no rules at all; a region, a closed line and the chosen row are steps of tone. | Colours in both themes; closed lines become bands; larger day labels | `R4-2-identity-ink` | The quietest change; at a glance it is close to the baseline. |
+| **Scale** | The identity is typographic: a large, light view name and title against medium-weight row titles (Geist), and a wordmark with "New" set back. | Sizes and weights; a taller header | `R4-3-identity-scale` | The header costs 28 px of height; light type at 34 px needs the web font (without it the fallback has no light weight). |
+| Plain | The approved baseline of round three | Nothing | `R3-1`, `R3-2` | Judged "somewhat plain". |
+
+They are not exclusive: Thread is a shape, Ink is a palette and Scale is a type treatment, so two can be combined. The spike opens with Thread because it is the one that says something about the product and not only about taste; that is a proposal, not a decision. None of this says anything about the pages the owner has not judged.
+
+How each spike screen compares with its reference image: the Inbox with the panel matches `R4-1` to `R4-3` in layout and content; the rail, the tone and the sizes are as drawn. Paper Review keeps the composition of `R3-5` (focus header, progress line, one centred column, title, abstract, decisions, three closed lines, a line of navigation) and differs where the owner asked: sans title, decisions that can be told apart, the state of saving.
+
+### The checks asked for before integration
+
+All seven were run on the spike; the results, with what failed and was fixed, are in [`docs/design/shell-verification.md`](../../docs/design/shell-verification.md). In short:
+
+| Check | Result on the spike |
+|---|---|
+| Accessibility | Contrast failed for the third text level and was fixed (17 states, no failure after). Names, headings, Tab order and closed regions pass. Focus was lost when the spike redrew a region; fixed. **No screen reader was used.** |
+| Fallback fonts | With the web fonts removed nothing overflows or is cut, except a 143-character title after two lines in the list. |
+| Smaller windows | 1280, 1024 and 768 px wide: no overflow in eight states each. 390 px: the bodies fit, the header needed a rule; this is not a phone layout. |
+| Panel resizing | Drag and arrow keys; stops at 360 and 640 px; the width survives a reload. |
+| Keyboard | Every key listed in the proposal was pressed and did its job. |
+| Saved preferences | Density, theme, title face, identity, the facts shown and the panel width survive a reload. |
+| Long content | A 300-character title, an unbroken 153-character address, 23 identifiers, a 69-character source name, German and Chinese titles: no overflow. "14 months" was cut; ages now use short units. |
+
+These settle the design. They have to be run again on the production components; the list of what could not be checked on a spike is at the end of the verification document.
+
+### What is needed from the owner
+
+1. **The identity**: Thread, Ink, Scale, a combination, or none of them.
+2. **When integration may start.** It touches `web/`, which the live run's server was built from, and later the labelling page. The proposal is to begin with files only (tokens and shell) and not to build or restart anything until the run ends; see the last section of the verification document.
 
 ## Round three (2026-12-01): the shell and the architecture
 
@@ -25,9 +74,9 @@ The owner reviewed the Inbox and Trace images and redirected the pass: the conce
 
 ### Open the spike
 
-`shell.html`, in a browser. The sidebar switches parts. Try: `Ctrl K`; `[` and `]`; `J`, `K`, `Space` and `Enter` in a list; `/` to filter; "Display" for density, the facts of a row, serif or sans titles and the theme; drag the left edge of the panel. In Paper Review: `1`, `2`, `3`, `S`, `J`, `K`, `?`.
+`shell.html`, in a browser. The sidebar switches parts. Try: `Ctrl K`; `[` and `]`; a click on a row; `J`, `K`, `Space` and `Enter` in a list; `/` to filter; "Display" for density, the facts of a row, sans or serif titles, the theme and the identity candidate; drag the left edge of the panel. In Paper Review: `1`, `2`, `3`, `S`, `J`, `K`, `U`, `?`.
 
-A state can be opened directly: `shell.html#inbox?panel=1&nav=0`, `#inbox?density=compact&show=source,age,id,state,published`, `#inbox?palette=1`, `#trace/item`, `#review`, `#sources`, `#edition?theme=light`, `#radar?panel=1&titles=sans`.
+A state can be opened directly (add `identity=plain`, `thread`, `ink` or `scale`; `stress=1` for rows of unusual length; `fonts=0` for the fallback faces): `shell.html#inbox?panel=1&nav=0`, `#inbox?density=compact&show=source,age,id,state,published`, `#inbox?palette=1`, `#trace/item`, `#review`, `#sources`, `#edition?theme=light`, `#radar?panel=1&titles=sans`.
 
 Edition, Radar, Opportunities, Matches and Discovery Lab are not built; their rows are invented to show how they sit in the shell, and the spike marks them "illustrative".
 
@@ -215,4 +264,5 @@ All six were made with Codex's image tool on 2026-11-30, one image per task, and
 ## Owner's verdict
 
 - **2026-12-01, on the Inbox and Trace images:** an improvement, but still internal engineering tools and not a premium product. Keep the Trace timeline. Design the shell and the information architecture of the whole product instead of single screens. The full text is in the brief; round three answers it.
-- **On round three:** not given yet.
+- **2026-12-01, on round three:** the shell and the information architecture are approved, with eight decisions (Shell A; the four groups with Trace in the navigation; sans titles by default; a click opens the panel; cyan provisionally; comfortable by default; sources that need attention first; the order of work accepted). The visual identity is not approved: "cleaner now, but it remains somewhat plain". Paper Review is to make its actions distinguishable and the state of saving always clear. Seven checks are required before integration. The full text is in the brief.
+- **On round four (the identity candidates):** not given yet.

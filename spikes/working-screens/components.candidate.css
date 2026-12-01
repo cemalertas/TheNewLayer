@@ -70,6 +70,7 @@
   height: var(--tnl-control-height);
   margin: 0 0 calc(var(--u) * 3);
   padding: 0 calc(var(--u) * 2);
+  font-family: var(--tnl-font-display);
   font-size: var(--tnl-text-md);
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -216,9 +217,10 @@
 .tnl-crumbs h1 {
   margin: 0;
   color: var(--tnl-text);
+  font-family: var(--tnl-font-display);
   font-size: var(--tnl-text-lg);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: var(--tnl-display-weight);
+  letter-spacing: var(--tnl-display-tracking);
 }
 .tnl-header__note {
   color: var(--tnl-text-muted);
@@ -405,10 +407,16 @@
   border-radius: var(--tnl-focus-width);
   background: var(--tnl-accent);
 }
+a.tnl-row {
+  color: inherit;
+  text-decoration: none;
+}
 .tnl-row__title {
   display: -webkit-box;
   overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: var(--tnl-list-title);
+  font-weight: var(--tnl-list-title-weight);
   line-height: var(--tnl-line-height-tight);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--tnl-list-lines);
@@ -451,7 +459,7 @@
 }
 /* The widths a fact may have, so that facts line up down a list. */
 .tnl-fact--w1 {
-  width: calc(var(--u) * 9);
+  width: calc(var(--u) * 11); /* an age in short units: "14 mo" */
 }
 .tnl-fact--w2 {
   width: calc(var(--u) * 20);
@@ -980,53 +988,100 @@
 
 /* ---------- Review: one thing at a time, decided with the keyboard ---------- */
 .tnl-progress {
+  display: flex;
   flex: none;
   height: var(--tnl-focus-width);
   margin: 0 var(--tnl-page-margin);
-  background: var(--tnl-border-subtle);
+  background: var(--tnl-border);
 }
 .tnl-progress i {
   display: block;
   height: 100%;
-  border-radius: var(--tnl-focus-width);
   background: var(--tnl-accent);
 }
-.tnl-choices {
+/* A decision that could not be saved is not counted as done: it is a red piece after the line. */
+.tnl-progress i.is-failed {
+  min-width: calc(var(--u) * 3);
+  background: var(--tnl-danger);
+}
+/* Alert: something failed and needs the reader. It stays until it is resolved. */
+.tnl-alert {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
+  align-items: center;
+  gap: calc(var(--u) * 4);
+  margin: calc(var(--u) * 4) var(--tnl-page-margin) 0;
+  padding: calc(var(--u) * 2.5) calc(var(--u) * 3) calc(var(--u) * 2.5) calc(var(--u) * 4);
+  border-left: var(--tnl-focus-width) solid var(--tnl-danger);
+  border-radius: 0 var(--tnl-radius-md) var(--tnl-radius-md) 0;
+  background: var(--tnl-surface);
+  font-size: var(--tnl-text-base);
+}
+.tnl-alert p {
+  flex: 1;
+  margin: 0;
+}
+.tnl-alert strong {
+  color: var(--tnl-danger);
+  font-weight: 600;
+}
+/* Choices: the decisions of a review. Each has its own mark (a shape, so it does not depend on
+   colour), its word and its key; the chosen one is filled. */
+.tnl-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   gap: calc(var(--u) * 2);
-  margin: calc(var(--u) * 10) calc(var(--u) * -2.5) calc(var(--u) * 6);
+  margin: calc(var(--u) * 9) 0 0;
 }
 .tnl-choice {
   display: inline-flex;
   align-items: center;
   gap: calc(var(--u) * 2.5);
-  height: calc(var(--u) * 10);
-  padding: 0 calc(var(--u) * 2.5);
-  border: 0;
+  height: calc(var(--u) * 11);
+  padding: 0 calc(var(--u) * 3.5);
+  border: 1px solid var(--tnl-border);
   border-radius: var(--tnl-radius-md);
   background: transparent;
   color: var(--tnl-text-muted);
-  font-size: var(--tnl-text-reading);
+  font-size: var(--tnl-text-md);
+  white-space: nowrap;
   cursor: default;
 }
+.tnl-choice > span:first-child {
+  display: inline-flex;
+}
+.tnl-choice .tnl-kbd {
+  margin-left: auto;
+}
 .tnl-choice:hover {
-  background: var(--tnl-surface);
+  border-color: var(--tnl-text-muted);
   color: var(--tnl-text);
 }
 .tnl-choice[aria-pressed="true"] {
+  border-color: var(--tnl-text);
+  background: var(--tnl-surface-raised);
   color: var(--tnl-text);
-  font-weight: 500;
+  font-weight: 600;
 }
-.tnl-choice[aria-pressed="true"]::before {
-  content: "";
-  width: calc(var(--u) * 2);
-  height: calc(var(--u) * 2);
-  border-radius: 50%;
-  background: var(--tnl-text);
+.tnl-choice--pick {
+  margin-left: calc(var(--u) * 4);
 }
-.tnl-choice--apart {
-  margin-left: auto;
+.tnl-choice__mark {
+  width: calc(var(--u) * 4);
+  height: calc(var(--u) * 4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.tnl-choice--pick[aria-pressed="true"] .tnl-choice__mark path {
+  fill: currentColor;
+}
+.tnl-choices__state {
+  min-height: calc(var(--u) * 5);
+  margin: calc(var(--u) * 3) 0 calc(var(--u) * 6);
+  color: var(--tnl-text-muted);
+  font-size: var(--tnl-text-sm);
 }
 .tnl-pager {
   display: flex;
@@ -1068,4 +1123,228 @@
   color: var(--tnl-text-faint);
   font-size: var(--tnl-text-xs);
   font-weight: 400;
+}
+
+/* ---------- Narrower windows ----------
+   Under 1180 px the detail panel lies over the view instead of beside it; under 860 px the
+   sidebar does the same and a row's facts move under its text. The phone layout is step 6. */
+@media (max-width: 1180px) {
+  .tnl-app {
+    grid-template-columns: var(--nav-w) minmax(0, 1fr);
+  }
+  .tnl-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 12;
+    width: min(var(--panel-w), calc(100vw - var(--u) * 12));
+    box-shadow: var(--tnl-shadow-overlay);
+  }
+  .tnl-app[data-panel="closed"] .tnl-panel {
+    visibility: hidden;
+  }
+  .tnl-panel__inner {
+    width: 100%;
+    min-width: 0;
+  }
+  .tnl-view--page .tnl-view__body {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: calc(var(--u) * 10);
+  }
+}
+@media (max-width: 860px) {
+  .tnl {
+    --tnl-page-margin: 20px;
+  }
+  .tnl-app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tnl-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 13;
+    width: var(--nav-w);
+    box-shadow: var(--tnl-shadow-overlay);
+  }
+  .tnl-app[data-nav="hidden"] .tnl-sidebar {
+    visibility: hidden;
+  }
+  .tnl-header .tnl-searchtrigger span:first-child,
+  .tnl-header__note {
+    display: none;
+  }
+  .tnl-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tnl-row__facts {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: var(--u);
+  }
+  .tnl-fact {
+    width: auto;
+    text-align: left;
+  }
+  .tnl-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tnl-choice--pick {
+    margin-left: 0;
+  }
+  .tnl-summary__grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: calc(var(--u) * 6);
+  }
+  .tnl-alert {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 560px) {
+  /* Not a phone layout (that is step 6): only what keeps the header from running over itself. */
+  .tnl-crumbs > span,
+  .tnl-crumbs > a,
+  .tnl-header__end .tnl-button[disabled],
+  .tnl-header__end .tnl-kbd {
+    display: none;
+  }
+}
+
+/* ---------- Identity candidates (round four) ----------
+   The shell and every component above are the same in all four. A candidate changes tokens (in
+   tokens.candidate.css) and the few rules below. "plain" is the approved baseline: no rules. */
+
+/* ----- thread ----- */
+[data-identity="thread"] .tnl-wordmark::before {
+  width: calc(var(--u) * 2);
+  height: calc(var(--u) * 5);
+  border-radius: 0;
+  background:
+    radial-gradient(circle at 50% calc(var(--u) * 1), var(--tnl-text) 0 calc(var(--u) * 0.9), transparent var(--u)),
+    linear-gradient(var(--tnl-text), var(--tnl-text)) 50% 0 / 1.5px 100% no-repeat;
+}
+[data-identity="thread"] .tnl-navlink[aria-current="page"]::before,
+[data-identity="ink"] .tnl-navlink[aria-current="page"]::before {
+  top: 50%;
+  bottom: auto;
+  left: calc(var(--u) * -0.75);
+  width: calc(var(--u) * 1.5);
+  height: calc(var(--u) * 1.5);
+  margin-top: calc(var(--u) * -0.75);
+  border-radius: 50%;
+}
+/* The rail: a list whose groups are days is drawn as a thread through time. */
+[data-identity="thread"] .tnl-list[data-rail] {
+  position: relative;
+  padding-left: calc(var(--u) * 7);
+}
+[data-identity="thread"] .tnl-list[data-rail]::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--u) * 5);
+  bottom: 0;
+  left: var(--u);
+  border-left: 1px solid var(--tnl-border);
+}
+[data-identity="thread"] .tnl-list[data-rail] .tnl-listgroup {
+  position: relative;
+}
+[data-identity="thread"] .tnl-list[data-rail] .tnl-listgroup::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(var(--u) * -7);
+  width: calc(var(--u) * 2.25);
+  height: calc(var(--u) * 2.25);
+  margin-top: calc(var(--u) * -1.125);
+  border-radius: 50%;
+  background: var(--tnl-text);
+  box-shadow: 0 0 0 calc(var(--u) * 1) var(--tnl-bg);
+}
+[data-identity="thread"] .tnl-list[data-rail] .tnl-row::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--tnl-list-pad) + var(--tnl-list-title) * 0.65 - var(--u) * 0.625);
+  bottom: auto;
+  left: calc(var(--u) * -3.5 + 0.5px);
+  width: calc(var(--u) * 1.25);
+  height: calc(var(--u) * 1.25);
+  border-radius: 50%;
+  background: var(--tnl-text-faint);
+  box-shadow: 0 0 0 calc(var(--u) * 0.75) var(--tnl-bg);
+}
+[data-identity="thread"] .tnl-list[data-rail] .tnl-row[aria-selected="true"]::before {
+  top: calc(var(--tnl-list-pad) + var(--tnl-list-title) * 0.65 - var(--u) * 1.125);
+  left: calc(var(--u) * -4);
+  width: calc(var(--u) * 2.25);
+  height: calc(var(--u) * 2.25);
+  background: var(--tnl-accent);
+}
+
+/* ----- ink ----- */
+[data-identity="ink"] .tnl-disclosure,
+[data-identity="ink"] .tnl-disclosure:last-of-type {
+  margin-bottom: calc(var(--u) * 1.5);
+  padding: 0 calc(var(--u) * 3);
+  border: 0;
+  border-radius: var(--tnl-radius-md);
+  background: var(--tnl-surface-raised);
+}
+[data-identity="ink"] .tnl-view .tnl-disclosure {
+  background: var(--tnl-surface);
+}
+[data-identity="ink"] .tnl-listgroup {
+  color: var(--tnl-text-muted);
+  font-size: var(--tnl-text-xl);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+/* Tone, not a mark: the chosen row is a block of lighter ink and nothing else. */
+[data-identity="ink"] .tnl-row[aria-selected="true"]::before {
+  display: none;
+}
+[data-identity="ink"] .tnl-wordmark::before {
+  width: calc(var(--u) * 2.5);
+  height: calc(var(--u) * 2.5);
+}
+
+/* ----- scale ----- */
+[data-identity="scale"] .tnl-wordmark {
+  font-size: calc(var(--tnl-text-md) + 2px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+[data-identity="scale"] .tnl-wordmark::before {
+  display: none;
+}
+[data-identity="scale"] .tnl-wordmark__name span {
+  color: var(--tnl-text-faint);
+}
+[data-identity="scale"] .tnl-header {
+  align-items: flex-end;
+  padding-bottom: calc(var(--u) * 3);
+}
+[data-identity="scale"] .tnl-crumbs {
+  display: grid;
+  grid-template-columns: repeat(8, max-content);
+  column-gap: calc(var(--u) * 2);
+  font-size: var(--tnl-text-sm);
+}
+[data-identity="scale"] .tnl-crumbs h1 {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  line-height: 1.05;
+}
+[data-identity="scale"] .tnl-crumbs span[aria-hidden]:last-of-type {
+  display: none;
+}
+[data-identity="scale"] .tnl-header__note {
+  padding-bottom: calc(var(--u) * 1);
+}
+[data-identity="scale"] .tnl-header__end {
+  align-self: flex-start;
+  margin-top: calc(var(--u) * 3);
 }

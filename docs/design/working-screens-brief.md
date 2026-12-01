@@ -107,3 +107,32 @@ Given after the owner reviewed the Inbox and Trace reference images. Where it di
 
 Round three answers the redirect: the research is in `product-research.md`, the proposal for the shell and the information architecture in `app-shell-and-ia.md`, and the five reference images, the working spike and the candidate design system in `spikes/working-screens/` (`ref/R3-*`, `shell.html`, `tokens.candidate.css`, `components.candidate.css`). The round-two files moved to `spikes/working-screens/round2/`. The six-point checklist above was written for single screens; round three is checked against the redirect's own list instead (the table "Where each requirement is met" in `app-shell-and-ia.md`).
 
+## The owner's verdict on round three (2026-12-01)
+
+> I reviewed the new reference images and the application shell proposal.
+> This is a significant improvement over the previous working-screen designs, especially in terms of usability, information hierarchy, progressive disclosure, and readability.
+> I approve the overall application shell and information architecture direction.
+> My decisions:
+> 1. Choose Shell A with the fully collapsible sidebar and Focus Mode.
+> 2. Keep the four navigation groups: Today, Discover, Library, and Workshop. Keep Trace directly accessible from the navigation because it also serves as an independent investigation tool.
+> 3. Prefer modern sans-serif typography by default. Retain serif titles as an optional display preference.
+> 4. Clicking an item should open its detail panel by default. Opening the complete page should remain available through Enter and an explicit action.
+> 5. Keep the cyan accent provisionally.
+> 6. Comfortable density should be the default, with compact density available.
+> 7. Prioritize sources that require attention or have errors.
+> 8. The proposed implementation order is acceptable.
+>
+> The Paper Review concept is a particularly significant improvement. Make the evaluation actions visually distinguishable and ensure that save status, evaluation progress, and failed saves are always clear.
+> Although I approve the structural and interaction direction, I still think the visual identity could be more distinctive and refined. The interface is cleaner now, but it remains somewhat plain.
+> Do not interpret approval of the application shell as unconditional approval of the final visual design.
+> Preserve the successful interaction and layout decisions without restarting the entire design process.
+> I have not evaluated the final visual designs of the other product pages, so do not make assumptions about my preferences for those pages.
+> Before production integration, verify accessibility, fallback fonts, smaller viewport sizes, panel resizing, keyboard interactions, persistent display preferences, and realistic content lengths.
+> Preserve the previously discussed organic ink-inspired animation direction.
+> Do not interrupt the active live run or compromise the paper labelling workflow. Coordinate production integration with the other development workstreams.
+> Continue on v2. Do not push or merge without my approval.
+
+## Round four (2026-12-01)
+
+Round four carries out the decisions in the spike, reworks Paper Review as asked, runs the seven checks asked for before integration (`shell-verification.md`), and offers three candidates for a more distinctive identity on the approved shell (`spikes/working-screens/ref/R4-*`, and live in the spike under "Display"). It changes no layout and no interaction that was approved. Nothing is integrated.
+

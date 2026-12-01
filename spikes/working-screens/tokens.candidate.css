@@ -12,7 +12,7 @@
   --tnl-border-subtle: #1a1e24; /* NEW: a rule inside a region */
   --tnl-text: #e9ecf1; /* cool white */
   --tnl-text-muted: #98a1ae; /* second level: a summary, a label */
-  --tnl-text-faint: #77808d; /* NEW: third level: an age, a count, a hint */
+  --tnl-text-faint: #7f8895; /* NEW: third level: an age, a count, a hint; 4.6 to 1 on a raised row */
   --tnl-accent: #5cd4f0; /* the single accent: where you are, what is chosen, progress, focus */
   --tnl-accent-text: #06222b;
   --tnl-ok: #c5ccd6; /* "done" has no hue */
@@ -30,8 +30,8 @@
   --tnl-border: #d3d8de;
   --tnl-border-subtle: #e7eaee; /* NEW */
   --tnl-text: #14171c;
-  --tnl-text-muted: #5a6370;
-  --tnl-text-faint: #6b7480; /* NEW */
+  --tnl-text-muted: #4f5864;
+  --tnl-text-faint: #5f6874; /* NEW: 4.7 to 1 on a raised row */
   --tnl-accent: #08758e;
   --tnl-accent-text: #ffffff;
   --tnl-ok: #3a424d;
@@ -77,16 +77,22 @@
   --tnl-line-height-reading: 1.62; /* NEW */
   --tnl-measure: 64ch; /* NEW: the longest line of reading text */
 
-  /* The title of the thing being read. `data-titles="sans"` on the root swaps the face. */
-  --tnl-font-title: var(--tnl-font-serif); /* NEW */
-  --tnl-title-weight: 400; /* NEW */
-  --tnl-title-tracking: 0; /* NEW */
-  --tnl-title-scale: 1; /* NEW */
+  /* The display face: the wordmark, the name of a view and the title of the thing being read.
+     The owner's decision of 2026-12-01: a modern sans by default; `data-titles="serif"` on the
+     root is a display preference of the reader. */
+  --tnl-font-display: var(--tnl-font-sans); /* NEW */
+  --tnl-display-weight: 600; /* NEW */
+  --tnl-display-tracking: -0.015em; /* NEW */
+  --tnl-font-title: var(--tnl-font-display); /* NEW */
+  --tnl-title-weight: var(--tnl-display-weight); /* NEW */
+  --tnl-title-tracking: var(--tnl-display-tracking); /* NEW */
+  --tnl-title-scale: 0.82; /* NEW: a sans title is set smaller than a serif one */
 
   /* Density: "comfortable" is the default; `data-density="compact"` on the root tightens the
      list, and only the list. Reading text and controls keep their size. */
   --tnl-list-pad: 10px; /* NEW: above and under a row */
   --tnl-list-title: var(--tnl-text-md); /* NEW */
+  --tnl-list-title-weight: 400; /* NEW */
   --tnl-list-lines: 2; /* NEW: lines a row title may take */
   --tnl-list-summary: block; /* NEW: the sentence under a title */
   --tnl-list-group-gap: 28px; /* NEW */
@@ -113,11 +119,64 @@
   --tnl-row-height: 36px;
 }
 
-[data-titles="sans"] {
-  --tnl-font-title: var(--tnl-font-sans);
-  --tnl-title-weight: 600;
-  --tnl-title-tracking: -0.015em;
-  --tnl-title-scale: 0.8;
+[data-titles="serif"] {
+  --tnl-font-title: var(--tnl-font-serif);
+  --tnl-title-weight: 400;
+  --tnl-title-tracking: 0;
+  --tnl-title-scale: 1;
+}
+
+/* ---- Identity candidates (round four, 2026-12-01). The shell is approved; the identity is not.
+   `data-identity` on the root picks one of four: "plain" is the approved baseline and needs no
+   block here. The owner chooses; the blocks not chosen are then deleted. What an identity
+   changes beyond tokens is at the end of components.candidate.css. ---- */
+
+/* Thread: the product's one shape, a line with dots, also runs down a list that is ordered by
+   time; a grotesque with ink traps is the display face. */
+[data-identity="thread"] {
+  --tnl-font-display: "Bricolage Grotesque", var(--tnl-font-sans);
+  --tnl-display-weight: 600;
+  --tnl-display-tracking: -0.02em;
+  --tnl-title-scale: 0.88;
+}
+
+/* Ink: blue-black surfaces and a soft white in place of neutral grey; tone in place of rules. */
+[data-identity="ink"] {
+  --tnl-bg: #0a0c13;
+  --tnl-surface: #10131d;
+  --tnl-surface-raised: #1a1e2c;
+  --tnl-border: #2c3144;
+  --tnl-border-subtle: transparent;
+  --tnl-text: #eeece7;
+  --tnl-text-muted: #9b9eab;
+  --tnl-text-faint: #84889e;
+  --tnl-display-weight: 500;
+  --tnl-radius-md: 8px;
+}
+[data-identity="ink"][data-theme="light"] {
+  --tnl-bg: #f8f8fb;
+  --tnl-surface: #eef0f6;
+  --tnl-surface-raised: #e2e5ef;
+  --tnl-border: #c9cedd;
+  --tnl-border-subtle: transparent;
+  --tnl-text: #10131d;
+  --tnl-text-muted: #4b5062;
+  --tnl-text-faint: #5f6478;
+}
+
+/* Scale: the identity is typographic. Large light display sizes, medium row titles. */
+[data-identity="scale"] {
+  --tnl-font-sans: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --tnl-display-weight: 300;
+  --tnl-display-tracking: -0.03em;
+  --tnl-title-scale: 1.1;
+  --tnl-text-lg: 34px;
+  --tnl-header-height: 84px;
+  --tnl-list-title: 16px;
+  --tnl-list-title-weight: 500;
+}
+[data-identity="scale"][data-density="compact"] {
+  --tnl-list-title: var(--tnl-text-sm);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -151,6 +210,7 @@
   --font-sans: var(--tnl-font-sans);
   --font-mono: var(--tnl-font-mono);
   --font-serif: var(--tnl-font-serif); /* NEW */
+  --font-display: var(--tnl-font-display); /* NEW */
   --font-title: var(--tnl-font-title); /* NEW */
 
   --text-xs: var(--tnl-text-xs);
