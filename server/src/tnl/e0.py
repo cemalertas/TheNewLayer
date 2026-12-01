@@ -12,12 +12,14 @@ import json
 import math
 import random
 import sys
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from tnl import cli
+from tnl.config import load_settings
 from tnl.llm.agy_cli import AgyCLIBackend
 from tnl.llm.base import (
     LLMBackend,
@@ -274,10 +276,18 @@ def _handle(namespace: argparse.Namespace) -> int:
     except ValueError as exc:
         print(f"tnl e0: {exc}", file=sys.stderr)
         return 2
-    cli_backends: dict[str, LLMBackend] = {
-        "claude": ClaudeCLIBackend(),
-        "codex": CodexCLIBackend(),
-        "agy": AgyCLIBackend(),
+    if "claude" in metered_names and not load_settings().claude_billing_confirmed:
+        # No Claude CLI call until the owner sets it (final review, finding 13).
+        print(
+            "tnl e0: claude is not called while claude_billing_confirmed is false; "
+            "leave out claude, or have the owner confirm the billing in the settings",
+            file=sys.stderr,
+        )
+        return 2
+    makers: dict[str, Callable[[], LLMBackend]] = {
+        "claude": ClaudeCLIBackend,
+        "codex": CodexCLIBackend,
+        "agy": AgyCLIBackend,
     }
 
     async def run() -> list[E0Row]:
@@ -288,7 +298,7 @@ def _handle(namespace: argparse.Namespace) -> int:
             rows += await run_e0(
                 local, items, [1, namespace.batch], namespace.seed, namespace.timeout
             )
-        metered = [cli_backends[name] for name in metered_names]
+        metered = [makers[name]() for name in metered_names]
         # Subscription CLIs are metered: one batched call each.
         rows += await run_e0(metered, items, [namespace.batch], namespace.seed, namespace.timeout)
         return rows

@@ -129,3 +129,40 @@ async def test_seed_changes_item_order_inside_the_batch():
     order = lambda p: [s["id"] for s in json.loads(p[p.index("[") :])]  # noqa: E731
     assert sorted(order(first.prompts[0])) == sorted(order(second.prompts[0]))
     assert order(first.prompts[0]) != order(second.prompts[0])
+
+
+def _namespace(tmp_path: Path, backends: str) -> Any:
+    import argparse
+
+    from tnl import e0
+
+    parser = argparse.ArgumentParser()
+    e0._configure(parser)
+    return parser.parse_args(["--backends", backends, "--batch", str(len(ITEMS))])
+
+
+def test_e0_never_calls_claude_before_billing_is_confirmed(
+    tmp_path: Path, monkeypatch: Any, capsys: Any
+) -> None:
+    # Final review finding 13: `tnl e0 --backends claude` called Claude with
+    # claude_billing_confirmed false. The fake records any construction or call.
+    from tnl import e0
+    from tnl.config import Settings
+
+    made: list[FakeBackend] = []
+
+    def fake_claude() -> FakeBackend:
+        made.append(FakeBackend("claude"))
+        return made[-1]
+
+    monkeypatch.setattr(e0, "ClaudeCLIBackend", fake_claude)
+    monkeypatch.setattr(e0, "_VAR_DIR", tmp_path)
+    monkeypatch.setattr(e0, "load_settings", lambda: Settings(data_dir=tmp_path), raising=False)
+    assert e0._handle(_namespace(tmp_path, "claude")) == 2
+    assert made == []  # not even constructed
+    assert "claude_billing_confirmed" in capsys.readouterr().err
+
+    confirmed = Settings(data_dir=tmp_path, claude_billing_confirmed=True)
+    monkeypatch.setattr(e0, "load_settings", lambda: confirmed)
+    assert e0._handle(_namespace(tmp_path, "claude")) == 0
+    assert len(made) == 1 and made[0].calls == 1
