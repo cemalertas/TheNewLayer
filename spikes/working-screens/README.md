@@ -1,15 +1,89 @@
 # Working screens and application shell
 
-The design pass for the product's interface (Task 26 of the step 1 plan, Track D). Four rounds so far; the newest is first. Nothing here is applied, and nothing under `web/` was changed.
+The design pass for the product's interface (Task 26 of the step 1 plan, Track D). Five rounds so far; the newest is first. Nothing here is applied, and nothing under `web/` was changed by this design pass (the approved shell is being integrated separately, without this styling).
 
 | Round | What | Where |
 |---|---|---|
-| **Four** (2026-12-01) | The owner's decisions carried out in the spike, Paper Review reworked, the checks asked for before integration, and three candidates for a more distinctive identity | [`shell.html`](shell.html), `ref/R4-*`, [`docs/design/shell-verification.md`](../../docs/design/shell-verification.md) |
+| **Five** (2026-12-01) | The visual execution reworked on the approved architecture after the owner judged the rendered prototype too plain: composition, type, sidebar, a front-page Edition, a Radar that keeps its titles; the identity candidates on the new composition, and a page to compare them | [`shell.html`](shell.html), [`compare.html`](compare.html), `renders/`, `ref/R5-*` |
+| Four (2026-12-01) | The owner's decisions carried out in the spike, Paper Review reworked, the checks asked for before integration, and three candidates for a more distinctive identity. **Shell improvements and checks approved; the rendered look judged too plain** | [`round4/shell.html`](round4/shell.html), `ref/R4-*`, [`docs/design/shell-verification.md`](../../docs/design/shell-verification.md) |
 | Three (2026-12-01) | The application shell and information architecture of all nine parts, a design system, five reference images and a working spike. **The shell and the architecture are approved; the identity is not** | [`shell.html`](shell.html), [`tokens.candidate.css`](tokens.candidate.css), [`components.candidate.css`](components.candidate.css), `ref/R3-*`, [`docs/design/app-shell-and-ia.md`](../../docs/design/app-shell-and-ia.md), [`docs/design/product-research.md`](../../docs/design/product-research.md) |
 | Two (2026-12-01) | One direction for the Inbox, Trace and Sources as dense tables. Superseded by round three; kept as the dense end of the density range | [`round2/`](round2/), `ref/R2-*` |
 | One (2026-11-30) | Three layouts for the Inbox and the Trace | `ref/A*`, `ref/B*`, `ref/C*` |
 
 [`index.html`](index.html) shows the reference images of all rounds side by side. The owner's requirements are in [`docs/design/working-screens-brief.md`](../../docs/design/working-screens-brief.md).
+
+## Round five (2026-12-01): the visual execution, reworked
+
+The owner looked at the browser-rendered Edition, Radar and Inbox of round four. Verdict: the interaction architecture is substantially better, but the visual execution is not good enough. The generated images looked more polished than the HTML. "We have moved from an overly crowded interface to one that feels excessively plain." The verdict is quoted in full in the brief.
+
+The architecture was kept as approved: the sidebar that closes, the optional detail panel, the command palette, progressive disclosure and the density controls. The look was rebuilt: composition, type, sidebar and the two screens that had no reference image (Edition and Radar). The three identity candidates are unchanged in idea. They now sit on the new composition, the spike opens with none of them, and they can be compared side by side.
+
+### What was wrong, and why (measured before anything was changed)
+
+| What the owner saw | Cause found in the round-four spike | What round five does |
+|---|---|---|
+| An empty detail panel on the Edition | The panel's open state was one switch for the whole product and was saved. Opened in the Inbox, it stayed open on the Edition, which has no row to show, so it said "Nothing is chosen". | The panel opens only when it is about something. A list always has a chosen row. The Edition has one only after a story is chosen, and the choice is forgotten when you leave. With nothing chosen there is no panel and no panel button. |
+| Radar titles and descriptions truncated | Three facts in fixed columns (80, 160 and 80 px) beside the text, with the panel open: the title got 312 of 728 px, and the sentence was cut to one line. | Each row measures the view it is in (a container query), not the window. With the panel open, or in a small window, the facts move under the sentence as one line, and the title takes the full width (644 of 672 px). The sentence of a Radar, Opportunities, Matches or Lab row is shown whole, on up to two lines. |
+| Type too small, weak hierarchy | Row titles 15 px at weight 400, summaries 13, the sidebar 14, the view's name 18, group labels 13. The reference images draw the same layout about 25% larger. | Row titles 17 px at 600, summaries 15, the sidebar 15.5, the view's name 21, list groups 24 in the display face, the Edition's headline 44, panel titles 27, the figures 34. The display weight is 650 (the face is loaded as a variable font). |
+| A generic sidebar | Text only: no marks, no counts, no state. | A mark for each part, the count that matters today (212 new, 2 ready, 4 sources need you, in the attention colour), the current part as a raised pill, and the live intake at the foot: items per hour over the last day, with the current hour in the accent. |
+| A flat composition | One flat surface from edge to edge, and every block the same weight. | The view and the panel are sheets laid on a darker canvas. The sidebar lies on the canvas and frames the page. The gap between the two sheets is the splitter. |
+| The Edition, a plain document of lists | Six sections of the same row component under small labels. | A front page, built from the masthead, one lead, two columns, a numbered list and a foot strip. The masthead holds the date, a 44 px headline, one sentence and the day in four figures. The lead is the one raised block: the capability the theses fired on, with its twelve-week trend and its evidence ladder. The two decisions of the day stand side by side. The under-noticed are numbered. A foot strip holds the second look and the lead time. Every story opens the panel on itself. |
+| Not distinctive enough | — | The identity is still the owner's choice: see "Compare the candidates" below. Round five makes no assumption about it. The spike now opens with the plain baseline, not Thread. |
+
+### What did not change
+
+The nine parts and their groups, the three depths (row, panel, page), a click opens the panel and Enter opens the page, the keys, the command palette, the display menu, density, the serif-title preference, the themes, Paper Review's decisions and save states, the Trace timeline. The token names of round four are all still there; new ones are marked NEW in `tokens.candidate.css`.
+
+### Compare the candidates
+
+[`compare.html`](compare.html) shows the same screen four times, once in each identity (Plain, Thread, Ink, Scale). Choose the screen and the theme at the top. In "Side by side" all four are visible. Click one, or press `1` to `4`, to see it alone at full width, then press `1` to `4` to flip between them on the same screen. Nothing else differs between the frames. Without running the spike, `renders/identities-edition.jpg`, `identities-radar.jpg` and `identities-inbox.jpg` show each screen in all four identities: Plain at the top left, Thread at the top right, Ink at the bottom left, Scale at the bottom right.
+
+### Open the spike
+
+The spike needs a local static server, so that its style sheets load (any will do; this pass used `python -m http.server 8791 --directory spikes/working-screens`). Then open it at these addresses:
+
+- `shell.html#edition`: the front page. Choose a story to open the panel on it.
+- `shell.html#radar?panel=1`: the facts move under the sentence. `shell.html#radar?panel=0` puts them in a column at the right.
+- `shell.html#inbox?panel=1`: the Inbox with its panel.
+- Add `&identity=thread`, `ink` or `scale`, `&theme=light` or `&density=compact` to any address. The addresses of round four still work (`stress=1`, `fonts=0`, `fail=1`, `motion=0`).
+
+### Reference images of round five
+
+Codex reached its 5-hour limit just as round five began (12:46). The build therefore started from the round-four references and a written specification. The two new references, for the screens that had none, were made when the allowance reset at 13:29. Both were looked at, recorded with the router as made, and then compared with the browser's renders side by side. The comparisons are `renders/vs-edition.jpg` and `renders/vs-radar.jpg`, with the reference on the left.
+
+| Image | Shows | Compared with the render |
+|---|---|---|
+| `R5-1-edition` | The Edition as a front page: the masthead, the four figures, the lead with its chart and ladder, and the first stories of the two columns | Same composition. The render was then brought closer to the image: tighter above the fold, so that the first story of each column shows at 900 px; heavier stories in the display face; larger figures; a heavier display weight (650, which the variable face allows). Still different: the image draws the layout about 10% larger, and its headline breaks one word later, because its column is wider. |
+| `R5-2-radar` | Radar with the panel open: full titles, sentences, the meta line, the panel with its large chart and the evidence ladder | Same composition. Brought closer: row titles at 600; a larger trend and figure in the meta line; a rule before the count; hairlines between rows; the group's note on its own line; a larger chart and figure in the panel; thick bars in the ladder; the closed lines as boxes; outlined actions with boxed keys. Still different: the image is drawn about 10% larger. |
+
+The round-four references (`R4-1` to `R4-3`, the Inbox) were compared the same way (`R4-1` against `r5-inbox-thread`). The render follows them in composition, with a more developed sidebar.
+
+### Before and after, and the renders
+
+`renders/` holds what a browser draws, at 1440 by 900 (headless Chrome, web fonts loaded): the round-five screens in each identity and theme, and two before-and-after pairs (`ba-edition`, `ba-radar`: round four on the left). Round four is kept, working, in [`round4/`](round4/).
+
+### Checks run again on the reworked spike
+
+The look changed throughout, so the checks of round four were repeated. Details are in [`docs/design/shell-verification.md`](../../docs/design/shell-verification.md), section "Round five".
+
+| Check | Result on the round-five spike |
+|---|---|
+| Contrast | 80 states: four identities × two themes × ten screens, the palette and the menu included. 5,724 texts in the final run, which included the long rows in the Inbox. The first run found two failures in the light theme: the amber attention count measured 4.40 to 4.50, and an Ink trend figure 4.31. Two light tokens were darkened. After that: no failure. |
+| The panel | It never opens empty. Tested: open in the Inbox, then go to the Edition, and there is no panel and no button. Choose a story, and the panel opens on it. Leave and come back, and it is closed. |
+| Smaller windows | At 1440, 1280, 1024, 768 and 390 px wide. The final run had 136 states at each width: four identities × two densities × 17 screens, 680 in all. Earlier runs had the long rows on and covered every list with the panel open and closed. Problems found and fixed: the squeezed key cap in the search button; at 390 px, the Trace and Paper Review headers and lines; in compact density, the richer facts of Radar, Opportunities and Matches, and later the larger trend. After that: no overflow anywhere. |
+| Fallback fonts | Without the web fonts: 36 states on the final CSS, no overflow, nothing cut. |
+| Panel resizing | Drag and arrow keys, limits 368 and 648 px, the width is stored. **A bug present since round four was fixed:** Enter on the splitter also opened the chosen row's page. |
+| Keyboard | Every key of the proposal, as in round four. |
+| Saved preferences | All six come back after a reload. The spike uses a new storage key, so round four's choices do not carry over. |
+| Long content | No overflow. The 69-character source name is cut in its column by design: it has a tooltip and is complete in the panel. |
+| Independent review | Antigravity (Gemini, Detailed profile) looked at the before and after renders and the reference images. It found complaints 1 to 3 resolved and 4 to 7 partly resolved. Fixed after its review: the Edition's fold now shows the first story of each column; Scale's lead title was weaker than its sentence; Ink's figures and lead read as stacked cards; the Inbox panel's actions wrapped; the sidebar had too many counts. Checked and not confirmed: the selected row's mark colliding with its rounded corner. Not taken: flush panes in place of the inset sheets. That is a matter of taste, and two token values give it (`--tnl-sheet-inset: 0`, `--tnl-radius-xl: 0`). |
+
+### What is needed from the owner
+
+1. **Round five against round four**: open [`shell.html`](shell.html) and [`round4/shell.html`](round4/shell.html), or the before-and-after renders.
+2. **The identity**: Plain, Thread, Ink, Scale or a combination, in [`compare.html`](compare.html).
+
+Nothing of round five's styling goes into production until the owner approves it. The integration session builds the shell with neutral token values, so that the chosen look can later be applied as tokens and a few rules.
 
 ## Round four (2026-12-01): decisions, checks, and the identity
 

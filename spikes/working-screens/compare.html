@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TheNewLayer: compare the identity candidates</title>
+<!-- Spike only. Each frame is shell.html at 1440 by 900 with one identity; nothing else differs. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap">
+<style>
+  :root { color-scheme: dark; --bg: #050608; --line: #22262e; --text: #e9ecf1; --muted: #9aa2ae; --accent: #5cd4f0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Instrument Sans", "Segoe UI", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 14px 24px; background: rgb(5 6 8 / 0.92); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px); }
+  h1 { margin: 0 12px 0 0; font-size: 16px; font-weight: 600; }
+  .group { display: flex; align-items: center; gap: 4px; }
+  .group span { margin-right: 6px; color: var(--muted); font-size: 12px; }
+  button { height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+  button[aria-pressed="true"] { border-color: transparent; background: #1c2029; color: var(--text); font-weight: 600; }
+  .hint { margin-left: auto; color: var(--muted); font-size: 12px; }
+  kbd { padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; font: 11px "Cascadia Mono", monospace; }
+  main { display: grid; gap: 20px; padding: 20px 24px 40px; }
+  main[data-mode="grid"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  main[data-mode="one"] { grid-template-columns: minmax(0, 1fr); }
+  main[data-mode="one"] figure:not(.is-on) { display: none; }
+  figure { margin: 0; }
+  figcaption { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+  figcaption span { color: var(--muted); font-size: 13px; font-weight: 400; }
+  figcaption a { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .frame { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #000; cursor: zoom-in; }
+  main[data-mode="one"] .frame { cursor: default; }
+  .frame iframe { position: absolute; top: 0; left: 0; width: 1440px; height: 900px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  main[data-mode="one"] .frame iframe { pointer-events: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Identity candidates</h1>
+  <div class="group" id="screens"><span>Screen</span></div>
+  <div class="group" id="themes"><span>Theme</span></div>
+  <div class="group" id="modes"><span>View</span></div>
+  <p class="hint">In one-at-a-time view, <kbd>1</kbd> to <kbd>4</kbd> flip between the candidates on the same screen.</p>
+</header>
+<main id="frames" data-mode="grid"></main>
+<script>
+"use strict";
+const IDS = [
+  ["plain", "Plain", "the baseline: no identity"],
+  ["thread", "Thread", "a line with dots; Bricolage Grotesque for display"],
+  ["ink", "Ink", "blue-black tones; tone in place of rules"],
+  ["scale", "Scale", "typographic: Geist, large and light"],
+];
+const SCREENS = [["edition", "Edition", ""], ["radar", "Radar", "panel=1"], ["inbox", "Inbox", "panel=1"], ["sources", "Sources", ""], ["trace/item", "Trace", ""], ["review", "Paper Review", ""]];
+const view = { screen: 0, theme: "dark", mode: "grid", on: 1 };
+const el = (tag, attrs, ...kids) => { const n = document.createElement(tag); Object.entries(attrs || {}).forEach(([k, v]) => k.startsWith("on") ? n.addEventListener(k.slice(2), v) : n.setAttribute(k, v)); n.append(...kids); return n; };
+function src(id) {
+  const [path, , extra] = SCREENS[view.screen];
+  return `shell.html#${path}?identity=${id}&theme=${view.theme}&motion=0${extra ? "&" + extra : ""}`;
+}
+const figures = IDS.map(([id, name, note], i) => {
+  const frame = el("div", { class: "frame", role: "presentation", onclick: () => { if (view.mode === "grid") { view.mode = "one"; view.on = i; update(); } } }, el("iframe", { title: `${name}: ${note}`, loading: "lazy", tabindex: "-1" }));
+  const open = el("a", { target: "_blank", rel: "noopener" }, "Open alone ↗");
+  return { id, frame, open, node: el("figure", {}, el("figcaption", {}, `${i + 1}  ${name}`, el("span", {}, note), open), frame) };
+});
+document.getElementById("frames").append(...figures.map((f) => f.node));
+function buttons(host, items, key, values) {
+  items.forEach((label, i) => host.append(el("button", { type: "button", "data-v": values[i], onclick: () => { view[key] = values[i]; update(); } }, label)));
+}
+buttons(document.getElementById("screens"), SCREENS.map((s) => s[1]), "screen", SCREENS.map((_, i) => i));
+buttons(document.getElementById("themes"), ["Dark", "Light"], "theme", ["dark", "light"]);
+buttons(document.getElementById("modes"), ["Side by side", "One at a time"], "mode", ["grid", "one"]);
+function fit() {
+  for (const f of figures) {
+    const w = f.frame.clientWidth || 1, s = w / 1440;
+    f.frame.style.height = 900 * s + "px";
+    f.frame.firstChild.style.transform = `scale(${s})`;
+  }
+}
+let last = {};
+function update() {
+  const main = document.getElementById("frames");
+  main.dataset.mode = view.mode;
+  figures.forEach((f, i) => {
+    f.node.classList.toggle("is-on", i === view.on);
+    const url = src(f.id);
+    if (last[f.id] !== url) { f.frame.firstChild.src = url; last[f.id] = url; }
+    f.open.href = url;
+  });
+  document.querySelectorAll("header button").forEach((b) => {
+    const key = b.parentNode.id === "screens" ? "screen" : b.parentNode.id === "themes" ? "theme" : "mode";
+    b.setAttribute("aria-pressed", String(String(view[key]) === b.dataset.v));
+  });
+  requestAnimationFrame(fit);
+}
+addEventListener("resize", fit);
+addEventListener("keydown", (e) => {
+  if (e.key >= "1" && e.key <= "4") { view.on = Number(e.key) - 1; if (view.mode === "grid") view.mode = "one"; update(); }
+  else if (e.key === "Escape" && view.mode === "one") { view.mode = "grid"; update(); }
+});
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-density="comfortable" data-titles="sans" data-identity="thread">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TheNewLayer: application shell, round four (superseded)</title>
+<!-- The faces come from Google Fonts for this spike only; the app would carry them as files. Without a network, or with fonts=0 in the address, the page falls back to Segoe UI, Georgia and Cascadia Mono. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Geist:wght@300..600&family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&display=swap">
+<link rel="stylesheet" href="tokens.candidate.css">
+<link rel="stylesheet" href="components.candidate.css">
+<style>
+/* Spike only: nothing here is a component. */
+html, body, #root { height: 100%; overflow: hidden; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body class="tnl">
+<div id="root">
+  <div class="tnl-app" id="app" data-nav="shown" data-panel="closed">
+    <aside class="tnl-sidebar" id="sidebar" aria-label="Navigation">
+      <div class="tnl-sidebar__inner">
+        <p class="tnl-wordmark"><span class="tnl-wordmark__name">The<span>New</span>Layer</span><button class="tnl-iconbutton" type="button" data-act="nav" aria-label="Hide the sidebar" title="Hide the sidebar   ["></button></p>
+        <button class="tnl-searchtrigger" type="button" data-act="palette"><span>Search or jump to…</span><span class="tnl-kbd">Ctrl K</span></button>
+        <nav id="nav" aria-label="Parts of the product"></nav>
+        <p class="tnl-sidebar__foot"><span class="tnl-status">Live · 212 new today</span></p>
+      </div>
+    </aside>
+    <main class="tnl-main" id="main"></main>
+    <aside class="tnl-panel" id="panel" aria-label="Details">
+      <div class="tnl-splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Width of the detail panel" aria-valuemin="360" aria-valuemax="640" tabindex="0"></div>
+      <div class="tnl-panel__inner" id="panel-inner"></div>
+    </aside>
+  </div>
+  <div id="overlay"></div>
+</div>
+
+<script>
+// Spike only. Invented, realistic data; no request leaves the page except for the fonts.
+"use strict";
+
+// ---------- small helpers ----------
+function h(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === false || v === null || v === undefined) continue;
+    if (k === "class") node.className = v;
+    else if (k === "html") node.innerHTML = v; // only for the fixed icons below
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(Infinity)) if (kid !== null && kid !== undefined && kid !== false) node.append(kid);
+  return node;
+}
+const $ = (id) => document.getElementById(id);
+const ICON = {
+  nav: '<svg class="tnl-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg>',
+  panel: '<svg class="tnl-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M10 3v10"/></svg>',
+  close: '<svg class="tnl-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+  // The four decisions of Paper Review are told apart by shape, not by colour.
+  relevant: '<svg class="tnl-choice__mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="currentColor"/></svg>',
+  not: '<svg class="tnl-choice__mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M4.1 11.9l7.8-7.8"/></svg>',
+  uncertain: '<svg class="tnl-choice__mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 0 0 11z" fill="currentColor" stroke="none"/></svg>',
+  pick: '<svg class="tnl-choice__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l1.85 3.75 4.15.6-3 2.92.7 4.13L8 11.45 4.3 13.4l.7-4.13-3-2.92 4.15-.6z"/></svg>',
+};
+const kbd = (text, bare) => h("span", { class: bare ? "tnl-kbd tnl-kbd--bare" : "tnl-kbd" }, text);
+function spark(points) {
+  const max = Math.max(...points), min = Math.min(...points), n = points.length - 1;
+  const d = points.map((p, i) => `${i === 0 ? "M" : "L"}${(i / n * 72).toFixed(1)} ${(14 - (p - min) / (max - min || 1) * 12).toFixed(1)}`).join(" ");
+  return h("span", { html: `<svg class="tnl-spark" viewBox="0 0 72 16" aria-hidden="true"><path d="${d}"/></svg>` });
+}
+
+// ---------- the nine parts ----------
+const PARTS = [
+  { id: "edition", name: "Edition", group: null, crumb: "Today", kind: "reading", built: false },
+  { id: "radar", name: "Radar", group: "Discover", kind: "list", built: false },
+  { id: "opportunities", name: "Opportunities", group: "Discover", kind: "list", built: false },
+  { id: "matches", name: "Matches", group: "Discover", kind: "list", built: false },
+  { id: "inbox", name: "Inbox", group: "Library", kind: "list", built: true },
+  { id: "trace", name: "Trace", group: "Library", kind: "page", built: true },
+  { id: "sources", name: "Sources", group: "Workshop", kind: "list", built: true },
+  { id: "lab", name: "Discovery Lab", group: "Workshop", kind: "list", built: false },
+  { id: "review", name: "Paper Review", group: "Workshop", kind: "review", built: true },
+];
+const part = (id) => PARTS.find((p) => p.id === id);
+
+// ---------- data ----------
+const LONG = "Always-on wake word detection at 38 microwatts with an event-driven neural front end and adaptive quantization for battery-powered edge devices";
+const ABSTRACT = "We present an always-on keyword spotter for battery-powered devices. An event-driven analog front end keeps the digital detector asleep until speech-like energy appears, and adaptive quantization holds accuracy on streaming speech. A 22 nm test chip draws 38 microwatts in a quiet room and detects ten keywords at 94% accuracy, a fourfold reduction in power over the best published always-on detector at the same accuracy.";
+const item = (title, summary, source, age, kind, published, id, embedded = true, more = 0) =>
+  ({ title, summary, published, facts: { source, age, published: "publ. " + published, id, state: embedded ? "embedded" : { tone: "neutral", text: "stored" } }, kind, embedded, more, page: "trace/item" });
+
+const LISTS = {
+  inbox: {
+    count: "10,412 items",
+    rail: true, // the groups are days, so the list is a thread through time
+    filter: "Role: technology",
+    facts: [
+      { key: "source", label: "Source", w: "w3" },
+      { key: "published", label: "Published", w: "w3", mono: true, off: true, tech: true },
+      { key: "id", label: "Identifier", w: "w4", mono: true, off: true, tech: true },
+      { key: "state", label: "State", w: "w2", off: true, tech: true },
+      { key: "age", label: "Age", w: "w1", mono: true, end: true },
+    ],
+    groups: [
+      { label: "Today", count: "212", rows: [
+        item(LONG, "An analog front end keeps the detector asleep until speech-like energy appears; measured on silicon.", "arXiv", "2 h", "preprint", "28 Nov", "arxiv 2611.03842", true, 7),
+        item("WakeKit 2.1: a Cortex-M runtime for keyword spotting", "Adds streaming inference and cuts flash use to 14 kB.", "GitHub", "3 h", "release", "29 Nov", "github edge/wakekit"),
+        item("Integer-only kernels for acoustic inference on microcontrollers without a floating-point unit", "Removes the last float operations from a keyword-spotting pipeline.", "arXiv", "3 h", "preprint", "27 Nov", "arxiv 2611.03390"),
+        item("How do I keep a MEMS microphone awake under 50 µA?", "A question with two measured answers and a part recommendation.", "Stack Exchange", "5 h", "question", "26 Nov", "se electronics/731204"),
+        item("Low-power wake-up receivers: a common test method", "A draft that proposes one way to report sensitivity and power.", "IETF", "6 h", "draft", "26 Nov", "ietf draft-lpwur-03", false),
+        item("Recall of smart smoke alarms that fail to sound at low battery", "41,000 units; the alarm chirps but does not sound.", "CPSC", "8 h", "recall", "27 Nov", "cpsc 26-041"),
+        item("A 0.6 V always-on analog feature extractor for acoustic event detection in 22 nm FD-SOI", "Feature extraction below the supply voltage of the microphone itself.", "arXiv", "9 h", "preprint", "26 Nov", "arxiv 2611.02610"),
+        item("Zephyr 4.3 adds a tickless idle path for sub-microamp sleep on nRF54", "The kernel no longer wakes for its own tick while a device sleeps.", "GitHub", "11 h", "release", "26 Nov", "github zephyrproject-rtos/zephyr"),
+      ] },
+      { label: "Yesterday", count: "188", rows: [
+        item("On-device audio tokenization for streaming speech models", "A tokenizer small enough for a phone-class DSP.", "Hugging Face", "1 d", "preprint", "28 Nov", "arxiv 2611.03129"),
+        item("Thin-film battery impedance tracking in wearables", "Estimates state of health from impedance at one frequency.", "arXiv", "1 d", "preprint", "25 Nov", "arxiv 2611.03077", false),
+        item("Motor current estimation on RISC-V with a single shunt resistor", "Sensorless control with one resistor and no extra amplifier.", "arXiv", "1 d", "preprint", "27 Nov", "arxiv 2611.03131"),
+        item("Event-driven vibration sensing for predictive maintenance", "A release that wakes the MCU only on a spectral change.", "GitHub", "1 d", "release", "27 Nov", "github vibe-sense/eventdrv"),
+        item("Subthreshold temperature sensors for implantable devices", "Sub-nanowatt sensing, simulation and one test chip.", "bioRxiv", "1 d", "preprint", "24 Nov", "doi 10.1101/2026.11.24.758", false),
+        item("Medical devices; quality management system regulation: battery-powered implants", "A proposed rule that would require a declared end-of-life behaviour.", "Federal Register", "1 d", "proposed rule", "24 Nov", "fr 2026-25114"),
+        item("Interference between BLE advertising and a 2.4 GHz wake-up radio: is duty cycling enough?", "Three answers; one with a spectrum capture.", "Stack Exchange", "1 d", "question", "24 Nov", "se electronics/730877"),
+      ] },
+      { label: "Sunday 29 November", count: "241", rows: [
+        item("Speculative decoding for speech models on microcontrollers with 256 KB of flash", "Decoding speed doubles without a second model in memory.", "Hugging Face", "2 d", "preprint", "24 Nov", "arxiv 2611.01984"),
+        item("Ultrasonic leak detection at the edge: field data from 14 compressor stations", "Two years of field data and the false-alarm rate per site.", "arXiv", "2 d", "preprint", "25 Nov", "arxiv 2611.02290"),
+        item("Printed zinc batteries for single-use sensor tags", "A printed cell that survives lamination at 120 °C.", "bioRxiv", "2 d", "preprint", "23 Nov", "doi 10.1101/2026.11.23.741", false),
+        item("Open firmware for low-power voice triggers", "A reference design with schematics and a bill of materials.", "GitHub", "2 d", "release", "23 Nov", "github openvt/firmware"),
+        item("Energy harvesting from HVAC airflow for building sensors: a two-year deployment", "A turbine the size of a coin powers a sensor that reports each minute.", "arXiv", "2 d", "preprint", "22 Nov", "arxiv 2611.01702"),
+        item("Battery-free RF sensor tags for cold-chain monitoring", "Temperature logging with no battery, read at three metres.", "arXiv", "2 d", "preprint", "20 Nov", "arxiv 2611.01120", false),
+      ] },
+    ],
+  },
+  sources: {
+    count: "56 sources",
+    summary: {
+      text: "49 of 56 sources ran today. Four need you: Semantic Scholar waits for a key, Papers with Code has failed three runs in a row, and two are blocked. 7,707 items wait for a vector. Claude CLI is paused until 18:00.",
+      more: "Backlog, coverage gaps and AI backends",
+      columns: [
+        ["Backlog", [["Embed queue", "7,707 pending, 64 running"], ["Fetch queue", "3 pending"], ["Not screened", "10,412"], ["Dead jobs", "1"]]],
+        ["Coverage gaps", [["bioRxiv", "28 Nov 02:00 to 09:30"], ["NIH RePORTER", "29 Nov 00:00 to 06:00"]]],
+        ["AI backends", [["Local ONNX", "1,204 of 5,000 calls"], ["Codex CLI", "12 of 40 calls"], ["Claude CLI", "paused until 18:00"]]],
+      ],
+    },
+    facts: [
+      { key: "state", label: "State", w: "w3" },
+      { key: "next", label: "Next run", w: "w2", mono: true, end: true, off: true, tech: true },
+      { key: "total", label: "Items in total", w: "w3", mono: true, end: true, off: true, tech: true },
+      { key: "day", label: "Last 24 hours", w: "w3", mono: true, end: true },
+      { key: "age", label: "Last success", w: "w2", mono: true, end: true },
+    ],
+    groups: [
+      { label: "Needs you", count: "4", rows: [
+        { title: "Papers with Code", summary: "HTTP 503, three runs in a row. The last success was two days ago.", danger: true, facts: { state: { tone: "danger", text: "failing" }, next: "next 12:20", total: "76 in all", day: "none in 24 h", age: "2 d ago" } },
+        { title: "Semantic Scholar", summary: "An API key is required. It has never run.", facts: { state: { tone: "warn", text: "needs key" }, next: "—", total: "0 in all", day: "—", age: "—" } },
+        { title: "USPTO applications", summary: "The terms forbid automated reading.", facts: { state: { tone: "danger", text: "blocked" }, next: "—", total: "0 in all", day: "—", age: "—" } },
+        { title: "SAM.gov opportunities", summary: "Access is granted on request.", facts: { state: { tone: "warn", text: "needs contact" }, next: "—", total: "0 in all", day: "—", age: "—" } },
+      ] },
+      { label: "Technology", count: "34", rows: [
+        { title: "arXiv", summary: "212 new, 31 seen again, 4 pages.", facts: { state: "", next: "next 10:40", total: "8,214 in all", day: "1,902 in 24 h", age: "20 min ago" } },
+        { title: "GitHub releases", summary: "Running now.", facts: { state: { tone: "info", text: "running" }, next: "—", total: "640 in all", day: "71 in 24 h", age: "1 h ago" } },
+        { title: "GitHub issues", summary: "9 new, 3 pages. Incomplete: microsoft/onnxruntime answers 404.", facts: { state: "", next: "next 11:57", total: "233 in all", day: "40 in 24 h", age: "1 h ago" } },
+        { title: "Hugging Face papers", summary: "14 new, 20 seen again, 2 pages.", facts: { state: "", next: "next 12:05", total: "388 in all", day: "52 in 24 h", age: "55 min ago" } },
+        { title: "bioRxiv", summary: "18 new, 2 seen again, 1 page.", facts: { state: "", next: "next 15:12", total: "412 in all", day: "96 in 24 h", age: "48 min ago" } },
+        { title: "medRxiv", summary: "7 new, 1 page.", facts: { state: "", next: "next 15:14", total: "119 in all", day: "22 in 24 h", age: "46 min ago" } },
+        { title: "IETF drafts", summary: "6 new, 1 page.", facts: { state: "", next: "next 05:30", total: "97 in all", day: "6 in 24 h", age: "4 h ago" } },
+        { title: "OpenReview", summary: "Paused by you on 30 Nov.", facts: { state: { tone: "neutral", text: "paused" }, next: "—", total: "151 in all", day: "none in 24 h", age: "1 d ago" } },
+      ] },
+      { label: "Problem", count: "18", rows: [
+        { title: "Stack Exchange", summary: "31 new, 57 seen again, 3 pages.", facts: { state: "", next: "next 12:02", total: "1,104 in all", day: "88 in 24 h", age: "4 h ago" } },
+        { title: "Federal Register", summary: "19 new, 1 page.", facts: { state: "", next: "next 03:15", total: "276 in all", day: "19 in 24 h", age: "7 h ago" } },
+        { title: "CPSC recalls", summary: "2 new, 1 page.", facts: { state: "", next: "next 03:00", total: "64 in all", day: "2 in 24 h", age: "7 h ago" } },
+        { title: "NIH RePORTER", summary: "11 new, 2 pages. Deferred once: HTTP 429.", facts: { state: "", next: "next 02:40", total: "190 in all", day: "11 in 24 h", age: "7 h ago" } },
+      ] },
+    ],
+  },
+  radar: {
+    count: "38 capabilities",
+    facts: [
+      { key: "trend", label: "Twelve weeks", w: "w2" },
+      { key: "grade", label: "Evidence", w: "w4" },
+      { key: "items", label: "Items", w: "w2", mono: true, end: true },
+    ],
+    groups: [
+      { label: "Rising", count: "3", rows: [
+        { title: "Keyword spotting under 50 microwatts", summary: "Removes the second battery in hearables: always-on listening on the main cell.", facts: { trend: [2, 2, 3, 3, 5, 4, 6, 8, 9, 11, 12, 14], grade: "measured on silicon", items: "14 items" } },
+        { title: "Speech models in 256 KB of flash", summary: "Moves dictation from the phone to the accessory.", facts: { trend: [1, 1, 1, 2, 2, 3, 3, 3, 5, 6, 6, 9], grade: "measured, one lab", items: "9 items" } },
+        { title: "Printed primary cells that survive lamination", summary: "Lets a sensor tag be made on a label line.", facts: { trend: [0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5], grade: "claimed", items: "5 items" } },
+      ] },
+      { label: "Steady", count: "3", rows: [
+        { title: "Sensorless motor control with one shunt", summary: "Removes two amplifiers from a small drive.", facts: { trend: [6, 6, 7, 6, 7, 7, 6, 7, 7, 8, 7, 7], grade: "measured", items: "21 items" } },
+        { title: "Battery-free sensing at three metres", summary: "No battery to replace in cold-chain tags.", facts: { trend: [4, 4, 5, 4, 4, 5, 5, 4, 5, 5, 5, 5], grade: "measured, one lab", items: "11 items" } },
+        { title: "Sub-nanowatt temperature sensing", summary: "Makes an implant's sensor free in the power budget.", facts: { trend: [3, 3, 3, 4, 3, 3, 4, 3, 3, 4, 4, 3], grade: "simulation", items: "6 items" } },
+      ] },
+    ],
+  },
+  opportunities: {
+    count: "7 opportunities",
+    facts: [
+      { key: "proof", label: "Cheapest proof", w: "w3" },
+      { key: "potential", label: "Company potential", w: "w2" },
+    ],
+    groups: [
+      { label: "Ready for a first test", count: "2", rows: [
+        { title: "A wake-word module for hearing aids that runs on the main cell", summary: "Hearing-aid makers pay; today a second battery or a larger shell does the job.", facts: { proof: "2 weeks, a dev board", potential: "high" } },
+        { title: "Leak alarms for small compressor rooms without a gateway", summary: "Facility contractors pay; today a walk-round with an ultrasonic probe.", facts: { proof: "3 weeks, one site", potential: "medium" } },
+      ] },
+      { label: "Needs evidence", count: "2", rows: [
+        { title: "Cold-chain tags printed on the label line", summary: "Logistics firms would pay; the cell has one source and no field data.", facts: { proof: "not yet known", potential: "high" } },
+        { title: "A dictation accessory that never sends audio", summary: "Clinicians asked for it in two posted needs; accuracy is unproven.", facts: { proof: "4 weeks", potential: "medium" } },
+      ] },
+    ],
+  },
+  matches: {
+    count: "23 matches",
+    facts: [
+      { key: "fit", label: "Constraints", w: "w3" },
+      { key: "dir", label: "Found from", w: "w2" },
+    ],
+    groups: [
+      { label: "This week", count: "3", rows: [
+        { title: "Keyword spotting under 50 microwatts → A hearing aid that wakes on a word without a second battery", summary: "Power, latency and flash pass. Unit cost is unknown.", facts: { fit: "5 of 6 pass", dir: "capability" } },
+        { title: "Ultrasonic leak detection at the edge → Leaks found only at the monthly walk-round", summary: "All five numeric constraints pass on the field data.", facts: { fit: "5 of 5 pass", dir: "problem" } },
+        { title: "Printed zinc cells → A tag that logs temperature for 30 days", summary: "Capacity passes on paper. Shelf life fails at 40 °C.", facts: { fit: "3 of 5 pass", dir: "problem" } },
+      ] },
+    ],
+  },
+  lab: {
+    count: "6 experiments",
+    summary: { text: "The benchmark is not built yet. Six experiments are defined with their decision rules; E0 is done. Nothing downstream is built until the acceptance criteria pass." },
+    facts: [{ key: "state", label: "State", w: "w3" }],
+    groups: [
+      { label: "Experiments", count: "6", rows: [
+        { title: "E0 · Cost per call and failure shapes for each AI backend", summary: "Sets daily budgets before any schedule runs.", facts: { state: "done" } },
+        { title: "E1 · Channels C1, C2 and all baselines on the development set", summary: "Keep a channel if it adds 10% unique recall or reaches 0.5 on the low-attention subset.", facts: { state: { tone: "neutral", text: "not started" } } },
+        { title: "E2 · Local-model batch size 1, 10 and 30, two orderings", summary: "Largest batch within 3 points of single-item sensitivity.", facts: { state: { tone: "neutral", text: "not started" } } },
+        { title: "E3 · Strict, inclusion-biased and two-pass union", summary: "Cheapest configuration with sensitivity of 0.9 at a pass rate of 15% or less.", facts: { state: { tone: "neutral", text: "not started" } } },
+      ] },
+      { label: "Acceptance criteria", count: "4", rows: [
+        { title: "Held-out recall at 50 candidates a day of 0.80 or more", summary: "And 0.60 on the low-attention subset, no discipline below 0.50.", facts: { state: { tone: "neutral", text: "not measured" } } },
+        { title: "Prospective screen sensitivity of 0.90 or more on your labels", summary: "Measured in shadow mode over four weeks.", facts: { state: { tone: "neutral", text: "not measured" } } },
+      ] },
+    ],
+  },
+};
+const EVENTS = [
+  ["27 Nov 09:02", "First version published on arXiv", null],
+  ["30 Nov 08:14", "Fetched from arXiv and stored", "job 19 · arxiv 2611.04217"],
+  ["30 Nov 08:14", "A second version was seen", "v2 · 14 pages, 6 figures"],
+  ["30 Nov 08:14", "Linked to the repository tinyml/wake", "has code · not a stored item"],
+  ["30 Nov 11:02", "Seen again on Hugging Face", "hf_papers · 41 upvotes"],
+  ["30 Nov 11:40", "Embedded", "job 27 · BAAI/bge-small-en-v1.5 · 384 dimensions"],
+];
+const IDS = [["arxiv", "2611.04217"], ["doi", "10.48550/arXiv.2611.04217"], ["github", "tinyml/wake"], ["hf_paper", "2611.04217"], ["openreview", "Rx19kQw2"], ["pubmed", "41277862"], ["version", "v2"], ["url", "arxiv.org/abs/2611.04217"]];
+const PAPERS = [
+  { n: 13, date: "27 Nov 2026", field: "cs.SD", title: LONG, abstract: ABSTRACT, decision: "relevant", pick: false },
+  { n: 14, date: "27 Nov 2026", field: "cs.LG", title: "A survey of federated learning on resource-constrained devices", abstract: "We survey 214 papers on federated learning for devices with less than one megabyte of memory. We group them by communication pattern, compression method and privacy mechanism, and list open problems. No new method is proposed.", decision: null, pick: false },
+  { n: 15, date: "27 Nov 2026", field: "eess.SP", title: "A wake-up receiver at 40 nanowatts with −72 dBm sensitivity, measured on silicon", abstract: "A wake-up receiver in 65 nm CMOS draws 40 nanowatts while listening and reaches a sensitivity of −72 dBm at 2.4 GHz. The design replaces the usual envelope detector with a sampled comparator and is measured on twelve chips across temperature.", decision: null, pick: false },
+];
+
+// ---------- state ----------
+const state = { route: "inbox", sub: null, nav: "shown", narrowNav: "hidden", reviewNav: null, panel: false, panelW: 440, density: "comfortable", theme: "dark", titles: "sans", identity: "thread", hidden: {}, selected: 0, filter: null, palette: false, menu: false, paper: 0, stress: false };
+const PREFS = ["nav", "panelW", "density", "theme", "titles", "identity", "hidden"];
+try { Object.assign(state, JSON.parse(localStorage.getItem("tnl-shell-spike-r4") || "{}")); } catch { /* storage is optional */ }
+function save() { try { localStorage.setItem("tnl-shell-spike-r4", JSON.stringify(Object.fromEntries(PREFS.map((k) => [k, state[k]])))); } catch { /* optional */ } }
+
+function readHash() {
+  const [path, query] = (location.hash.slice(1) || "inbox").split("?");
+  const [route, sub] = path.split("/");
+  state.route = part(route) ? route : "inbox";
+  state.sub = sub || null;
+  const q = new URLSearchParams(query || "");
+  if (q.has("nav")) state.nav = state.narrowNav = q.get("nav") === "0" ? "hidden" : "shown";
+  else state.narrowNav = "hidden"; // on a narrow window the sidebar lies over the view, and going somewhere closes it
+  if (q.has("panel")) state.panel = q.get("panel") === "1";
+  for (const key of ["density", "theme", "titles", "identity"]) if (q.has(key)) state[key] = q.get(key);
+  if (q.has("show")) state.hidden[state.route] = (LISTS[state.route]?.facts || []).map((f) => f.key).filter((k) => !q.get("show").split(",").includes(k));
+  if (q.has("stress")) state.stress = q.get("stress") === "1";
+  if (q.get("fonts") === "0") document.querySelector('link[href*="fonts.googleapis.com/css2"]')?.remove();
+  if (q.has("fail")) review.failNext = q.get("fail") === "1";
+  if (q.get("motion") === "0") document.documentElement.style.setProperty("--tnl-motion", "0ms"); // for measuring: a page that draws no frames never finishes a transition
+  state.palette = q.get("palette") === "1";
+  state.menu = q.get("menu") === "1";
+  state.selected = Number(q.get("sel") || 0);
+  state.filter = null;
+  if (state.route !== "review") state.reviewNav = null;
+}
+const go = (path) => { if (location.hash === "#" + path) { readHash(); render(); } else location.hash = "#" + path; };
+const narrow = () => matchMedia("(max-width: 860px)").matches;
+const navState = () => (state.route === "review" ? state.reviewNav || "hidden" : narrow() ? state.narrowNav : state.nav);
+
+// ---------- rows ----------
+// Rows of unusual length, shown with stress=1 in the address, to see what real content does to the layout.
+const STRESS = { label: "Stress test", count: "5", rows: [
+  item("A unified framework for the joint optimisation of quantisation, pruning, knowledge distillation and neural architecture search for transformer-based keyword-spotting and speaker-verification models deployed on heterogeneous ultra-low-power microcontrollers with less than 256 kilobytes of flash memory and 64 kilobytes of static RAM", "A summary that runs on and on to see where it is cut: the method combines four techniques that are usually applied one after another, evaluates them on nine boards from four vendors, reports energy per inference at three supply voltages and two temperatures, and compares against twenty-three published baselines of which eleven could be reproduced from their released code and twelve could not.", "Proceedings of the IEEE International Solid-State Circuits Conference", "14 mo", "preprint", "28 Nov", "doi 10.48550/arXiv.2611.03842-a-very-long-identifier-with-a-suffix-that-does-not-end", true, 22),
+  item("github.com/an-organisation-with-a-very-long-name/an-extremely-long-repository-name-with-many-words-and-no-spaces/releases/tag/v2026.11.30-rc.1+build.5129", "A title that is one unbroken address.", "GitHub", "3 h", "release", "30 Nov", "github an-organisation-with-a-very-long-name/an-extremely-long-repository-name-with-many-words-and-no-spaces"),
+  item("TinyML", "", "arXiv", "1 min", "preprint", "1 Dec", "arxiv 2612.00001"),
+  item("Über die Größenordnung der Stromaufnahme energieautarker Funksensorknoten im Dauerbetrieb: Messungen, Fehlerquellen und Grenzfälle", "Ein Titel mit Umlauten und langen zusammengesetzten Wörtern wie Energieversorgungsschaltungsentwurf.", "arXiv", "2 d", "preprint", "27 Nov", "arxiv 2611.03000"),
+  item("低功耗唤醒词检测：面向电池供电边缘设备的事件驱动神经前端与自适应量化方法研究", "A title in Chinese, to see the fallback face and the line breaking.", "arXiv", "2 d", "preprint", "26 Nov", "arxiv 2611.02999"),
+] };
+STRESS.rows[0].ids = Array.from({ length: 23 }, (_, i) => [["arxiv", "doi", "github", "hf_paper", "openreview", "pubmed", "url"][i % 7], i % 7 === 6 ? "https://example.org/a/very/long/path/that/keeps/going/and/going/without/a/break/" + "segment-".repeat(6) + i : "2611.0" + (3842 + i)]);
+const groupsOf = (route) => { const g = LISTS[route]?.groups || []; return state.stress && route === "inbox" ? [STRESS, ...g] : g; };
+const rowsOf = (route) => groupsOf(route).flatMap((g) => g.rows);
+function hiddenFacts(route) {
+  if (!state.hidden[route]) state.hidden[route] = (LISTS[route]?.facts || []).filter((f) => f.off).map((f) => f.key);
+  return state.hidden[route];
+}
+function factNode(def, value) {
+  const cls = ["tnl-fact", "tnl-fact--" + def.w, def.mono && "tnl-fact--mono", def.end && "tnl-fact--end"].filter(Boolean).join(" ");
+  if (Array.isArray(value)) return h("span", { class: cls }, spark(value));
+  if (value && typeof value === "object") return h("span", { class: cls }, h("span", { class: "tnl-status tnl-status--" + value.tone }, value.text));
+  return h("span", { class: cls }, value);
+}
+function rowNode(route, row, index) {
+  const defs = (LISTS[route]?.facts || []).filter((f) => !hiddenFacts(route).includes(f.key));
+  return h("li", {
+    class: "tnl-row", role: "option", id: "row-" + index, tabindex: index === state.selected ? "0" : "-1",
+    "aria-selected": String(state.panel && index === state.selected),
+    onclick: () => activate(route, index), ondblclick: () => open(route, index),
+  },
+    h("span", { class: "tnl-row__title", title: row.title }, row.title),
+    h("span", { class: "tnl-row__facts" }, defs.map((d) => factNode(d, row.facts[d.key]))),
+    row.summary ? h("span", { class: "tnl-row__summary" + (row.danger ? " tnl-row__summary--danger" : "") }, row.summary) : null);
+}
+function listNode(route, groups) {
+  let index = 0;
+  const filter = (state.filter || "").toLowerCase();
+  const kids = [];
+  for (const g of groups) {
+    const rows = g.rows.map((row) => ({ row, index: index++ })).filter(({ row }) => !filter || (row.title + " " + (row.summary || "")).toLowerCase().includes(filter));
+    if (rows.length === 0) continue;
+    kids.push(h("li", { class: "tnl-listgroup", role: "presentation" }, g.label, h("span", {}, filter ? String(rows.length) : g.count)));
+    kids.push(rows.map(({ row, index }) => rowNode(route, row, index)));
+  }
+  if (kids.length === 0) kids.push(h("li", { class: "tnl-prose tnl-prose--muted", role: "presentation" }, "Nothing here matches the filter."));
+  return h("ul", { class: "tnl-list", role: "listbox", "aria-label": part(route).name, "data-rail": LISTS[route].rail ? "" : null, "data-hide": hiddenFacts(route).includes("summary") ? "summary" : null }, kids);
+}
+// A click opens the detail panel on the row (the owner's decision of 2026-12-01). The whole page is on Enter, on a double click and on the panel's first action.
+function activate(route, index) { state.selected = index; state.panel = true; render(); $("row-" + index)?.focus(); }
+function open(route, index) { const row = rowsOf(route)[index]; if (row?.page) go(row.page); else activate(route, index); }
+
+// ---------- the detail panel: the second level of a thing ----------
+function disclosure(name, count, body, opts = {}) {
+  return h("details", { class: "tnl-disclosure", open: opts.open },
+    h("summary", {}, name, opts.hint ? h("span", { class: "tnl-disclosure__hint" }, opts.hint) : null, h("span", { class: "tnl-disclosure__count" }, count)),
+    body ? h("div", { class: "tnl-disclosure__body" }, body) : null);
+}
+const kv = (pairs, cls = "") => h("dl", { class: "tnl-kv " + cls }, pairs.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]));
+const stages = (done) => h("span", { class: "tnl-stages", role: "img", "aria-label": `${done} of 4 stages done` }, [0, 1, 2, 3].map((i) => h("i", { class: i < done ? "is-done" : null })));
+const action = (label, key, opts = {}) => h("button", { class: "tnl-button" + (opts.strong ? " tnl-button--strong" : ""), type: "button", onclick: opts.run }, label, key ? kbd(key, true) : null);
+
+function panelContent() {
+  const route = state.route;
+  const close = h("button", { class: "tnl-iconbutton is-end", type: "button", "aria-label": "Close the panel", title: "Close   Esc", html: ICON.close, onclick: () => { state.panel = false; render(); } });
+  if (route === "review") {
+    return [h("div", { class: "tnl-panel__scroll" },
+      h("p", { class: "tnl-meta" }, "Criteria", close),
+      h("h2", { class: "tnl-title" }, "What counts as relevant"),
+      h("p", { class: "tnl-prose" }, "Relevant means: I would want this on my daily shortlist for a closer look, because it may be a real advance that a product could be built on. Judge from the title and abstract only, as you would on the day it appeared."),
+      disclosure("Relevant", kbd("1"), h("p", { class: "tnl-prose tnl-prose--muted" }, "A practical limit is removed or moved a lot: power, cost, size, memory, speed, availability, or something not possible before."), { open: true }),
+      disclosure("Not relevant", kbd("2"), h("p", { class: "tnl-prose tnl-prose--muted" }, "An incremental gain, a survey, a benchmark, pure theory with no path to use, or not a technology.")),
+      disclosure("Uncertain", kbd("3"), h("p", { class: "tnl-prose tnl-prose--muted" }, "You cannot tell: the evidence is too thin, or the field is outside what you can judge. This is a real answer.")),
+      disclosure("Top pick", kbd("S"), h("p", { class: "tnl-prose tnl-prose--muted" }, "On top of relevant: one of the few you would put in a top-ten list for that day.")))];
+  }
+  const row = rowsOf(route)[state.selected] || rowsOf(route)[0];
+  if (!row) return [h("div", { class: "tnl-panel__scroll" }, h("p", { class: "tnl-meta" }, "Nothing is chosen", close))];
+  if (route === "inbox") {
+    return [h("div", { class: "tnl-panel__scroll" },
+      h("p", { class: "tnl-meta" }, `${row.facts.source} · ${row.kind} · published ${row.published}`, close),
+      h("h2", { class: "tnl-title" }, row.title),
+      h("p", { class: "tnl-statusline" }, stages(row.embedded ? 2 : 1), row.embedded ? "Stored and embedded. Not screened yet." : "Stored. It has no vector yet."),
+      h("p", { class: "tnl-prose" }, row.title === LONG ? ABSTRACT : row.summary),
+      disclosure("Identifiers", String(row.ids ? row.ids.length : 1 + row.more), kv(row.ids || (row.title === LONG ? IDS : [row.facts.id.split(" ")]), "tnl-kv--mono")),
+      disclosure("History", row.title === LONG ? "6 events" : "2 events", h("ol", { class: "tnl-timeline" }, (row.title === LONG ? EVENTS : EVENTS.slice(1, 2).concat([EVENTS[5]])).map(([t, s]) => h("li", {}, h("time", {}, t), h("span", {}, s)))))),
+    h("div", { class: "tnl-panel__actions" },
+      action("Open trace", "↵", { strong: true, run: () => go("trace/item") }), action("Open source", "O"), action("Record as missed", "M"))];
+  }
+  const defs = LISTS[route].facts;
+  return [h("div", { class: "tnl-panel__scroll" },
+    h("p", { class: "tnl-meta" }, part(route).name, close),
+    h("h2", { class: "tnl-title" }, row.title),
+    row.summary ? h("p", { class: "tnl-prose" }, row.summary) : null,
+    disclosure("Facts", String(defs.length), kv(defs.map((d) => [d.label, Array.isArray(row.facts[d.key]) ? spark(row.facts[d.key]) : row.facts[d.key]?.text ?? (row.facts[d.key] || "running normally")])), { open: true }),
+    route === "sources" ? disclosure("Last runs", "7", kv([["today 09:40", "ok"], ["today 08:40", "ok"], ["today 07:40", "ok"]], "tnl-kv--mono")) : disclosure("Evidence", "3", h("p", { class: "tnl-prose tnl-prose--muted" }, "The items and quotes this rests on appear here."))),
+  route === "sources" ? h("div", { class: "tnl-panel__actions" }, action("Run now", "R", { strong: true }), action("Pause", "P")) : null];
+}
+
+// ---------- views ----------
+function header(extra = {}) {
+  const p = part(state.route);
+  const hiddenNav = navState() === "hidden";
+  const crumbs = [p.group || p.crumb, ...(extra.crumbs || [])];
+  return h("header", { class: "tnl-header" },
+    hiddenNav ? h("button", { class: "tnl-iconbutton", type: "button", style: "margin-left: calc(var(--tnl-space-unit) * -2)", "aria-label": "Show the sidebar", title: "Show the sidebar   [", html: ICON.nav, onclick: toggleNav }) : null,
+    h("p", { class: "tnl-crumbs" }, crumbs.flatMap((c) => [typeof c === "string" ? h("span", {}, c) : h("a", { href: c.href }, c.name), h("span", { "aria-hidden": "true" }, "/")]), h("h1", {}, p.name)),
+    extra.note ? h("span", { class: "tnl-header__note" }, extra.note) : null,
+    extra.note2 ? h("span", { class: "tnl-header__note" }, extra.note2) : null,
+    p.built ? null : h("span", { class: "tnl-header__note tnl-header__note--faint", title: "This part is not built yet; the rows are invented to show how it would sit in the shell." }, "illustrative"),
+    h("div", { class: "tnl-header__end" },
+      hiddenNav ? h("button", { class: "tnl-searchtrigger", type: "button", onclick: () => togglePalette(true) }, h("span", {}, "Search or jump to…"), kbd("Ctrl K")) : null,
+      extra.actions || null,
+      p.kind === "list" ? (state.filter === null
+        ? h("button", { class: "tnl-button", type: "button", title: "Filter   /", onclick: () => { state.filter = ""; render(); $("filter").focus(); } }, "Filter")
+        : h("input", { class: "tnl-input tnl-input--quiet", id: "filter", type: "search", placeholder: "Filter this list", value: state.filter, "aria-label": "Filter this list",
+            oninput: (e) => { state.filter = e.target.value; renderBody(); }, onkeydown: (e) => { if (e.key === "Escape") { state.filter = null; render(); } } })) : null,
+      h("button", { class: "tnl-button", type: "button", "aria-expanded": String(state.menu), onclick: (e) => { e.stopPropagation(); state.menu = !state.menu; render(); } }, "Display"),
+      p.kind === "list" || p.kind === "reading" || p.kind === "review" ? h("button", { class: "tnl-iconbutton", type: "button", "aria-pressed": String(state.panel), "aria-label": state.route === "review" ? "Criteria" : "Detail panel", title: (state.route === "review" ? "Criteria   ?" : "Detail panel   ]"), html: ICON.panel, onclick: togglePanel }) : null));
+}
+function summaryNode(s) {
+  if (!s) return null;
+  return h("div", { class: "tnl-summary" }, h("p", {}, s.text),
+    s.columns ? disclosure(s.more, "", h("div", { class: "tnl-summary__grid" }, s.columns.map(([name, pairs]) => h("div", {}, h("h3", {}, name), kv(pairs, "tnl-kv--end"))))) : null);
+}
+function body() {
+  const route = state.route, p = part(route);
+  if (p.kind === "list") {
+    const list = LISTS[route];
+    return h("div", { class: "tnl-view tnl-view--list" }, h("div", { class: "tnl-view__body" },
+      list.filter && state.filter === null ? h("button", { class: "tnl-chip", type: "button", title: "Remove this filter" }, list.filter, h("span", { "aria-hidden": "true" }, "×")) : null,
+      summaryNode(list.summary),
+      listNode(route, groupsOf(route))));
+  }
+  if (route === "edition") {
+    const pick = (r, n) => LISTS[r].groups.flatMap((g) => g.rows).slice(0, n);
+    const section = (label, note, r, rows) => [h("h2", { class: "tnl-sectionlabel" }, label, h("span", {}, note)),
+      h("ul", { class: "tnl-list" }, rows.map((row) => h("li", {}, h("a", { class: "tnl-row", href: "#" + r }, h("span", { class: "tnl-row__title" }, row.title), h("span", { class: "tnl-row__facts" }, h("span", { class: "tnl-fact" }, part(r).name)), h("span", { class: "tnl-row__summary" }, row.summary)))))];
+    return h("div", { class: "tnl-view tnl-view--reading" }, h("div", { class: "tnl-view__body" },
+      h("p", { class: "tnl-meta" }, "Tuesday 1 December 2026 · Edition 14"),
+      h("h2", { class: "tnl-title tnl-title--page" }, "One match is ready for a first test, and a capability you watch crossed a line overnight."),
+      h("p", { class: "tnl-prose tnl-prose--muted" }, "212 items arrived since yesterday. Two are worth your time today; the rest is in the Inbox. The cover above this page is the landing with its ink; it is not part of this spike."),
+      section("Fired on your theses", "1", "radar", pick("radar", 1)),
+      section("Ready for a decision", "2", "opportunities", pick("opportunities", 2)),
+      section("New needs that match what you hold", "2", "matches", pick("matches", 2)),
+      section("Under-noticed", "2", "radar", pick("radar", 3).slice(1)),
+      section("Second look", "1", "inbox", [rowsOf("inbox")[12]]),
+      h("h2", { class: "tnl-sectionlabel" }, "Lead time"),
+      h("p", { class: "tnl-prose tnl-prose--muted" }, spark([9, 11, 10, 13, 12, 15, 14, 17, 16, 19, 18, 19]), "  A median of 19 days ahead of the mainstream marker over twelve weeks.")));
+  }
+  if (route === "trace" && !state.sub) {
+    return h("div", { class: "tnl-view tnl-view--reading" }, h("div", { class: "tnl-view__body" },
+      h("h2", { class: "tnl-title tnl-title--page" }, "Why is it not here?"),
+      h("p", { class: "tnl-prose tnl-prose--muted" }, "Paste any reference: an arXiv address, a DOI, a repository or a title. You see whether it was stored, what each stage said, and where it fell out."),
+      h("form", { style: "display:flex; gap: calc(var(--tnl-space-unit) * 2)", onsubmit: (e) => { e.preventDefault(); go("trace/item"); } },
+        h("input", { class: "tnl-input tnl-input--large", type: "search", placeholder: "https://arxiv.org/abs/2611.04217", "aria-label": "Reference" }),
+        h("button", { class: "tnl-button tnl-button--primary", type: "submit", style: "height: calc(var(--tnl-space-unit) * 12); padding: 0 calc(var(--tnl-space-unit) * 5)" }, "Look up")),
+      h("h2", { class: "tnl-sectionlabel" }, "Recently traced"),
+      h("ul", { class: "tnl-list" }, rowsOf("inbox").slice(0, 3).map((row) => h("li", {}, h("a", { class: "tnl-row", href: "#trace/item" }, h("span", { class: "tnl-row__title" }, row.title), h("span", { class: "tnl-row__facts" }, h("span", { class: "tnl-fact tnl-fact--mono" }, row.facts.age)), h("span", { class: "tnl-row__summary" }, row.embedded ? "Stored and embedded. Not screened yet." : "Stored. It has no vector yet.")))))));
+  }
+  if (route === "trace") {
+    const moreIds = h("div", { hidden: true }, kv(IDS.slice(3), "tnl-kv--mono tnl-kv--end"));
+    return h("div", { class: "tnl-view tnl-view--page" }, h("div", { class: "tnl-view__body" },
+      h("article", {},
+        h("p", { class: "tnl-meta" }, "arXiv · preprint · published 27 Nov 2026"),
+        h("h2", { class: "tnl-title tnl-title--page" }, LONG),
+        h("p", { class: "tnl-statusline tnl-statusline--lead" }, stages(2), "Stored 30 Nov from arXiv and Hugging Face. Embedded. Not screened yet: screening starts in step 2."),
+        h("h2", { class: "tnl-sectionlabel" }, "History", h("span", {}, "6 events"),
+          h("button", { class: "tnl-button is-end", type: "button", "aria-pressed": "false", onclick: (e) => {
+            const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
+            e.currentTarget.setAttribute("aria-pressed", String(on)); e.currentTarget.textContent = on ? "Hide technical detail" : "Show technical detail";
+            document.querySelector(".tnl-timeline").dataset.detail = on ? "shown" : "hidden"; } }, "Show technical detail")),
+        h("ol", { class: "tnl-timeline", "data-detail": "hidden" }, EVENTS.map(([t, s, d]) => h("li", {}, h("time", {}, t),
+          h("div", {}, h("div", { class: "tnl-timeline__title" }, s), d ? h("p", { class: "tnl-timeline__detail" }, d) : null))))),
+      h("aside", { "aria-label": "Record" },
+        h("h2", { class: "tnl-sectionlabel", style: "margin-top: 0" }, "Record"),
+        disclosure("Identifiers", "8", [kv(IDS.slice(0, 3), "tnl-kv--mono tnl-kv--end"), moreIds,
+          h("button", { class: "tnl-button", type: "button", style: "margin: calc(var(--tnl-space-unit) * 2) 0 0 calc(var(--tnl-space-unit) * -2.5); height: calc(var(--tnl-space-unit) * 6)", onclick: (e) => { moreIds.hidden = false; e.target.remove(); } }, "5 more")], { open: true }),
+        disclosure("Seen by", "2", kv([["arXiv", "30 Nov 08:14"], ["Hugging Face", "30 Nov 11:02"]], "tnl-kv--mono tnl-kv--end")),
+        disclosure("Versions", "2", kv([["v1", "27 Nov 09:02"], ["v2", "30 Nov 08:14"]], "tnl-kv--mono tnl-kv--end")),
+        disclosure("Observations", "2", kv([["categories", "cs.SD, eess.AS, cs.LG"], ["upvotes", "41"]], "tnl-kv--end")),
+        disclosure("Links", "2", kv([["has code", "github.com/tinyml/wake"], ["cited by", "TinyKWS: quantized keyword spotting"]], "tnl-kv--end")),
+        disclosure("Evidence", "none", h("p", { class: "tnl-prose tnl-prose--muted" }, "No evidence has been entered.")),
+        disclosure("Screens", "none", h("p", { class: "tnl-prose tnl-prose--muted" }, "Not screened yet. Screening starts in step 2.")))));
+  }
+  // Paper Review
+  const paper = PAPERS[state.paper];
+  const pressed = (value) => (value === "pick" ? paper.pick : paper.decision === value);
+  const choice = (value, label, key) => h("button", { class: "tnl-choice tnl-choice--" + value, type: "button", "aria-pressed": String(pressed(value)), onclick: () => decide(value) }, h("span", { html: ICON[value] }), label, kbd(key));
+  const mine = review.unsaved === paper.n;
+  const saved = mine && review.save === "failed" ? h("span", { class: "tnl-status tnl-status--danger" }, "This decision is not saved")
+    : mine ? h("span", { class: "tnl-status tnl-status--info" }, "Saving…")
+    : paper.decision ? h("span", { class: "tnl-status" }, "Saved") : h("span", { class: "tnl-status tnl-status--neutral" }, "Not decided yet");
+  return h("div", { class: "tnl-view tnl-view--reading" }, h("div", { class: "tnl-view__body" },
+    h("p", { class: "tnl-meta" }, `Paper ${paper.n} of 60 · ${paper.date} · ${paper.field}`, h("a", { class: "tnl-link is-end", href: "#review" }, "Open on arXiv ↗")),
+    h("h2", { class: "tnl-title tnl-title--page" }, paper.title),
+    h("p", { class: "tnl-prose tnl-prose--reading" }, paper.abstract),
+    h("div", { class: "tnl-choices", role: "group", "aria-label": "Decision" }, choice("relevant", "Relevant", "1"), choice("not", "Not relevant", "2"), choice("uncertain", "Uncertain", "3"), choice("pick", "Top pick", "S")),
+    h("p", { class: "tnl-choices__state", "aria-live": "polite" }, saved),
+    disclosure("Three separate questions", h("span", {}, kbd("T"), " ", kbd("P"), " ", kbd("I")), kv([["Technical advance", "not answered"], ["Product potential", "not answered"], ["Personal interest", "not answered"]]), { hint: "optional" }),
+    disclosure("Why not", "", h("p", { class: "tnl-prose tnl-prose--muted" }, "Incremental · survey · no evidence · not a technology · outside my field"), { hint: "optional" }),
+    disclosure("Note", kbd("N"), h("input", { class: "tnl-input", type: "text", placeholder: "Anything you want to remember about this paper", "aria-label": "Note" })),
+    h("div", { class: "tnl-pager" }, action("← Back", "K", { run: () => step(-1) }), action("Next", "J", { run: () => step(1) }), action(`Next undecided · ${60 - decidedCount()} left`, "U", { run: () => step(1) }))));
+}
+
+// ---------- Paper Review: what is decided, and whether it is saved ----------
+// The spike has no server. A decision is "saved" after 600 ms, unless the next save was told to fail.
+const review = { save: "saved", savedAt: "12:14", unsaved: null, failNext: false };
+const decidedCount = () => 11 + PAPERS.filter((x) => x.decision).length - (review.unsaved !== null && PAPERS.find((x) => x.n === review.unsaved)?.decision ? 1 : 0);
+function saveNote() {
+  if (review.save === "saving") return h("span", { class: "tnl-status tnl-status--info", role: "status" }, "Saving…");
+  if (review.save === "failed") return h("span", { class: "tnl-status tnl-status--danger", role: "alert" }, "1 decision not saved");
+  return h("span", { class: "tnl-status", role: "status" }, "All saved · " + review.savedAt);
+}
+function persist(n) {
+  review.save = "saving"; review.unsaved = n; render();
+  setTimeout(() => {
+    if (review.failNext) { review.failNext = false; review.save = "failed"; }
+    else { review.save = "saved"; review.unsaved = null; review.savedAt = new Date().toTimeString().slice(0, 5); }
+    render();
+  }, 600);
+}
+function decide(value) { const p = PAPERS[state.paper]; if (value === "pick") p.pick = !p.pick; else p.decision = value; persist(p.n); }
+function step(by) { state.paper = (state.paper + by + PAPERS.length) % PAPERS.length; renderBody(); }
+
+// ---------- display options ----------
+function menu() {
+  const p = part(state.route), list = LISTS[state.route];
+  const seg = (key, options) => h("div", { class: "tnl-segmented", role: "group" }, options.map(([value, label]) => h("button", { type: "button", "aria-pressed": String(state[key] === value), onclick: () => { state[key] = value; save(); render(); } }, label)));
+  const hidden = list ? hiddenFacts(state.route) : [];
+  const check = (key, label, tech) => h("label", { class: "tnl-menu__check" }, h("input", { type: "checkbox", checked: !hidden.includes(key), onchange: (e) => {
+    state.hidden[state.route] = e.target.checked ? hidden.filter((k) => k !== key) : [...hidden, key]; save(); render(); } }), label, tech ? h("i", {}, "technical") : null);
+  return h("div", { class: "tnl-menu", role: "dialog", "aria-label": "Display options", onclick: (e) => e.stopPropagation() },
+    p.kind === "list" ? [h("p", { class: "tnl-menu__label" }, "Density"), seg("density", [["comfortable", "Comfortable"], ["compact", "Compact"]]),
+      h("p", { class: "tnl-menu__label" }, "Show in each row"), check("summary", "Summary sentence"), list.facts.map((f) => check(f.key, f.label, f.tech))] : null,
+    h("p", { class: "tnl-menu__label" }, "Titles"), seg("titles", [["sans", "Sans"], ["serif", "Serif"]]),
+    h("p", { class: "tnl-menu__label" }, "Theme"), seg("theme", [["dark", "Dark"], ["light", "Light"]]),
+    h("p", { class: "tnl-menu__label" }, "Identity (candidates, spike only)"), seg("identity", [["plain", "Plain"], ["thread", "Thread"], ["ink", "Ink"], ["scale", "Scale"]]),
+    state.route === "review" ? [h("p", { class: "tnl-menu__label" }, "Spike only"), h("label", { class: "tnl-menu__check" }, h("input", { type: "checkbox", checked: review.failNext, onchange: (e) => { review.failNext = e.target.checked; } }), "Make the next save fail")] : null);
+}
+
+// ---------- the command palette ----------
+let paletteIndex = 0, paletteQuery = "";
+function paletteItems() {
+  const q = paletteQuery.trim().toLowerCase();
+  const items = [];
+  if (q && /arxiv|doi|10\.\d{4}|github\.com|https?:|\d{4}\.\d{4,5}/i.test(q)) items.push({ group: "Trace", label: `Trace “${paletteQuery.trim()}”`, hint: "Why is it not here?", run: () => go("trace/item") });
+  for (const p of PARTS) items.push({ group: "Go to", label: p.name, hint: p.group || p.crumb, run: () => go(p.id) });
+  if (q.length >= 2) for (const row of rowsOf("inbox")) items.push({ group: "Items", label: row.title, hint: row.facts.source, run: () => go("trace/item"), item: true });
+  items.push(
+    { group: "Actions", label: navState() === "hidden" ? "Show the sidebar" : "Hide the sidebar", key: "[", run: toggleNav },
+    { group: "Actions", label: state.panel ? "Close the detail panel" : "Open the detail panel", key: "]", run: togglePanel },
+    { group: "Actions", label: state.density === "compact" ? "Density: comfortable" : "Density: compact", run: () => { state.density = state.density === "compact" ? "comfortable" : "compact"; save(); render(); } },
+    { group: "Actions", label: state.theme === "dark" ? "Theme: light" : "Theme: dark", run: () => { state.theme = state.theme === "dark" ? "light" : "dark"; save(); render(); } },
+    { group: "Actions", label: state.titles === "serif" ? "Titles: sans" : "Titles: serif", run: () => { state.titles = state.titles === "serif" ? "sans" : "serif"; save(); render(); } },
+    { group: "Actions", label: "Record a missed discovery", key: "M", run: () => go("trace") },
+    { group: "Spike only", label: "Next identity candidate (now: " + state.identity + ")", run: () => { const all = ["plain", "thread", "ink", "scale"]; state.identity = all[(all.indexOf(state.identity) + 1) % all.length]; save(); render(); } },
+    { group: "Spike only", label: "Make the next save in Paper Review fail", run: () => { review.failNext = true; } });
+  return q ? items.filter((i) => i.group === "Trace" || (i.label + " " + (i.hint || "")).toLowerCase().includes(q)) : items.filter((i) => !i.item);
+}
+function palette() {
+  const items = paletteItems();
+  paletteIndex = Math.max(0, Math.min(paletteIndex, items.length - 1));
+  const list = [];
+  let group = null;
+  items.forEach((it, i) => {
+    if (it.group !== group) { group = it.group; list.push(h("li", { class: "tnl-palette__group", role: "presentation" }, group)); }
+    list.push(h("li", { class: "tnl-palette__item", role: "option", id: "palette-" + i, "aria-selected": String(i === paletteIndex), onclick: () => runPalette(i), onmousemove: () => { if (paletteIndex !== i) { paletteIndex = i; refreshPalette(); } } },
+      h("span", {}, it.label), it.key ? h("span", { class: "tnl-palette__hint" }, kbd(it.key)) : h("span", { class: "tnl-palette__hint" }, it.hint || "")));
+  });
+  if (items.length === 0) list.push(h("li", { class: "tnl-palette__group", role: "presentation" }, "Nothing matches. Paste a reference to trace it."));
+  return h("div", { class: "tnl-scrim", onclick: (e) => { if (e.target === e.currentTarget) togglePalette(false); } },
+    h("div", { class: "tnl-palette", role: "dialog", "aria-label": "Search and commands" },
+      h("input", { class: "tnl-palette__input", id: "palette-input", type: "text", placeholder: "Go to a part, find an item, paste a reference, run an action", value: paletteQuery, autocomplete: "off", role: "combobox", "aria-expanded": "true", "aria-controls": "palette-list", "aria-activedescendant": "palette-" + paletteIndex,
+        oninput: (e) => { paletteQuery = e.target.value; paletteIndex = 0; refreshPalette(); },
+        onkeydown: (e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = paletteItems().length; paletteIndex = (paletteIndex + (e.key === "ArrowDown" ? 1 : -1) + n) % n; refreshPalette(); }
+          else if (e.key === "Enter") { e.preventDefault(); runPalette(paletteIndex); }
+        } }),
+      h("ul", { class: "tnl-palette__list", id: "palette-list", role: "listbox" }, list),
+      h("div", { class: "tnl-palette__foot" }, h("span", {}, kbd("↑"), kbd("↓"), "move"), h("span", {}, kbd("↵"), "open"), h("span", {}, kbd("Esc"), "close"))));
+}
+function refreshPalette() {
+  const old = $("palette-list"); if (!old) return;
+  const fresh = palette().querySelector("#palette-list");
+  old.replaceWith(fresh);
+  $("palette-input").setAttribute("aria-activedescendant", "palette-" + paletteIndex);
+  $("palette-" + paletteIndex)?.scrollIntoView({ block: "nearest" });
+}
+function runPalette(i) { const it = paletteItems()[i]; if (!it) return; togglePalette(false); it.run(); }
+// The spike redraws whole regions, so the element that had focus is replaced by a new one. These two
+// find its successor by id, or by tag and name. (React keeps the element; production needs neither.)
+function focusKey(el) {
+  if (!el || el === document.body) return null;
+  return { id: el.id || null, tag: el.tagName, name: el.getAttribute("aria-label") || el.textContent.trim().slice(0, 40) };
+}
+function refocus(key) {
+  if (!key) return;
+  const el = key.id ? $(key.id) : [...document.querySelectorAll(key.tag)].find((e) => !e.closest("[inert]") && (e.getAttribute("aria-label") || e.textContent.trim().slice(0, 40)) === key.name);
+  el?.focus();
+}
+let focusBefore = null;
+function togglePalette(on) {
+  const next = on ?? !state.palette;
+  if (next && !state.palette) focusBefore = focusKey(document.activeElement);
+  state.palette = next; paletteQuery = ""; paletteIndex = 0; render();
+  if (state.palette) $("palette-input").focus(); else refocus(focusBefore);
+}
+function toggleNav() {
+  const next = navState() === "hidden" ? "shown" : "hidden";
+  if (state.route === "review") state.reviewNav = next; else if (narrow()) state.narrowNav = next; else { state.nav = next; save(); }
+  render();
+}
+function togglePanel() { state.panel = !state.panel; render(); }
+
+// ---------- render ----------
+function renderBody() { const old = document.querySelector("#main .tnl-view"); const fresh = body(); if (old) old.replaceWith(fresh); else $("main").append(fresh); }
+function render() {
+  const hadFocus = focusKey(document.activeElement);
+  const root = document.documentElement;
+  root.dataset.theme = state.theme; root.dataset.density = state.density; root.dataset.titles = state.titles; root.dataset.identity = state.identity;
+  const app = $("app"), p = part(state.route);
+  app.dataset.nav = navState();
+  const panelOpen = state.panel && (p.kind === "list" || p.kind === "reading" || p.kind === "review") && !(state.route === "trace");
+  app.dataset.panel = panelOpen ? "open" : "closed";
+  if (panelOpen) app.style.setProperty("--panel-w", state.panelW + "px"); else app.style.removeProperty("--panel-w");
+  $("sidebar").inert = navState() === "hidden";
+  $("panel").inert = !panelOpen;
+  document.querySelector(".tnl-wordmark .tnl-iconbutton").innerHTML = ICON.nav;
+
+  let group;
+  $("nav").replaceChildren(...PARTS.flatMap((x) => {
+    const out = [];
+    if (x.group !== group) { group = x.group; out.push(h("div", { class: "tnl-navgroup" }, x.group ? h("p", { class: "tnl-navgroup__label" }, x.group) : null)); }
+    out.push(h("a", { class: "tnl-navlink", href: "#" + x.id, "aria-current": x.id === state.route ? "page" : null }, x.name));
+    return out;
+  }));
+
+  const extra = {};
+  if (p.kind === "list") extra.note = LISTS[state.route].count;
+  if (state.route === "trace" && state.sub) { extra.crumbs = [{ name: "Inbox", href: "#inbox" }]; extra.actions = [action("Record as missed", "M"), action("Open source ↗", "O")]; }
+  let reviewBars = [];
+  if (state.route === "review") {
+    const done = decidedCount(), failed = review.save === "failed";
+    extra.note = `${done} of 60 decided`;
+    extra.note2 = saveNote();
+    extra.actions = [h("button", { class: "tnl-button", type: "button", disabled: true, title: "Available when all 60 are decided and saved" }, "Submit and lock")];
+    reviewBars = [
+      h("div", { class: "tnl-progress", role: "progressbar", "aria-label": "Papers decided and saved", "aria-valuemin": "0", "aria-valuemax": "60", "aria-valuenow": String(done) },
+        h("i", { style: `width: ${done / 60 * 100}%` }), failed ? h("i", { class: "is-failed", style: `width: ${1 / 60 * 100}%` }) : null),
+      failed ? h("div", { class: "tnl-alert", role: "alert" },
+        h("p", {}, h("strong", {}, `The decision for paper ${review.unsaved} was not saved.`), " It is kept on this page. Do not close the page before it is saved."),
+        h("button", { class: "tnl-button tnl-button--outline", type: "button", onclick: () => persist(review.unsaved) }, "Try again")) : null,
+    ];
+  }
+  $("main").replaceChildren(...[header(extra), ...reviewBars, body(), state.menu ? menu() : null].filter(Boolean));
+  $("panel-inner").replaceChildren(...(panelOpen ? panelContent().filter(Boolean) : []));
+  $("splitter").setAttribute("aria-valuenow", String(state.panelW));
+  $("overlay").replaceChildren(...(state.palette ? [palette()] : []));
+  document.title = `${p.name} · round four (superseded)`;
+  if (document.activeElement === document.body) refocus(hadFocus);
+}
+
+// ---------- the splitter: drag, or the arrow keys ----------
+const limit = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+function setPanelWidth(px) {
+  state.panelW = Math.round(Math.max(limit("--tnl-panel-min"), Math.min(limit("--tnl-panel-max"), px)));
+  $("app").style.setProperty("--panel-w", state.panelW + "px");
+  $("splitter").setAttribute("aria-valuenow", String(state.panelW));
+}
+$("splitter").addEventListener("pointerdown", (e) => {
+  e.preventDefault(); $("app").classList.add("is-dragging"); $("splitter").setPointerCapture(e.pointerId);
+  const move = (ev) => setPanelWidth(window.innerWidth - ev.clientX);
+  const up = () => { $("app").classList.remove("is-dragging"); $("splitter").removeEventListener("pointermove", move); $("splitter").removeEventListener("pointerup", up); save(); };
+  $("splitter").addEventListener("pointermove", move); $("splitter").addEventListener("pointerup", up);
+});
+$("splitter").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") { setPanelWidth(state.panelW + 16); save(); }
+  else if (e.key === "ArrowRight") { setPanelWidth(state.panelW - 16); save(); }
+  else if (e.key === "Enter") { state.panel = false; render(); }
+});
+
+// ---------- keys ----------
+document.addEventListener("click", (e) => {
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (act === "nav") toggleNav(); else if (act === "palette") togglePalette(true);
+  else if (state.menu && !e.target.closest(".tnl-menu")) { state.menu = false; render(); }
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); togglePalette(); return; }
+  if (e.key === "Escape") {
+    if (state.palette) togglePalette(false); else if (state.menu) { state.menu = false; render(); } else if (state.panel) { state.panel = false; render(); }
+    return;
+  }
+  if (state.palette || e.target.closest("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
+  const p = part(state.route), key = e.key.toLowerCase();
+  if (key === "[") toggleNav();
+  else if (key === "]" || (key === "?" && state.route === "review")) togglePanel();
+  else if (key === "/" && p.kind === "list") { e.preventDefault(); state.filter = state.filter ?? ""; render(); $("filter").focus(); }
+  else if (p.kind === "list") {
+    const n = rowsOf(state.route).length;
+    if (key === "j" || key === "arrowdown" || key === "k" || key === "arrowup") {
+      e.preventDefault(); state.selected = Math.max(0, Math.min(n - 1, state.selected + (key === "j" || key === "arrowdown" ? 1 : -1)));
+      render(); const row = $("row-" + state.selected); row?.focus(); row?.scrollIntoView({ block: "nearest" });
+    } else if (key === " ") { e.preventDefault(); togglePanel(); }
+    else if (key === "enter") open(state.route, state.selected);
+  } else if (state.route === "review") {
+    if (key === "1") decide("relevant"); else if (key === "2") decide("not"); else if (key === "3") decide("uncertain"); else if (key === "s") decide("pick");
+    else if (key === "j" || key === "arrowright" || key === "u") step(1); else if (key === "k" || key === "arrowleft") step(-1);
+  }
+});
+addEventListener("hashchange", () => { readHash(); render(); if (state.palette) $("palette-input").focus(); });
+readHash(); render();
+</script>
+</body>
+</html>

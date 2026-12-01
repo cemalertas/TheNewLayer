@@ -1,0 +1,255 @@
+/* CANDIDATE (design pass, round three, 2026-12-01): the tokens of the whole product, shell included. Not applied. It can replace web/src/design/tokens.css: every property of that file is here under the same name; what is new is marked NEW. spikes/working-screens/shell.html reads this very file (a browser skips the Tailwind lines it does not know). */
+@import "tailwindcss";
+
+/* The only file that holds a colour, a font, a size or a spacing value. */
+
+:root,
+[data-theme="dark"] {
+  --tnl-bg: #0d0f12; /* the page: near-black graphite, cool */
+  --tnl-surface: #13161a; /* the sidebar, the detail panel, a menu, the command palette */
+  --tnl-surface-raised: #1b1f25; /* a hovered or chosen row, a key cap, a chip */
+  --tnl-border: #272c34; /* the edge of a control, a rule between regions */
+  --tnl-border-subtle: #1a1e24; /* NEW: a rule inside a region */
+  --tnl-text: #e9ecf1; /* cool white */
+  --tnl-text-muted: #98a1ae; /* second level: a summary, a label */
+  --tnl-text-faint: #7f8895; /* NEW: third level: an age, a count, a hint; 4.6 to 1 on a raised row */
+  --tnl-accent: #5cd4f0; /* the single accent: where you are, what is chosen, progress, focus */
+  --tnl-accent-text: #06222b;
+  --tnl-ok: #c5ccd6; /* "done" has no hue */
+  --tnl-warn: #e0b25a; /* waits for the owner */
+  --tnl-danger: #f0786e; /* lost or failing */
+  --tnl-scrim: rgb(5 6 8 / 0.6); /* NEW: behind the command palette */
+  --tnl-shadow-overlay: 0 24px 64px rgb(0 0 0 / 0.5); /* NEW: the palette and menus only */
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --tnl-bg: #fbfbfc;
+  --tnl-surface: #f2f4f6;
+  --tnl-surface-raised: #e8ebef;
+  --tnl-border: #d3d8de;
+  --tnl-border-subtle: #e7eaee; /* NEW */
+  --tnl-text: #14171c;
+  --tnl-text-muted: #4f5864;
+  --tnl-text-faint: #5f6874; /* NEW: 4.7 to 1 on a raised row */
+  --tnl-accent: #08758e;
+  --tnl-accent-text: #ffffff;
+  --tnl-ok: #3a424d;
+  --tnl-warn: #8a5a00;
+  --tnl-danger: #b8342c;
+  --tnl-scrim: rgb(20 23 28 / 0.25); /* NEW */
+  --tnl-shadow-overlay: 0 24px 64px rgb(20 23 28 / 0.18); /* NEW */
+  color-scheme: light;
+}
+
+:root {
+  /* Spacing: a 4 px scale. In use: 4 inside a key cap, 8 between controls, 12 inside a row,
+     24 between sections, 40 as the page margin, 56 between the columns of a page. */
+  --tnl-space-unit: 4px;
+
+  --tnl-radius-sm: 4px;
+  --tnl-radius-md: 6px;
+  --tnl-radius-lg: 10px; /* NEW: the command palette, a menu */
+
+  /* Three faces, each with one job. Sans: the interface and everything read in a list.
+     Serif: the title of the one thing being read (a panel, a page, the Edition). Mono: an
+     identifier, a time, a count, a key. Never a sentence in mono. */
+  --tnl-font-sans:
+    "Instrument Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto,
+    sans-serif;
+  --tnl-font-mono:
+    "Geist Mono", "Cascadia Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --tnl-font-serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif; /* NEW */
+
+  /* Type scale: one size per role. */
+  --tnl-text-xs: 12px; /* hints, ages, counts, group labels */
+  --tnl-text-sm: 13px; /* a summary, a control, a compact row */
+  --tnl-text-base: 14px; /* navigation, labels of a disclosure */
+  --tnl-text-md: 15px; /* NEW: the title of a row, a sentence of a timeline */
+  --tnl-text-reading: 16px; /* NEW: an abstract, long reading */
+  --tnl-text-lg: 18px; /* the name of a view */
+  --tnl-text-xl: 22px;
+  --tnl-text-2xl: 27px; /* NEW: a serif title in the detail panel */
+  --tnl-text-3xl: 34px; /* NEW: a serif title on a page; never larger */
+  --tnl-line-height: 1.45;
+  --tnl-line-height-tight: 1.3; /* NEW */
+  --tnl-line-height-title: 1.14; /* NEW: the serif titles */
+  --tnl-line-height-reading: 1.62; /* NEW */
+  --tnl-measure: 64ch; /* NEW: the longest line of reading text */
+
+  /* The display face: the wordmark, the name of a view and the title of the thing being read.
+     The owner's decision of 2026-12-01: a modern sans by default; `data-titles="serif"` on the
+     root is a display preference of the reader. */
+  --tnl-font-display: var(--tnl-font-sans); /* NEW */
+  --tnl-display-weight: 600; /* NEW */
+  --tnl-display-tracking: -0.015em; /* NEW */
+  --tnl-font-title: var(--tnl-font-display); /* NEW */
+  --tnl-title-weight: var(--tnl-display-weight); /* NEW */
+  --tnl-title-tracking: var(--tnl-display-tracking); /* NEW */
+  --tnl-title-scale: 0.82; /* NEW: a sans title is set smaller than a serif one */
+
+  /* Density: "comfortable" is the default; `data-density="compact"` on the root tightens the
+     list, and only the list. Reading text and controls keep their size. */
+  --tnl-list-pad: 10px; /* NEW: above and under a row */
+  --tnl-list-title: var(--tnl-text-md); /* NEW */
+  --tnl-list-title-weight: 400; /* NEW */
+  --tnl-list-lines: 2; /* NEW: lines a row title may take */
+  --tnl-list-summary: block; /* NEW: the sentence under a title */
+  --tnl-list-group-gap: 28px; /* NEW */
+
+  --tnl-row-height: 44px; /* a row of a table */
+  --tnl-row-height-compact: 32px; /* NEW */
+  --tnl-nav-width: 216px; /* the sidebar */
+  --tnl-panel-width: 440px; /* NEW: the detail panel when it opens; it can be dragged */
+  --tnl-panel-min: 360px; /* NEW */
+  --tnl-panel-max: 640px; /* NEW */
+  --tnl-page-margin: 40px; /* NEW */
+  --tnl-header-height: 56px; /* NEW */
+  --tnl-control-height: 32px;
+  --tnl-focus-width: 2px;
+  --tnl-motion: 140ms; /* NEW: a panel or the sidebar opening; nothing decorative moves */
+}
+
+[data-density="compact"] {
+  --tnl-list-pad: 5px;
+  --tnl-list-title: var(--tnl-text-sm);
+  --tnl-list-lines: 1;
+  --tnl-list-summary: none;
+  --tnl-list-group-gap: 16px;
+  --tnl-row-height: 36px;
+}
+
+[data-titles="serif"] {
+  --tnl-font-title: var(--tnl-font-serif);
+  --tnl-title-weight: 400;
+  --tnl-title-tracking: 0;
+  --tnl-title-scale: 1;
+}
+
+/* ---- Identity candidates (round four, 2026-12-01). The shell is approved; the identity is not.
+   `data-identity` on the root picks one of four: "plain" is the approved baseline and needs no
+   block here. The owner chooses; the blocks not chosen are then deleted. What an identity
+   changes beyond tokens is at the end of components.candidate.css. ---- */
+
+/* Thread: the product's one shape, a line with dots, also runs down a list that is ordered by
+   time; a grotesque with ink traps is the display face. */
+[data-identity="thread"] {
+  --tnl-font-display: "Bricolage Grotesque", var(--tnl-font-sans);
+  --tnl-display-weight: 600;
+  --tnl-display-tracking: -0.02em;
+  --tnl-title-scale: 0.88;
+}
+
+/* Ink: blue-black surfaces and a soft white in place of neutral grey; tone in place of rules. */
+[data-identity="ink"] {
+  --tnl-bg: #0a0c13;
+  --tnl-surface: #10131d;
+  --tnl-surface-raised: #1a1e2c;
+  --tnl-border: #2c3144;
+  --tnl-border-subtle: transparent;
+  --tnl-text: #eeece7;
+  --tnl-text-muted: #9b9eab;
+  --tnl-text-faint: #84889e;
+  --tnl-display-weight: 500;
+  --tnl-radius-md: 8px;
+}
+[data-identity="ink"][data-theme="light"] {
+  --tnl-bg: #f8f8fb;
+  --tnl-surface: #eef0f6;
+  --tnl-surface-raised: #e2e5ef;
+  --tnl-border: #c9cedd;
+  --tnl-border-subtle: transparent;
+  --tnl-text: #10131d;
+  --tnl-text-muted: #4b5062;
+  --tnl-text-faint: #5f6478;
+}
+
+/* Scale: the identity is typographic. Large light display sizes, medium row titles. */
+[data-identity="scale"] {
+  --tnl-font-sans: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --tnl-display-weight: 300;
+  --tnl-display-tracking: -0.03em;
+  --tnl-title-scale: 1.1;
+  --tnl-text-lg: 34px;
+  --tnl-header-height: 84px;
+  --tnl-list-title: 16px;
+  --tnl-list-title-weight: 500;
+}
+[data-identity="scale"][data-density="compact"] {
+  --tnl-list-title: var(--tnl-text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --tnl-motion: 0ms;
+  }
+}
+
+/* Tailwind keeps none of its defaults for colour, font, size, radius or spacing: only the names below exist, so `bg-blue-500` does not and `bg-surface` does. */
+@theme inline {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --spacing: var(--tnl-space-unit);
+
+  --color-bg: var(--tnl-bg);
+  --color-surface: var(--tnl-surface);
+  --color-raised: var(--tnl-surface-raised);
+  --color-border: var(--tnl-border);
+  --color-border-subtle: var(--tnl-border-subtle); /* NEW */
+  --color-text: var(--tnl-text);
+  --color-muted: var(--tnl-text-muted);
+  --color-faint: var(--tnl-text-faint); /* NEW */
+  --color-accent: var(--tnl-accent);
+  --color-on-accent: var(--tnl-accent-text);
+  --color-ok: var(--tnl-ok);
+  --color-warn: var(--tnl-warn);
+  --color-danger: var(--tnl-danger);
+
+  --font-sans: var(--tnl-font-sans);
+  --font-mono: var(--tnl-font-mono);
+  --font-serif: var(--tnl-font-serif); /* NEW */
+  --font-display: var(--tnl-font-display); /* NEW */
+  --font-title: var(--tnl-font-title); /* NEW */
+
+  --text-xs: var(--tnl-text-xs);
+  --text-sm: var(--tnl-text-sm);
+  --text-base: var(--tnl-text-base);
+  --text-md: var(--tnl-text-md); /* NEW */
+  --text-reading: var(--tnl-text-reading); /* NEW */
+  --text-lg: var(--tnl-text-lg);
+  --text-xl: var(--tnl-text-xl);
+  --text-2xl: var(--tnl-text-2xl); /* NEW */
+  --text-3xl: var(--tnl-text-3xl); /* NEW */
+
+  --leading-tight: var(--tnl-line-height-tight); /* NEW */
+  --leading-title: var(--tnl-line-height-title); /* NEW */
+  --leading-reading: var(--tnl-line-height-reading); /* NEW */
+
+  --radius-sm: var(--tnl-radius-sm);
+  --radius-md: var(--tnl-radius-md);
+  --radius-lg: var(--tnl-radius-lg); /* NEW */
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--tnl-bg);
+    color: var(--tnl-text);
+    font-family: var(--tnl-font-sans);
+    font-size: var(--tnl-text-base);
+    line-height: var(--tnl-line-height);
+  }
+
+  :focus-visible {
+    outline: var(--tnl-focus-width) solid var(--tnl-accent);
+    outline-offset: 0;
+  }
+}

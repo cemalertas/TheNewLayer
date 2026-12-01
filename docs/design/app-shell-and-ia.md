@@ -164,6 +164,17 @@ Two settings, kept apart (the research found the two are often confused).
 | Choices, Progress, Pager | none | New, for the review kind |
 | Sparkline, Summary | none | New |
 
+**Round five (2026-12-01)** reworked the look and added the parts below. Their look is a candidate, like everything else in the spike, and is not approved. Their behaviour follows the approved architecture: the panel opens only on something chosen, and a row measures the view it is in.
+
+| Component | What it is |
+|---|---|
+| Sheet | The view and the detail panel are sheets on a darker canvas; the gap between them is the splitter. Two tokens (`--tnl-sheet-inset`, `--tnl-radius-xl`) turn them back into flush panes. |
+| LiveIntake | The foot of the sidebar: the live run in one line and items per hour over the last day. |
+| NavLink count | The count that matters today beside a part, in the attention colour when it waits for the owner; read out with its meaning. |
+| Trend, Evidence, Ladder | A capability's two figures: twelve weeks of mentions with the change of the last four, and the four steps from claimed to measured on silicon. |
+| Masthead, Figures, Lead, Story, Numbered | The Edition's front page: date and headline, the day in four figures, the one raised lead, stories that open the panel, the numbered under-noticed. |
+| MiniList | A few items inside the panel, title and where each came from. |
+
 The Paper Review page (`server/src/tnl/data/label.html`) was read and not changed. Everything it has maps onto these components: header with count and progress (Header, Progress), the list of papers and the criteria (DetailPanel), title and abstract (Title, Prose), decisions with keys (Choices, Kbd), the three questions, reasons and note (Disclosure), back and next (Pager), the lock confirmation (a Summary with one primary Button).
 
 ## Where each requirement is met

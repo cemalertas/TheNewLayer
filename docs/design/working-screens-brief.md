@@ -136,3 +136,46 @@ Round three answers the redirect: the research is in `product-research.md`, the 
 
 Round four carries out the decisions in the spike, reworks Paper Review as asked, runs the seven checks asked for before integration (`shell-verification.md`), and offers three candidates for a more distinctive identity on the approved shell (`spikes/working-screens/ref/R4-*`, and live in the spike under "Display"). It changes no layout and no interaction that was approved. Nothing is integrated.
 
+
+## The owner's verdict on round four, and the permission to integrate (2026-12-01)
+
+Quoted in full, as given.
+
+> I approve the completed application shell improvements and the reported spike verification results.
+> I want to visually compare Thread, Ink, and Scale before making the final identity decision. Do not finalize the visual identity yet.
+> You may begin production integration of the approved application shell, reusable components, and interaction architecture, provided that:
+>
+> * The active live run remains completely unaffected.
+> * No active server restart, configuration change, or deployment occurs during the baseline.
+> * The visual identity remains easily configurable through design tokens.
+> * The existing Paper Review interface remains available and unchanged until its replacement is fully verified.
+> * Existing labels, evaluation progress, and blind benchmark integrity are preserved.
+> * All seven verification checks are repeated against the production components.
+> * Screen reader compatibility, Tailwind compilation, and performance with the real dataset are verified.
+>
+> Do not make further assumptions about the final visual identity until I have reviewed the three candidates.
+> Continue on v2. Do not push or merge.
+
+> I reviewed the actual browser-rendered prototype of Edition, Radar, and Inbox.
+> The interaction architecture is substantially better than the earlier versions, but I am still not satisfied with the visual execution.
+> The earlier generated reference images looked more polished than the actual HTML prototype.
+> Specific issues I observed:
+>
+> * The Edition page feels like a plain document containing lists of text.
+> * An empty detail panel occupies a substantial portion of the Edition screen unnecessarily.
+> * The Radar layout gives too little space to titles and descriptions, causing excessive truncation.
+> * Typography feels too small and lacks a strong visual hierarchy.
+> * The sidebar feels generic and visually underdeveloped.
+> * The overall composition feels flat and lacks character.
+> * The visual identity is not distinctive enough to make TheNewLayer feel like a premium product.
+>
+> We have moved from an overly crowded interface to one that feels excessively plain. I want a better balance between these extremes.
+> Preserve the approved application architecture, collapsible sidebar, optional detail panel, command palette, progressive disclosure, and density controls.
+> However, reconsider the visual execution, composition, typography, and overall aesthetic quality.
+> Do not restrict yourself to the current token values or styling rules if they prevent a better result.
+> I do not want another iteration consisting only of minor CSS adjustments. Use professional creative judgment to achieve a genuinely polished visual experience.
+> Compare the actual browser-rendered result against the intended reference images before presenting the next version.
+> Do not finalize the visual identity or integrate this styling as the approved production design yet.
+> Keep independent engineering work moving without interruption.
+
+The integration was started as its own session the same day, under every condition above, with the look kept in tokens and the spike's styling not ported. The visual rework is round five, in `spikes/working-screens/README.md`.
