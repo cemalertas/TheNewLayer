@@ -87,7 +87,7 @@ Counting the stored items by their publication date over the last eight days giv
 
 Day 1: `https://rss.arxiv.org/rss/cs` and `https://rss.arxiv.org/rss/eess` fetched at 05:38 UTC on 1 December (one request each, `tnl fetch`). The cs feed listed 2,000 entries: 1,447 new, 141 cross-listed and 412 replacements; the 1,588 new and cross-listed ids are saved in `server/var/arxiv-check/2026-12-01-cs.txt` (git-ignored). The eess feed answered HTTP 200 with an empty channel that day.
 
-An early look, 1.5 hours after the fetch and not the plan's 24-hour comparison: 1,493 of the 1,588 ids were already stored, 95 not yet. *The 24-hour comparison and days 2 and 3 are pending.* Commands for a day N (run from `server/`):
+An early look, 1.5 hours after the fetch and not the plan's 24-hour comparison: 1,493 of the 1,588 ids were already stored, 95 not yet. The investigation of the same day ([step1-volume-investigation.md](step1-volume-investigation.md)) classified those 95: 46 are `math.NA` papers (the configuration lists `cs.NA`, for which arXiv's API returns nothing; `math.NA` is not configured), 49 appeared more than 5 days after their submission date and lie outside the connector's 5-day rule for good (about 3 % of that announcement), and the feed fetched on 1 December listed the announcement of 30 November, so a comparison must be keyed to the announcement a feed lists. Against arXiv's own count for 25 November the store holds 1,082 of the 1,084 papers in the configured categories. *The 24-hour comparison and days 2 and 3 are pending.* Commands for a day N (run from `server/`):
 
 ```
 uv run tnl fetch --out var/arxiv-check/<date>-cs.xml https://rss.arxiv.org/rss/cs
