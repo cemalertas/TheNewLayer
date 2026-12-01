@@ -352,8 +352,8 @@ async def test_every_page_but_the_last_carries_the_window_and_the_next_page(
     fake = FakeFr([document(n, YESTERDAY) for n in range(1, 13)])
     result = await pages(fake, cursor={"date": day(-4).isoformat()})
     assert [p.resume for p in result] == [
-        {"from": day(-4).isoformat(), "page": 2},
-        {"from": day(-4).isoformat(), "page": 3},
+        {"from": day(-4).isoformat(), "page": 2, "read": 5},
+        {"from": day(-4).isoformat(), "page": 3, "read": 10},
         None,
     ]
 
@@ -382,7 +382,7 @@ async def test_a_page_that_promises_more_and_lists_none_is_a_failure(small_pages
     result, error = await drained(fake)
     assert isinstance(error, SourceError) and "empty page" in str(error)
     assert [len(p.records) for p in result] == [5]  # page one was yielded first, with its resume
-    assert result[0].resume == {"from": day(-7).isoformat(), "page": 2}
+    assert result[0].resume == {"from": day(-7).isoformat(), "page": 2, "read": 5}
     assert all(p.cursor is None for p in result)
 
 
@@ -424,6 +424,24 @@ async def test_an_empty_page_ends_the_read_only_when_the_rows_read_meet_the_coun
     result, error = await drained(handler)
     assert isinstance(error, SourceError) and "empty page 2" in str(error)
     assert all(p.cursor is None for p in result)
+
+
+async def test_a_resumed_window_checks_the_count_with_the_rows_it_read() -> None:
+    # Re-review, finding 3: after a resume the pages before were taken as full, so four of ten
+    # documents were accepted; the same four in one run were refused.
+    def handler(request: httpx.Request) -> httpx.Response:
+        page = request.url.params["page"]
+        rows = [document(n, YESTERDAY) for n in ((1, 2) if page == "1" else (3, 4))]
+        more = {"next_page_url": f"https://{HOST}/x?page=2"} if page == "1" else {}
+        return httpx.Response(200, content=envelope(rows, count=10, **more))
+
+    cursor = {"date": day(-3).isoformat()}
+    whole, error = await drained(handler, cursor=cursor)
+    assert isinstance(error, SourceError) and "4 of 10" in str(error)
+    assert whole[0].resume == {"from": day(-3).isoformat(), "page": 2, "read": 2}
+    resumed, error = await drained(handler, cursor=cursor, resume=whole[0].resume)
+    assert isinstance(error, SourceError) and "4 of 10" in str(error)
+    assert all(p.cursor is None for p in resumed)
 
 
 async def test_a_server_that_applies_a_smaller_page_size_is_followed(small_pages: None) -> None:
@@ -508,7 +526,7 @@ async def test_fr_resume_continues_the_same_window_at_its_page(small_pages: None
     fake = FakeFr([document(n, day(-3)) for n in range(1, 13)])
     full = await pages(fake, cursor={"date": day(-5).isoformat()})
     second = full[1]
-    assert second.resume == {"from": day(-5).isoformat(), "page": 3}
+    assert second.resume == {"from": day(-5).isoformat(), "page": 3, "read": 10}
     # The run stopped after page two; the cursor is still older than the window it was in.
     fake2 = FakeFr([document(n, day(-3)) for n in range(1, 13)])
     rest = await pages(fake2, cursor={"date": day(-9).isoformat()}, resume=full[0].resume)
@@ -520,13 +538,16 @@ async def test_a_resume_from_a_day_ago_goes_on_with_a_window_that_ends_today(
     small_pages: None,
 ) -> None:
     fake = FakeFr([document(n, YESTERDAY) for n in range(1, 8)])
-    await pages(fake, resume={"from": day(-2).isoformat(), "page": 2})
+    await pages(fake, resume={"from": day(-2).isoformat(), "page": 2, "read": 5})
     assert fake.seen[0] == (day(-2), TODAY, 2)
 
 
 @pytest.mark.parametrize(
     "resume",
     [
+        {"from": day(-2).isoformat(), "page": 2},  # no read: the count could not be checked
+        {"from": day(-2).isoformat(), "page": 2, "read": -1},
+        {"from": day(-2).isoformat(), "page": 2, "read": "5"},
         {"from": "soon", "page": 2},
         {"from": day(1).isoformat(), "page": 2},
         {"from": day(-400).isoformat(), "page": 2},

@@ -12,14 +12,16 @@ The window begins on the cursor's day (inclusive, P6; a first run begins ``first
 before today, config, default 7) and ends today. Cursor: ``{"date": <yesterday>}``, on the
 window's last page only; it never passes yesterday, so every day is read once more after it has
 closed, and it never moves back. A window that begins today leaves the cursor as it is. Resume,
-on every page but the last: ``{"from", "page"}``, the window's first day and the next page. One
-whose dates do not read, whose start is in the future or more than a year back, or whose page is
-not a whole number from 1 to ``MAX_PAGES`` is ignored and the run starts from the cursor (P3).
+on every page but the last: ``{"from", "page", "read"}``, the window's first day, the next page
+and the rows of the window read before it (``read`` extends the plan's shape by ruling, so that
+a resumed window checks its count exactly). One whose dates do not read, whose start is in the
+future or more than a year back, whose page is not a whole number from 1 to ``MAX_PAGES`` or
+that has no ``read`` is ignored and the run starts from the cursor (P3).
 
 The listing is oldest first, so a document published while the run is going is appended and read
 (or read again tomorrow, for it is today's). The read goes on while the answer carries
 ``next_page_url``. An answer without it ends the read only when it is a short page, and only when
-the rows read in the window (a resumed run counts the pages before its first as full) meet its
+the rows read in the window (counted across a resume by ``read``) meet its
 ``count``: a short last page that leaves the count unmet is kept, then the run fails with the
 cursor where it was and no resume, so the next run reads the window again (final review,
 finding 3). A full page never ends the read: the next page is asked for, and only an empty one
@@ -205,16 +207,20 @@ def to_record(raw: Mapping[str, Any]) -> RawRecord:
 # --- resume and the empty window ------------------------------------------------------------
 
 
-def _position(resume: Mapping[str, Any] | None, today: date) -> tuple[date, int] | None:
-    """Where an unfinished run goes on; a resume that does not fit is ignored (P3)."""
+def _position(resume: Mapping[str, Any] | None, today: date) -> tuple[date, int, int] | None:
+    """Where an unfinished run goes on: the window's first day, the page and the rows read
+    before it. A resume that does not fit is ignored (P3), and so is one without ``read``:
+    the count of a window can only be checked with the rows it really read."""
     if not isinstance(resume, Mapping):
         return None
-    begin, page = iso_day(resume.get("from")), resume.get("page")
+    begin, page, read = iso_day(resume.get("from")), resume.get("page"), resume.get("read")
     if begin is None or begin > today or (today - begin).days > MAX_WINDOW_DAYS:
         return None
     if isinstance(page, bool) or not isinstance(page, int) or not 1 <= page <= MAX_PAGES:
         return None
-    return begin, page
+    if isinstance(read, bool) or not isinstance(read, int) or read < 0:
+        return None
+    return begin, page, read
 
 
 def _closed_days_are_weekend(begin: date, yesterday: date) -> bool:
@@ -251,13 +257,11 @@ class FederalRegisterConnector:
             read_to = min(read_to, yesterday)  # a cursor from the future is not trusted
 
         where = _position(resume, today)
-        begin, page = where if where else ((read_to or today - lookback), 1)
+        # ``read``: the rows of the window before the page asked for, carried by the resume.
+        begin, page, read = where if where else ((read_to or today - lookback), 1, 0)
         # Every day up to yesterday is closed when the window is read to its end.
         whole = {"date": yesterday.isoformat()} if begin <= yesterday else None
         label = f"federal register {begin}..{today}"
-        # Rows of the window before the page asked for: counted in this run; a resumed run
-        # takes the pages before its first as full.
-        read = (page - 1) * PAGE_SIZE
 
         while True:
             if page > MAX_PAGES:
@@ -324,7 +328,9 @@ class FederalRegisterConnector:
                 records=answer.records,
                 rejected=answer.rejected,
                 cursor=whole if last else None,
-                resume=None if last else {"from": begin.isoformat(), "page": page + 1},
+                resume=None
+                if last
+                else {"from": begin.isoformat(), "page": page + 1, "read": read},
                 available=answer.count,
                 validators=validators,
             )
