@@ -21,6 +21,7 @@ from tests.connectors.test_biorxiv import busy as busy_biorxiv
 from tests.connectors.test_cpsc import FakeCpsc, recall
 from tests.connectors.test_federal_register import FakeFr, document
 from tests.connectors.test_github import ISSUES, RELEASES, FakeGitHub, rows
+from tests.connectors.test_hackernews import FakeHn
 from tests.connectors.test_hf_papers import FakeHf, busy_days
 from tests.connectors.test_ietf import FakeIetf, table
 from tests.connectors.test_nih import busy as busy_nih
@@ -264,3 +265,12 @@ async def test_cpsc_sends_no_contact_address_and_no_key(tmp_path: Path) -> None:
     assert len(fake.requests) == 1
     assert_private(fake.requests, settings)
     assert {r.url.host for r in fake.requests} == {"www.saferproducts.gov"}
+
+
+async def test_hackernews_sends_no_contact_address_and_no_key(tmp_path: Path) -> None:
+    settings = marked_settings(tmp_path)
+    fake = FakeHn()
+    await run_connector("hackernews", {}, fake, settings, ["hn.algolia.com"])
+    assert len(fake.requests) == 1
+    assert_private(fake.requests, settings)
+    assert {r.url.host for r in fake.requests} == {"hn.algolia.com"}

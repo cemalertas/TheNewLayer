@@ -197,6 +197,7 @@ role = "attention"
 connector = "hackernews"
 interval_hours = 1
 hosts = ["hn.algolia.com", "hacker-news.firebaseio.com", "news.ycombinator.com"]
+note = "snapshot: the Algolia front page (30 stories) in one request, no cursor and no resume; a missed poll cannot be made up; points and comments are observations written when they change; an empty front page is an error"
 
 # --- blocked: the step 0 finding ---------------------------------------------------------------
 

@@ -8,6 +8,7 @@ from tnl.connectors import biorxiv as _biorxiv  # noqa: F401  (registers "biorxi
 from tnl.connectors import cpsc as _cpsc  # noqa: F401  (registers "cpsc_recalls")
 from tnl.connectors import federal_register as _federal_register  # noqa: F401  (registers "federal_register")
 from tnl.connectors import github as _github  # noqa: F401  (registers GitHub releases, issues)
+from tnl.connectors import hackernews as _hackernews  # noqa: F401  (registers "hackernews")
 from tnl.connectors import hf_papers as _hf_papers  # noqa: F401  (registers "hf_daily_papers")
 from tnl.connectors import ietf as _ietf  # noqa: F401  (registers "ietf_drafts")
 from tnl.connectors import nih as _nih  # noqa: F401  (registers "nih_reporter")
