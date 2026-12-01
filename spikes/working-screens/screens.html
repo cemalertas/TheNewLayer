@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TheNewLayer working screens: candidate</title>
+<!-- The two faces come from Google Fonts for this spike only; the app would carry them as files. Without a network the page falls back to Segoe UI and Cascadia Mono. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="tokens.candidate.css">
+<link rel="stylesheet" href="primitives.candidate.css">
+<style>
+/* Spike only. What is here is not a primitive: the switch between the three screens and a few
+   arrangements that a view would make. */
+html, body, #root { height: 100%; }
+[hidden] { display: none !important; }
+.spike-foot { margin: auto 0 calc(var(--tnl-space-unit) * 4); padding: 0 calc(var(--tnl-space-unit) * 5); }
+.spike-foot p { margin: 0 0 var(--tnl-space-unit); color: var(--tnl-text-muted); font-size: var(--tnl-text-xs); }
+.spike-foot + .tnl-shell__status { margin-top: 0; }
+.new-count { color: var(--tnl-accent); font-size: var(--tnl-text-sm); font-weight: 600; }
+.search-note { display: flex; gap: calc(var(--tnl-space-unit) * 4); }
+.backend { display: grid; grid-template-columns: calc(var(--tnl-space-unit) * 22) calc(var(--tnl-space-unit) * 18) minmax(0, 1fr); align-items: center; column-gap: calc(var(--tnl-space-unit) * 2); min-height: calc(var(--tnl-space-unit) * 7); font-size: var(--tnl-text-sm); }
+.tnl-columns .tnl-button { height: calc(var(--tnl-space-unit) * 7); }
+.tnl-table .tnl-button { height: calc(var(--tnl-space-unit) * 7); }
+.tnl-table .tnl-inline { flex-wrap: nowrap; gap: 0; margin-left: calc(var(--tnl-space-unit) * -2); }
+</style>
+</head>
+<body class="tnl">
+<div id="root">
+<div class="tnl-shell">
+  <aside class="tnl-shell__nav">
+    <p class="tnl-shell__title">TheNewLayer</p>
+    <nav class="tnl-shell__links" aria-label="Main">
+      <a class="tnl-navlink" href="#inbox" data-screen="inbox">Inbox</a>
+      <a class="tnl-navlink" href="#trace" data-screen="trace">Trace</a>
+      <a class="tnl-navlink" href="#sources" data-screen="sources">Sources</a>
+    </nav>
+    <div class="spike-foot">
+      <p>Spike only</p>
+      <div class="tnl-segmented" role="group" aria-label="Theme">
+        <button type="button" data-theme-choice="dark" aria-pressed="true">Dark</button>
+        <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+      </div>
+    </div>
+    <div class="tnl-shell__status"><span class="tnl-status" style="font-size:inherit;color:inherit">Live</span></div>
+  </aside>
+
+  <main class="tnl-shell__main">
+
+    <!-- ================= Inbox ================= -->
+    <section id="screen-inbox" class="tnl-stack tnl-stack--fill" hidden>
+      <header class="tnl-pagehead">
+        <h1>Inbox</h1>
+        <p class="tnl-pagehead__text">Everything the sources delivered, newest first.</p>
+        <div class="tnl-pagehead__actions">
+          <span class="new-count">12 new</span>
+          <button class="tnl-button" type="button">Reload the list</button>
+        </div>
+      </header>
+      <div class="tnl-stack tnl-stack--sm">
+        <fieldset class="tnl-filterbar" aria-label="Filter the inbox">
+          <div class="tnl-segmented" role="group" aria-label="Role">
+            <button type="button" aria-pressed="false">All</button>
+            <button type="button" aria-pressed="true">Technology</button>
+            <button type="button" aria-pressed="false">Problem</button>
+          </div>
+          <button class="tnl-select" type="button"><span class="tnl-select__label">Source</span>Any source<span class="tnl-select__chevron" aria-hidden="true"></span></button>
+          <button class="tnl-select" type="button"><span class="tnl-select__label">Kind</span>Any kind<span class="tnl-select__chevron" aria-hidden="true"></span></button>
+          <label class="tnl-field tnl-field--search">
+            <span class="tnl-field__label">Search</span>
+            <input id="inbox-search" type="search" placeholder="Words from a title or an abstract" autocomplete="off">
+          </label>
+        </fieldset>
+        <div id="search-note" class="search-note" hidden>
+          <p class="tnl-text tnl-text--muted">A search takes only the text and the role: source and kind are not used.</p>
+          <span class="tnl-status tnl-status--warn">Vector half not used for 1,240 items without a vector</span>
+        </div>
+      </div>
+      <div class="tnl-fill">
+        <div class="tnl-table-scroll">
+          <table class="tnl-table" aria-label="Items">
+            <colgroup id="inbox-cols"></colgroup>
+            <thead><tr id="inbox-head"></tr></thead>
+            <tbody id="inbox-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Trace ================= -->
+    <section id="screen-trace" class="tnl-stack" hidden>
+      <form class="tnl-filterbar" aria-label="Look up a reference" onsubmit="return false">
+        <label class="tnl-field tnl-field--search tnl-field--wide">
+          <span class="tnl-field__label">Reference</span>
+          <input type="search" value="https://arxiv.org/abs/2611.04217v2" placeholder="https://arxiv.org/abs/2401.12345, 10.1145/3580305, github.com/owner/repo, or a title">
+        </label>
+        <button class="tnl-button tnl-button--primary" type="submit">Look up</button>
+      </form>
+
+      <section class="tnl-panel tnl-panel--title">
+        <header class="tnl-panel__head"><h2>Always-on wake word detection at 38 microwatts with an event-driven neural front end and adaptive quantization for battery-powered edge devices</h2></header>
+        <div class="tnl-panel__body">
+          <p class="tnl-text tnl-text--muted">arXiv&ensp;·&ensp;preprint&ensp;·&ensp;technology&ensp;·&ensp;published 2026-11-27&ensp;·&ensp;first seen 2026-11-30 08:14&ensp;·&ensp;<a class="tnl-extlink" href="https://arxiv.org/abs/2611.04217">arxiv.org/abs/2611.04217</a></p>
+        </div>
+      </section>
+
+      <div class="tnl-notice" role="status">
+        <div class="tnl-stack tnl-stack--sm">
+          <p class="tnl-text tnl-text--lead">Stored 30 Nov from arXiv and Hugging Face. Embedded. Not screened yet: screening starts in step 2.</p>
+          <div class="tnl-stages">
+            <span class="tnl-status">stored</span>
+            <span class="tnl-status">embedded</span>
+            <span class="tnl-status tnl-status--neutral">screened</span>
+            <span class="tnl-status tnl-status--neutral">shown</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tnl-split">
+        <div class="tnl-split__primary tnl-stack">
+          <section class="tnl-panel">
+            <header class="tnl-panel__head"><h2>Events<span class="tnl-panel__count">6</span></h2></header>
+            <div class="tnl-panel__body">
+              <ol class="tnl-timeline" id="trace-events"></ol>
+            </div>
+          </section>
+          <section class="tnl-panel tnl-panel--compact">
+            <header class="tnl-panel__head"><h2>Links<span class="tnl-panel__count">2</span></h2></header>
+            <div class="tnl-panel__body"><table class="tnl-table tnl-table--wrap" aria-label="Links" id="trace-links"></table></div>
+          </section>
+          <section class="tnl-panel tnl-panel--compact tnl-panel--empty">
+            <header class="tnl-panel__head"><h2>Evidence</h2><span>No evidence entered.</span></header>
+          </section>
+          <section class="tnl-panel tnl-panel--compact tnl-panel--empty">
+            <header class="tnl-panel__head"><h2>Screens</h2><span>Not screened yet.</span></header>
+          </section>
+          <section class="tnl-panel">
+            <header class="tnl-panel__head"><h2>Record as missed</h2></header>
+            <div class="tnl-panel__body tnl-stack tnl-stack--sm">
+              <p class="tnl-text tnl-text--muted">Met this item somewhere else first? Record it, with a note on where, even when it is stored: the stage where it was lost is kept.</p>
+              <form class="tnl-filterbar" aria-label="Record as missed" onsubmit="return false">
+                <label class="tnl-field"><span class="tnl-field__label">Note</span><input type="text" placeholder="Where did you meet it?"></label>
+                <button class="tnl-button" type="submit">Record as missed</button>
+              </form>
+            </div>
+          </section>
+        </div>
+        <div class="tnl-split__secondary tnl-stack">
+          <section class="tnl-panel">
+            <header class="tnl-panel__head"><h2>Identifiers and sources<span class="tnl-panel__count">10</span></h2></header>
+            <div class="tnl-panel__body"><dl class="tnl-kv tnl-kv--mono" id="trace-ids"></dl></div>
+          </section>
+          <section class="tnl-panel tnl-panel--compact">
+            <header class="tnl-panel__head"><h2>Versions<span class="tnl-panel__count">2</span></h2></header>
+            <div class="tnl-panel__body"><table class="tnl-table tnl-table--wrap" aria-label="Versions" id="trace-versions"></table></div>
+          </section>
+          <section class="tnl-panel tnl-panel--compact">
+            <header class="tnl-panel__head"><h2>Observations<span class="tnl-panel__count">2</span></h2></header>
+            <div class="tnl-panel__body"><table class="tnl-table tnl-table--wrap" aria-label="Observations" id="trace-observations"></table></div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Sources ================= -->
+    <section id="screen-sources" class="tnl-stack" hidden>
+      <header class="tnl-pagehead">
+        <h1>Sources</h1>
+        <p class="tnl-pagehead__text">Every source of the registry, what it delivered and what is waiting.</p>
+      </header>
+
+      <div class="tnl-columns">
+        <section class="tnl-panel">
+          <header class="tnl-panel__head"><h2>Backlog</h2></header>
+          <div class="tnl-panel__body tnl-stack tnl-stack--sm">
+            <dl class="tnl-kv">
+              <dt>embed</dt><dd>pending 7,707, running 64</dd>
+              <dt>fetch</dt><dd>pending 3</dd>
+              <dt>Items without a vector</dt><dd>7,707</dd>
+              <dt>Items not screened</dt><dd>10,412</dd>
+              <dt>Dead jobs</dt><dd>1</dd>
+            </dl>
+            <p class="tnl-text tnl-text--muted">#412 embed, 5 attempts: model file locked by another process</p>
+          </div>
+        </section>
+        <section class="tnl-panel">
+          <header class="tnl-panel__head"><h2>Coverage gaps</h2></header>
+          <div class="tnl-panel__body">
+            <dl class="tnl-kv tnl-kv--mono">
+              <dt>bioRxiv</dt><dd><time>2026-11-28 02:00</time> to <time>2026-11-28 09:30</time></dd>
+              <dt>NIH RePORTER</dt><dd><time>2026-11-29 00:00</time> to <time>2026-11-29 06:00</time></dd>
+            </dl>
+          </div>
+        </section>
+        <section class="tnl-panel">
+          <header class="tnl-panel__head"><h2>AI backends</h2></header>
+          <div class="tnl-panel__body tnl-stack tnl-stack--xs">
+            <div class="backend"><span>Local ONNX</span><span class="tnl-status">open</span><span class="tnl-text--muted">1,204 of 5,000 calls today</span></div>
+            <div class="backend"><span>Codex CLI</span><span class="tnl-status">open</span><span class="tnl-text--muted">12 of 40 calls today</span></div>
+            <div class="backend"><span>Claude CLI</span><span class="tnl-status tnl-status--warn">paused</span><span class="tnl-text--muted">until 2026-12-01&nbsp;18:00</span></div>
+            <div class="tnl-inline tnl-inline--between"><p class="tnl-text tnl-text--muted">The session limit was reached at 13:02.</p><button class="tnl-button" type="button">Resume</button></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="tnl-panel">
+        <header class="tnl-panel__head" style="border-bottom:0;padding-bottom:0"><h2>technology sources<span class="tnl-panel__count">38</span></h2></header>
+        <div class="tnl-panel__body" style="padding-top:var(--tnl-space-unit)">
+          <div class="tnl-table-scroll"><table class="tnl-table" aria-label="technology sources" id="sources-tech"></table></div>
+        </div>
+      </section>
+      <section class="tnl-panel">
+        <header class="tnl-panel__head" style="border-bottom:0;padding-bottom:0"><h2>problem sources<span class="tnl-panel__count">18</span></h2></header>
+        <div class="tnl-panel__body" style="padding-top:var(--tnl-space-unit)">
+          <div class="tnl-table-scroll"><table class="tnl-table" aria-label="problem sources" id="sources-problem"></table></div>
+        </div>
+      </section>
+    </section>
+
+  </main>
+</div>
+</div>
+
+<script>
+// Spike only: invented, realistic data and the switch between screens. No request leaves the page.
+const el = (tag, attrs = {}, ...kids) => {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v === null || v === undefined) continue;
+    if (k === "class") node.className = v; else node.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) node.append(kid);
+  return node;
+};
+
+// ---------- Inbox ----------
+// title, source, kind, published, first seen, [scheme, value], other identifiers, embedded, keyword rank, vector rank
+const INBOX = [
+  ["Always-on wake word detection at 38 microwatts with an event-driven neural front end and adaptive quantization for battery-powered edge devices", "arxiv", "preprint", "2026-11-28", "2026-11-29 08:14", ["arxiv", "2611.03842"], 7, true, 16, 1],
+  ["TinyKWS: quantized keyword spotting with a streaming front end for always-on microphones", "arxiv", "preprint", "2026-11-27", "2026-11-29 08:14", ["arxiv", "2611.03672"], 1, true, 2, 3],
+  ["WakeKit 2.1: a Cortex-M runtime for keyword spotting", "github_releases", "release", "2026-11-29", "2026-11-29 07:40", ["github", "edge/wakekit"], 0, true, 1, 5],
+  ["Sparse attention on sensor nodes with 32 KB of RAM", "arxiv", "preprint", "2026-11-28", "2026-11-29 08:14", ["arxiv", "2611.03511"], 0, false, 41, null],
+  ["Integer-only kernels for acoustic inference on microcontrollers without a floating-point unit", "arxiv", "preprint", "2026-11-27", "2026-11-28 08:12", ["arxiv", "2611.03390"], 0, true, 8, 12],
+  ["How do I keep a MEMS microphone awake under 50 µA?", "stackexchange", "question", "2026-11-26", "2026-11-28 06:02", ["se", "electronics/731204"], 0, true, 25, 7],
+  ["Event-driven vibration sensing for predictive maintenance", "github_releases", "release", "2026-11-27", "2026-11-28 07:40", ["github", "vibe-sense/eventdrv"], 0, true, 33, 18],
+  ["Thin-film battery impedance tracking in wearables", "arxiv", "preprint", "2026-11-25", "2026-11-28 08:12", ["arxiv", "2611.03077"], 0, false, 58, null],
+  ["On-device audio tokenization for streaming speech models", "hf_papers", "preprint", "2026-11-28", "2026-11-29 09:05", ["arxiv", "2611.03129"], 2, true, 6, 4],
+  ["Motor current estimation on RISC-V with a single shunt resistor", "arxiv", "preprint", "2026-11-27", "2026-11-28 08:12", ["arxiv", "2611.03131"], 0, true, 19, 11],
+  ["Low-power wake-up receivers: request for comments on a common test method", "ietf", "draft", "2026-11-26", "2026-11-28 05:30", ["ietf", "draft-lpwur-03"], 0, false, 67, null],
+  ["Fast beam search on Cortex-M", "github_releases", "release", "2026-11-28", "2026-11-29 07:40", ["github", "cortexm/fast-beam"], 0, true, 12, 8],
+  ["LoRa channel estimation with a learned preamble detector", "arxiv", "preprint", "2026-11-25", "2026-11-28 08:12", ["arxiv", "2611.02844"], 0, true, 37, 15],
+  ["Subthreshold temperature sensors for implantable devices", "biorxiv", "preprint", "2026-11-24", "2026-11-28 04:10", ["doi", "10.1101/2026.11.24.758"], 0, false, 79, null],
+  ["Microamp telemetry scheduling for energy-harvesting nodes", "arxiv", "preprint", "2026-11-28", "2026-11-29 08:14", ["arxiv", "2611.02733"], 0, true, 5, 2],
+  ["Recall of smart smoke alarms that fail to sound at low battery", "cpsc", "recall", "2026-11-27", "2026-11-28 03:00", ["cpsc", "26-041"], 0, true, 29, 14],
+  ["A 0.6 V always-on analog feature extractor for acoustic event detection in 22 nm FD-SOI", "arxiv", "preprint", "2026-11-26", "2026-11-28 08:12", ["arxiv", "2611.02610"], 1, true, 9, 6],
+  ["Zephyr 4.3 adds a tickless idle path for sub-microamp sleep on nRF54", "github_releases", "release", "2026-11-26", "2026-11-27 07:40", ["github", "zephyrproject-rtos/zephyr"], 0, true, 44, 21],
+  ["Self-calibrating tactile arrays for small robots", "arxiv", "preprint", "2026-11-25", "2026-11-27 08:11", ["arxiv", "2611.02377"], 0, false, 88, null],
+  ["Ultrasonic leak detection at the edge: field data from 14 compressor stations", "arxiv", "preprint", "2026-11-25", "2026-11-27 08:11", ["arxiv", "2611.02290"], 0, true, 52, 30],
+  ["Interference between BLE advertising and a 2.4 GHz wake-up radio: is duty cycling enough?", "stackexchange", "question", "2026-11-24", "2026-11-27 06:02", ["se", "electronics/730877"], 0, true, 61, 27],
+  ["Medical devices; quality management system regulation: battery-powered implants", "federal_register", "proposed_rule", "2026-11-24", "2026-11-27 03:15", ["fr", "2026-25114"], 0, true, 93, 48],
+  ["Printed zinc batteries for single-use sensor tags", "biorxiv", "preprint", "2026-11-23", "2026-11-27 04:10", ["doi", "10.1101/2026.11.23.741"], 0, false, 97, null],
+  ["Speculative decoding for speech models on microcontrollers with 256 KB of flash", "hf_papers", "preprint", "2026-11-24", "2026-11-26 09:05", ["arxiv", "2611.01984"], 2, true, 11, 9],
+  ["Open firmware for low-power voice triggers", "github_releases", "release", "2026-11-23", "2026-11-26 07:40", ["github", "openvt/firmware"], 0, true, 4, 10],
+  ["Energy harvesting from HVAC airflow for building sensors: a two-year deployment", "arxiv", "preprint", "2026-11-22", "2026-11-26 08:10", ["arxiv", "2611.01702"], 0, true, 72, 39],
+  ["SBIR: low-SWaP acoustic sensing for unattended ground sensors", "nsf_awards", "award", "2026-11-21", "2026-11-26 04:00", ["nsf", "2641877"], 0, true, 83, 35],
+  ["Compressed acoustic features for wake words in noisy rooms", "arxiv", "preprint", "2026-11-22", "2026-11-25 08:10", ["arxiv", "2611.01466"], 0, true, 3, 13],
+  ["onnxruntime: int8 conv kernels regress on Cortex-M55 after 1.24", "github_issues", "issue", "2026-11-21", "2026-11-25 07:42", ["github", "microsoft/onnxruntime#28114"], 0, true, 47, 23],
+  ["Battery-free RF sensor tags for cold-chain monitoring", "arxiv", "preprint", "2026-11-20", "2026-11-25 08:10", ["arxiv", "2611.01120"], 0, false, 104, null],
+];
+
+const inboxColumns = (searching) => [
+  { head: "Title", cell: (r) => el("span", { class: "tnl-clamp", title: r[0] }, r[0]) },
+  ...(searching ? [
+    { head: "KW rank", w: "tnl-col--figure", cls: "is-end is-figure", cell: (r) => String(r[8]) },
+    { head: "Vec rank", w: "tnl-col--figure", cls: "is-end is-figure", cell: (r) => (r[9] === null ? "—" : String(r[9])) },
+  ] : []),
+  { head: "Source", w: "tnl-col--medium", cls: "is-quiet", cell: (r) => r[1] },
+  { head: "Kind", w: "tnl-col--medium", cls: "is-quiet", cell: (r) => r[2] },
+  { head: "Published", w: "tnl-col--narrow", cls: "is-figure", cell: (r) => r[3] },
+  ...(searching ? [] : [{ head: "First seen", w: "tnl-col--regular", cls: "is-figure", cell: (r) => r[4] }]),
+  { head: "Identifiers", w: "tnl-col--chips", cell: (r) => [
+      el("span", { class: "tnl-badge tnl-badge--id" }, r[5][0], el("b", {}, r[5][1])),
+      r[6] > 0 ? el("span", { class: "tnl-badge tnl-badge--id", title: `${r[6]} more identifiers, shown in the trace` }, `+${r[6]}`) : "",
+    ] },
+  { head: "State", w: "tnl-col--medium", cell: (r) => el("span", { class: r[7] ? "tnl-status" : "tnl-status tnl-status--neutral" }, r[7] ? "embedded" : "stored") },
+];
+
+function renderTable(table, columns, rows, onOpen) {
+  const colgroup = el("colgroup", {}, columns.map((c) => el("col", { class: c.w })));
+  const head = el("thead", {}, el("tr", {}, columns.map((c) => el("th", { class: (c.cls || "").includes("is-end") ? "is-end" : null }, c.head))));
+  const body = el("tbody", {}, rows.map((r) => {
+    const tr = el("tr", { tabindex: "0" }, columns.map((c) => el("td", { class: c.cls }, c.cell(r))));
+    if (onOpen) tr.addEventListener("click", onOpen);
+    return tr;
+  }));
+  table.replaceChildren(colgroup, head, body);
+}
+
+function renderInbox() {
+  const text = document.getElementById("inbox-search").value.trim();
+  const searching = text !== "";
+  document.getElementById("search-note").hidden = !searching;
+  const rows = searching ? [...INBOX].sort((a, b) => (a[8] + (a[9] ?? 200)) - (b[8] + (b[9] ?? 200))) : INBOX;
+  const table = document.querySelector("#screen-inbox table");
+  renderTable(table, inboxColumns(searching), rows, () => { location.hash = "#trace"; });
+  table.setAttribute("aria-label", searching ? "Search results" : "Items");
+}
+document.getElementById("inbox-search").addEventListener("input", renderInbox);
+
+// ---------- Trace ----------
+const EVENTS = [
+  ["2026-11-27 09:02:11", "First version (v1) published on arXiv", null],
+  ["2026-11-30 08:14:07", "Fetched from arXiv and stored", "job 19 · arxiv 2611.04217"],
+  ["2026-11-30 08:14:07", "Version v2 seen", null],
+  ["2026-11-30 08:14:09", "Linked to the repository tinyml/wake", "has code · not a stored item"],
+  ["2026-11-30 11:02:40", "Seen again on Hugging Face", "hf_papers · upvotes 41"],
+  ["2026-11-30 11:40:52", "Embedded", "job 27 · BAAI/bge-small-en-v1.5"],
+];
+document.getElementById("trace-events").replaceChildren(...EVENTS.map(([time, title, detail]) =>
+  el("li", {}, el("time", {}, time), el("div", {}, el("div", { class: "tnl-timeline__title" }, title), detail ? el("div", { class: "tnl-timeline__detail" }, detail) : ""))));
+
+const IDS = [
+  ["arxiv", "2611.04217"], ["doi", "10.48550/arXiv.2611.04217"], ["hf_paper", "2611.04217"], ["github", "tinyml/wake"],
+  ["openreview", "Rx19kQw2"], ["pubmed", "41277862"], ["version", "v2"], ["url", "https://arxiv.org/abs/2611.04217"],
+  ["Seen by arxiv", "2026-11-30 08:14"], ["Seen by hf_papers", "2026-11-30 11:02"],
+];
+document.getElementById("trace-ids").replaceChildren(...IDS.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+
+const fig = "is-figure";
+renderTable(document.getElementById("trace-versions"), [
+  { head: "Observed", w: "tnl-col--regular", cls: fig, cell: (r) => r[0] },
+  { head: "Kind", w: "tnl-col--narrow", cell: (r) => r[1] },
+  { head: "Source", w: "tnl-col--narrow", cls: "is-quiet", cell: (r) => r[2] },
+  { head: "Value", cell: (r) => r[3] },
+], [["2026-11-27 09:02", "version", "arxiv", "v1"], ["2026-11-30 08:14", "version", "arxiv", "v2: 14 pages, 6 figures; adds the 22 nm measurements"]]);
+renderTable(document.getElementById("trace-observations"), [
+  { head: "Observed", w: "tnl-col--regular", cls: fig, cell: (r) => r[0] },
+  { head: "Kind", w: "tnl-col--narrow", cell: (r) => r[1] },
+  { head: "Source", w: "tnl-col--narrow", cls: "is-quiet", cell: (r) => r[2] },
+  { head: "Value", cell: (r) => r[3] },
+], [["2026-11-30 08:14", "categories", "arxiv", "cs.SD (primary), eess.AS, cs.LG"], ["2026-11-30 11:02", "upvotes", "hf_papers", "41"]]);
+renderTable(document.getElementById("trace-links"), [
+  { head: "Direction", w: "tnl-col--narrow", cls: "is-quiet", cell: (r) => r[0] },
+  { head: "Relation", w: "tnl-col--medium", cell: (r) => r[1] },
+  { head: "Target", cell: (r) => r[2].includes("/") ? el("a", { class: "tnl-extlink", href: "https://" + r[2] }, r[2]) : r[2] },
+  { head: "Stored item", w: "tnl-col--narrow", cls: "is-quiet " + fig, cell: (r) => r[3] },
+  { head: "Recorded", w: "tnl-col--regular", cls: fig, cell: (r) => r[4] },
+], [["out", "has code", "github.com/tinyml/wake", "—", "2026-11-30 08:14"], ["in", "cites", "TinyKWS: quantized keyword spotting with a streaming front end for always-on microphones", "#9311", "2026-11-30 08:14"]]);
+
+// ---------- Sources ----------
+// name, [state, tone], last success, next run, items, 24 h, rejected, last run, error or reason, actions
+const run = ["Run now", "Pause"], held = ["Run now", "Resume"], off = ["Run now*"];
+const TECH = [
+  ["arXiv", ["active", ""], "2026-12-01 09:40", "2026-12-01 10:40", "8,214", "1,902", "0", "ok: 212 new, 31 seen again, 4 pages", "", run],
+  ["bioRxiv", ["active", ""], "2026-12-01 09:12", "2026-12-01 15:12", "412", "96", "0", "ok: 18 new, 2 seen again, 1 page", "", run],
+  ["GitHub releases", ["running", "info"], "2026-12-01 08:55", "—", "640", "71", "2", "running", "", run],
+  ["GitHub issues", ["active", ""], "2026-12-01 08:57", "2026-12-01 11:57", "233", "40", "0", "partial (incomplete): 9 new, 3 pages", "microsoft/onnxruntime answers 404", run],
+  ["Hugging Face papers", ["active", ""], "2026-12-01 09:05", "2026-12-01 12:05", "388", "52", "0", "ok: 14 new, 20 seen again, 2 pages", "", run],
+  ["IETF drafts", ["active", ""], "2026-12-01 05:30", "2026-12-02 05:30", "97", "6", "0", "ok: 6 new, 1 page", "", run],
+  ["OpenReview", ["paused", "neutral"], "2026-11-30 22:10", "—", "151", "0", "0", "ok: 0 new, 12 seen again, 1 page", "Paused by you", held],
+  ["Semantic Scholar", ["needs key", "warn"], "—", "—", "0", "0", "0", "never run", "An API key is required", off],
+  ["Papers with Code", ["failing", "danger"], "2026-11-29 18:20", "2026-12-01 12:20", "76", "0", "5", "failed: 0 new, 0 pages", "HTTP 503, three runs in a row", run],
+  ["medRxiv", ["active", ""], "2026-12-01 09:14", "2026-12-01 15:14", "119", "22", "0", "ok: 7 new, 1 page", "", run],
+  ["USPTO applications", ["blocked", "danger"], "—", "—", "0", "0", "0", "never run", "The terms forbid automated reading", off],
+  ["NSF awards", ["active", ""], "2026-12-01 04:00", "2026-12-02 04:00", "301", "12", "0", "ok: 12 new, 2 pages", "", run],
+  ["OpenAlex", ["trial", "info"], "2026-12-01 06:20", "2026-12-02 06:20", "58", "58", "0", "ok: 58 new, 3 pages", "", run],
+];
+const PROBLEM = [
+  ["Stack Exchange", ["active", ""], "2026-12-01 06:02", "2026-12-01 12:02", "1,104", "88", "0", "ok: 31 new, 57 seen again, 3 pages", "", run],
+  ["Federal Register", ["active", ""], "2026-12-01 03:15", "2026-12-02 03:15", "276", "19", "0", "ok: 19 new, 1 page", "", run],
+  ["CPSC recalls", ["active", ""], "2026-12-01 03:00", "2026-12-02 03:00", "64", "2", "0", "ok: 2 new, 1 page", "", run],
+  ["NIH RePORTER", ["active", ""], "2026-12-01 02:40", "2026-12-02 02:40", "190", "11", "1", "partial: 11 new, 2 pages", "A budget deferral: HTTP 429, next try in 900 s", run],
+  ["SAM.gov opportunities", ["needs contact", "warn"], "—", "—", "0", "0", "0", "never run", "Access is granted on request", off],
+];
+const sourceColumns = [
+  { head: "Source", w: "tnl-col--regular", cell: (r) => el("span", { class: "tnl-clamp", title: r[0] }, r[0]) },
+  { head: "State", w: "tnl-col--medium", cell: (r) => el("span", { class: "tnl-status" + (r[1][1] ? " tnl-status--" + r[1][1] : "") }, r[1][0]) },
+  { head: "Last success", w: "tnl-col--regular", cls: fig, cell: (r) => r[2] },
+  { head: "Next run", w: "tnl-col--regular", cls: fig, cell: (r) => r[3] },
+  { head: "Items", w: "tnl-col--figure", cls: "is-end " + fig, cell: (r) => r[4] },
+  { head: "Last 24 h", w: "tnl-col--narrow", cls: "is-end " + fig, cell: (r) => r[5] },
+  { head: "Rejected", w: "tnl-col--narrow", cls: "is-end " + fig, cell: (r) => r[6] },
+  { head: "Last run", cls: "is-quiet", cell: (r) => el("span", { class: "tnl-clamp", title: r[7] }, r[7]) },
+  { head: "Error or reason", cls: "is-quiet", cell: (r) => el("span", { class: "tnl-clamp", title: r[8] }, r[8]) },
+  { head: "Actions", w: "tnl-col--regular", cell: (r) => el("div", { class: "tnl-inline" }, r[9].map((a, i) =>
+      el("button", { class: "tnl-button tnl-button--quiet", type: "button", disabled: a.endsWith("*") ? "" : null, style: i === 0 && !a.endsWith("*") ? "color:var(--tnl-text)" : null }, a.replace("*", "")))) },
+];
+renderTable(document.getElementById("sources-tech"), sourceColumns, TECH);
+renderTable(document.getElementById("sources-problem"), sourceColumns, PROBLEM);
+
+// ---------- The switch between screens and themes ----------
+function show() {
+  const [name, arg] = (location.hash.slice(1) || "inbox").split("/");
+  const screen = name === "search" ? "inbox" : ["inbox", "trace", "sources"].includes(name) ? name : "inbox";
+  for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== "screen-" + screen;
+  for (const a of document.querySelectorAll(".tnl-navlink")) {
+    if (a.dataset.screen === screen) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
+  if (name === "search") document.getElementById("inbox-search").value = "wake word detection on a tiny low-power chip";
+  if (arg === "light" || arg === "dark") setTheme(arg);
+  renderInbox();
+  document.querySelector("main").scrollTop = 0;
+}
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  for (const b of document.querySelectorAll("[data-theme-choice]")) b.setAttribute("aria-pressed", String(b.dataset.themeChoice === theme));
+}
+for (const b of document.querySelectorAll("[data-theme-choice]")) b.addEventListener("click", () => setTheme(b.dataset.themeChoice));
+addEventListener("hashchange", show);
+show();
+</script>
+</body>
+</html>

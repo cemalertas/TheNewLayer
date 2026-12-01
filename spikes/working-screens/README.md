@@ -1,18 +1,150 @@
-# Working screens, round one
+# Working screens
 
-Reference images for the working-screen design pass (Task 26 of the step 1 plan, Track D). The brief, with the owner's six requirements and the checklist, is [`docs/design/working-screens-brief.md`](../../docs/design/working-screens-brief.md). Open `index.html` in this folder to see the images side by side.
+The design pass for the working screens (Task 26 of the step 1 plan, Track D). The brief, with the owner's six requirements and the checklist, is [`docs/design/working-screens-brief.md`](../../docs/design/working-screens-brief.md); what was hard to read on the real screens is in [`docs/design/working-screens-notes.md`](../../docs/design/working-screens-notes.md).
 
-Nothing of the visual layer is implemented before the owner's verdict on these images.
+Nothing here is applied. Nothing under `web/` was changed.
 
-## The three directions
+| File | What it is |
+|---|---|
+| [`screens.html`](screens.html) | The three screens (Inbox, Trace, Sources) as a static page, dark and light, drawn from the two candidate files below. Open it in a browser; the navigation switches screens, the control at the foot of the navigation switches the theme, and typing in the Inbox search box shows the search state. `screens.html#search` opens with a search filled in. |
+| [`tokens.candidate.css`](tokens.candidate.css) | A drop-in replacement for `web/src/design/tokens.css`. |
+| [`primitives.candidate.css`](primitives.candidate.css) | The styling of every primitive in `web/src/design/ui/`, one block per file. |
+| [`index.html`](index.html) | The reference images of both rounds, side by side. |
+| `ref/` | The images. `R2-*` are round two; `A*`, `B*`, `C*` are round one. |
+
+## Round two (2026-12-01): the choice
+
+On 2026-12-01 the owner asked for the design work to continue on the stated requirements without waiting for a verdict on round one. This round therefore chooses one direction, refines it, and brings it to a state that can be judged on a real page.
+
+**Chosen: C, Workbench, with one change. The facet column of its Inbox is replaced by a one-line filter bar (taken from A).**
+
+What stays from C: the navigation column, the Trace as a page of its own with the events as its spine, and regions that are separated by space and one rule instead of boxes. What goes: the facet column with counts, and the section index of the Trace.
+
+Why, on the six requirements:
+
+1. **Hierarchy.** Each screen has one line that names it, one primary region (the table; on the Trace, the title and the status sentence) and quiet secondary regions. C's Trace had the clearest reading order of the three directions, and that order is kept.
+2. **Rhythm.** One 4 px scale: 8 px between controls, 12 to 16 px between a heading and its content, 24 px between regions and as the page gutter. Every table row has the same height.
+3. **Readability.** The Inbox table needs its full width. On the real screen a title was cut after about 40 characters, and the date and state columns were cut too (notes, Inbox 1 to 3). A facet column of about 260 px would take a fifth of the table's width and bring that cutting back. The full-width table fits a 143-character title on two lines beside seven other columns at 1440 px.
+4. **Density.** 17 rows at 1440 by 900 in the list, 16 while searching; the Trace shows the header, the status, the events and six more sections above the fold.
+5. **Separation.** Filters are one line of controls, the table has one rule under its column heads, and a panel is a heading with a rule. No region is boxed.
+6. **Finish.** One accent, used for four things only: the current screen, the keyboard focus, the one primary action, and "new". A state is a dot and a word, not a coloured pill. Words are in a sans face; identifiers, dates and figures in a mono face.
+
+Why the facet column goes, beyond the width: there are 56 sources, so a facet list of sources is a second long table (the risk the round-one text named), and facet counts need an endpoint that does not exist. It can come back as an optional column on a wide screen once the counts exist. Why the Trace's section index goes: with two columns and empty panels on one line, the page is 1,030 px tall at 1440 by 900, so an index would cost a column and save almost no scrolling.
+
+A and B were not chosen. A's Trace is a pane over the list, which leaves the nine sections of a trace less width than a page does, and its look is closest to the one that was rejected. B folds the columns into a line of metadata, so a column cannot be scanned or sorted. B's calm two-line row is kept in one respect: a title may take two lines.
+
+This is a judgement on the stated requirements, not a measurement.
+
+## Reference images of round two
+
+Made with Codex's image tool on 2026-12-01, one image per task, each looked at and recorded as a reference. The JPEG copies are tracked; the PNG originals stay local.
+
+| Image | 1 | 2 | 3 | 4 | 5 | 6 | Weakest points |
+|---|---|---|---|---|---|---|---|
+| `R2-1-inbox-dark` | yes | partly | yes | yes (16 rows) | yes | yes | Row heights vary (39 to 52 px) although one height was asked for; the right gutter is 16 px, not 24; "+7" is drawn inside the chip's outline. |
+| `R2-2-trace-dark` | yes | yes | yes | yes (header, status and seven sections) | yes | yes | Pipe characters separate the parts of two rows; "not stored" is set in the mono face; the lower left is empty. |
+| `R2-3-sources-dark` | yes | partly | yes | yes (summary band and 12 rows) | yes | yes | Second attempt. Row heights still vary (38 to 51 px); pipe characters in the AI backends rows. |
+| `R2-4-inbox-light` | yes | partly | yes | yes (16 rows) | yes | yes | Row heights vary; the right gutter is 16 px. The navigation came out grey on a near-white page, the reverse of what was asked; it reads better, so the light tokens follow the image. |
+
+The first Sources image failed point 2 (five source names wrapped onto two lines, rows of very different heights, "Pause" offered on sources that cannot run). It was made again and the first file is kept locally only.
+
+The image tool does not hold an exact row height or exact colours. The static page does, so points 2 and 4 are settled there:
+
+## The static page, measured
+
+`screens.html` at 1440 by 900 in the browser pane, with Instrument Sans and Geist Mono loaded (2026-12-01):
+
+- **Inbox, list:** 17 whole rows visible, every row 44 px; the 143-character title complete on two lines (title column 474 px); no cell cut; no sideways scroll.
+- **Inbox, search:** 16 whole rows; title column 490 px, no title cut; the note is one line.
+- **Trace:** the title on two lines; above the fold are the lookup line, the header, the status, Events, Links, Evidence, Screens, Identifiers and sources, Versions and Observations. The page is 1,030 px tall; "Record as missed" starts at 885 px.
+- **Sources:** the summary band and 12 whole rows of 44 px; one cell cut after two lines (an error of 47 characters in a 149 px column; the whole text is in its tooltip).
+- **Contrast** (WCAG 2 ratio, computed from the token values). Dark: text on page 16.2, grey text on page 7.4, grey text on a raised row 6.3, accent on page 11.1, text on the accent 9.5. Light: text on page 17.4, grey text on page 5.9, grey text on a raised row 5.1, accent on page 5.2, white on the accent 5.3.
+
+Not verified:
+
+- The token file was not run through Tailwind, because nothing under `web/` may change. The two new theme names (`--color-border-subtle`, `--leading-tight`) are untested in the build.
+- Widths other than 1440 px. Below about 1,200 px the tables scroll sideways.
+- The fallback faces. Segoe UI is wider than Instrument Sans, so without the web font a long title is cut earlier.
+- Behaviour (one click opens a row, a type-ahead source list): described below, not built.
+- The edge of a control has a contrast of 1.4 to 1 against the page, under the 3 to 1 that WCAG asks of a control's boundary.
+
+## What each readability note gets
+
+"Inside" means the change is in `tokens.css` or inside a primitive. "View" means a file under `web/src/features/` or `web/src/routes/` changes too. "Server" means it is not a matter of design.
+
+**Inbox**
+
+| Note | Answer | Where |
+|---|---|---|
+| Title clips early | A title takes two lines of the same size in a 44 px row, then cuts with an ellipsis; the whole title is in a tooltip. The title column takes the room the others leave. | Inside (DataTable), view (width words) |
+| Dates are cut | Fixed column steps; a date with a time has 144 px, in the mono face. | Inside, view (width words) |
+| State is cut; no sign of sideways scroll | The table fits at 1440 px without scrolling sideways. A sign for narrower windows is not designed. | Inside; open |
+| Identifiers repeat | One chip (scheme in grey, value in mono) and "+N"; `url` is never shown in the list; chips have a gap. All identifiers are in the Trace. | View (`columns.tsx`), inside (Badge) |
+| A wall of grey badges | One state per row: a solid dot with "embedded", a hollow ring with "stored" in grey. No fills. | View, inside (StatusDot) |
+| One click only selects | One click opens the row. | Inside (DataTable) |
+| Filters reset on the way back | Not a matter of styling. The Trace stays a page, so the filters go into the address. | View (`useInbox`) |
+| 56 sources in one list; kinds go stale | The select becomes a type-ahead list from about a dozen options, grouped by role. The list of kinds should come from the server. | Inside (Select), view (groups), server (kinds) |
+| A search adds three lines | One grey line: the sentence, then the vector note as a state. Rank heads are one line ("KW rank", "Vec rank"). While searching, the ranks take the place of "First seen". | View |
+| "N new" moves the table | The counter and "Reload" sit in the header line. Nothing moves. | View |
+| Title and description take 60 px | One line of 32 px. | Inside (PageHeader) |
+
+**Trace**
+
+| Note | Answer | Where |
+|---|---|---|
+| Amber for an expected state | The status is a neutral block with a grey rule and a track of stages (solid: done; ring: not yet). Amber is for "lost" only. The view cannot tell the two apart today. | Inside (Notice, StatusDot), server and view (a flag for "not yet") |
+| The sentence appears twice | An empty Screens panel is one line: "Not screened yet." | View |
+| Empty panels cost height | An empty panel is one line (title and reason). Panels stand in two columns: records that need width on the left, short facts on the right. | Inside (Panel, Split), view |
+| Raw JSON | Each common event is a sentence with a grey detail line; a value is text. The page shows the target; the sentences are work in `traceModel.ts`. | View |
+| Minute precision | The time column has room for seconds (144 px, mono). | View (`format.ts`) |
+| Cells are cut | The short record tables of the Trace wrap: a row is as tall as its text. | Inside (DataTable, new option), view |
+| Narrow note field; the form stays | The field takes the width of the row. Locking the form after a record is behaviour. | Inside (TextField in a FilterBar), view |
+| The lookup field is empty | The field shows the reference of the item on the page. | View |
+| The external link is easy to miss | It sits in the line under the title, in the text colour, underlined, with an arrow. | Inside (ExternalLink), view (placement) |
+
+The build warning about chunk size is not a matter of design and is left alone.
+
+## Applying it
+
+The candidate maps onto the design layer as follows.
+
+1. **`tokens.candidate.css` replaces `web/src/design/tokens.css`.** Every property of the current file is there under the same name. Five are new: `--tnl-border-subtle`, `--tnl-line-height-tight`, `--tnl-row-height-compact`, and the theme names `--color-border-subtle` and `--leading-tight`. The two faces would come as files with the app (two font packages under the SIL Open Font License), not from a network.
+2. **The inside of each primitive is rewritten to match its block in `primitives.candidate.css`.** The blocks are in the order of the folder and name their file. Seven blocks need something a primitive does not have yet (marked ADDS in the file):
+   - `StatusDot`: an option to show its label beside the dot. This is how every state is shown.
+   - `Badge`: an identifier variant (scheme and value) and the "+N" chip.
+   - `DataTable`: column width words in six steps (64, 88, 116, 144, 176 px and "the rest") in place of three; a `wrap` option; one click opens.
+   - `Panel`: a count beside the title; a one-line form for an empty panel; a title variant for the item's own title.
+   - `KeyValue`: a `mono` option.
+   - `Select`: a segmented form for up to four options; type-ahead from about a dozen.
+   - A `Columns` layout (three equal columns with a rule between them).
+3. **View edits.** They are small and listed in the tables above. In short: `inbox/columns.tsx` (identifier chip, one state, width words, rank heads, no "First seen" while searching), `inbox/InboxView.tsx` (counter into the header, one search line), `trace/TraceView.tsx` (two columns, which panel goes where, empty panels, state track, link placement), `trace/traceModel.ts` (event sentences, seconds), `sources/SourcesView.tsx` (summary band above the tables, backends as one line each, state as dot and word), `routes/__root.tsx` (the word "Live" beside the dot).
+
+Steps 1 and 2 alone already give the palette, the type, tables without boxes, two-line titles, one-line header and filter bar, panels without boxes and the new timeline. The tuned column widths, the single state and the Trace in two columns come with step 3.
+
+## What remains for the owner to decide
+
+1. **The direction.** Workbench with a one-line filter bar instead of the facet column, and a Trace page without the section index. Yes, no, or what to change.
+2. **The typefaces.** Instrument Sans for words and Geist Mono for identifiers, dates and figures, carried as files with the app. Both are free under the SIL Open Font License; they add two packages to `web/`.
+3. **"Done" without a colour.** There is no green: a finished state is a solid dot in dimmed white, "not yet" a hollow ring. Amber means "waits for you", red means lost or failing, the accent means "running now".
+4. **The accent.** Cyan `#5cd4f0` on dark, `#08758e` on light.
+5. **The light theme.** The page is the lightest surface and the navigation a step darker, as in `R2-4`.
+6. **While searching, "First seen" gives its place to the two ranks.** Without this a 140-character title is cut at about 120 characters in search results at 1440 px.
+7. **The Trace status.** Showing "not yet" in neutral and "lost" in amber needs the server to say which one it is.
+8. **Sources.** Backlog, coverage gaps and AI backends as a band above the source tables, not below 56 rows.
+9. **The edges of controls** have less contrast than WCAG asks of a boundary (1.4 to 1). Raising it to 3 to 1 makes every field and button more present.
+10. **The list of view edits.** Applying the design is more than the token file and the primitives; the edits in "Applying it" belong to the same step.
+
+Not designed in this round: windows narrower than about 1,200 px, the phone layout (step 6 of the build order), and the labelling page.
+
+## Round one (2026-11-30)
+
+Three directions that differ in layout, not in colour, each as two images (Inbox and Trace), dark.
 
 **A. Ledger.** A full-width table under a slim one-line filter bar; the trace opens as a wide pane over the list, which stays in reach on the left. It is the most direct answer to "show me everything": the most rows per screen and every column at once. Its risk is that it stays closest to the table look that was judged a dense internal tool.
 
 **B. Reader.** List and detail side by side at all times. The list uses two-line rows (title, then one quiet line of metadata and badges); the right column reads like a page. It is the calmest and the most readable, and it feels most like a product rather than a tool. It pays for that with fewer visible rows and with columns folded into the metadata line, so sorting by a column is less obvious.
 
 **C. Workbench.** A slim navigation rail and a facet column with counts beside the full table; the trace is its own page, with a section index on the left and the timeline as the spine. Filters, table and panels are the most clearly separated of the three, and the counts on the facets tell the reader where the items are before they filter. It is the most structured, and it needs care so that the facet column does not become a second crowded table.
-
-## How each image scores on the six points
 
 Checked by the lead against the brief's checklist (1 hierarchy, 2 rhythm, 3 readability, 4 density, 5 separation, 6 finish). "Yes" means the image meets the point; the notes say where it is weakest.
 
@@ -25,17 +157,7 @@ Checked by the lead against the brief's checklist (1 hierarchy, 2 rhythm, 3 read
 | `C1-workbench-inbox` | yes | yes | yes | yes (17 rows) | yes | yes | The eight identifier badges are too small to read; the second line of a long title is set smaller; the image is 1487 × 1058, not 16:10. |
 | `C2-workbench-trace` | yes | yes | yes | yes | yes | yes | Two type faces mix in the status and screens lines; the rules between blocks are a little strong. |
 
-All six were made with Codex's image tool on 2026-11-30, one image per task, and recorded as references. The JPEG copies here are tracked; the PNG originals stay local (`ref/.gitignore`).
-
-## Recommendation (a judgement, not a measurement)
-
-**C. Workbench for both screens**, with three corrections before a prototype: identifier badges at a readable size (show three and "+5", the rest on hover or in the trace), one title size per row, and lighter rules between the trace blocks.
-
-- It meets requirement 5 (clearly separated panels, tables and filters) best: the facets, the table and the trace sections each have their own place.
-- Its Trace page has the clearest hierarchy of the three: an index of sections with counts, the status in words at the top, and a timeline that reads as the item's history.
-- It keeps the full table, so it stays information-dense for daily research.
-
-B is the strongest on finish and reading comfort, and its two-line row could serve as a compact view in C. A is solid but closest to the look that was rejected. The images are here so that you can disagree with this.
+All six were made with Codex's image tool on 2026-11-30, one image per task, and recorded as references. The round-one recommendation was C with three corrections: identifier badges at a readable size (a few and "+N"), one title size per row, and lighter rules between the trace blocks. Round two carries out all three.
 
 ## Owner's verdict
 

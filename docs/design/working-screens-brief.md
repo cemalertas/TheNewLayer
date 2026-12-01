@@ -51,7 +51,7 @@ From the step 1 plan (Tasks 22 and 23). Text in the images is invented but must 
 
 ## Notes from building the screens
 
-`docs/design/working-screens-notes.md` (written in Task 22 Step 5) does not exist yet. When it does, its points are added to the next round of images.
+`docs/design/working-screens-notes.md` was written on 2026-12-01 in Task 22. Round two answers each of its points; the answers are listed in `spikes/working-screens/README.md`.
 
 ## Checklist (each image is checked against all six before it is shown)
 
@@ -69,3 +69,7 @@ Three directions that differ in layout, not in colour, each as two images (Inbox
 - **A. Ledger.** A full-width table under a slim one-line filter bar; the trace opens as a wide right-hand pane over the list (split view), so the list stays in reach.
 - **B. Reader.** Master and detail side by side at all times: a narrow list of two-line rows (title, then one quiet metadata line with badges) on the left, the selected item's trace on the right.
 - **C. Workbench.** A slim navigation rail, a facet column with counts on the left, the full table in the centre; the trace is its own page with a section index on the left and the timeline as the page's spine.
+
+## Round two (2026-12-01)
+
+The owner asked for the design work to continue on the stated requirements. Round two takes one direction, C (Workbench) with a one-line filter bar in place of the facet column, and shows it for all three screens: four images (`R2-1` Inbox dark, `R2-2` Trace dark, `R2-3` Sources dark, `R2-4` Inbox light), checked against the same six points, and a static page drawn from a candidate token file. The light theme has one image, to settle the light palette; all three screens are in both themes on the static page. The choice, the results and the open questions are in `spikes/working-screens/README.md`.

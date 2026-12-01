@@ -1,0 +1,126 @@
+/* CANDIDATE (working-screen design pass, round two, 2026-12-01). Not applied. A drop-in replacement for web/src/design/tokens.css: every property of that file is here under the same name, in the same order. The new properties are marked NEW. spikes/working-screens/screens.html reads this very file (a browser skips the Tailwind lines it does not know). */
+@import "tailwindcss";
+
+/* The only file that holds a colour, a font, a size or a spacing value. */
+
+:root,
+[data-theme="dark"] {
+  --tnl-bg: #0d0f12; /* the page: near-black graphite, cool */
+  --tnl-surface: #13161a; /* the navigation column, a popover */
+  --tnl-surface-raised: #1b1f25; /* a hovered or chosen row, a chip, the chosen segment */
+  --tnl-border: #272c34; /* a rule between regions, the edge of a control */
+  --tnl-border-subtle: #1a1e24; /* NEW: the rule between two rows of a table */
+  --tnl-text: #e9ecf1; /* cool white */
+  --tnl-text-muted: #98a1ae;
+  --tnl-accent: #5cd4f0; /* the single accent: current screen, focus, the one primary action, "new" */
+  --tnl-accent-text: #06222b;
+  --tnl-ok: #c5ccd6; /* "done" has no hue: a solid dot in a dimmed white */
+  --tnl-warn: #e0b25a; /* waits for the owner */
+  --tnl-danger: #f0786e; /* lost or failing */
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --tnl-bg: #fbfbfc;
+  --tnl-surface: #f2f4f6;
+  --tnl-surface-raised: #e8ebef;
+  --tnl-border: #d3d8de;
+  --tnl-border-subtle: #e7eaee; /* NEW */
+  --tnl-text: #14171c;
+  --tnl-text-muted: #5a6370;
+  --tnl-accent: #08758e;
+  --tnl-accent-text: #ffffff;
+  --tnl-ok: #3a424d;
+  --tnl-warn: #8a5a00;
+  --tnl-danger: #b8342c;
+  color-scheme: light;
+}
+
+:root {
+  /* Spacing: a 4 px scale. The steps in use: 4 inside a chip, 8 inside a control and between
+     controls, 12 between a heading and its content, 24 between regions and as the page gutter. */
+  --tnl-space-unit: 4px;
+
+  --tnl-radius-sm: 4px;
+  --tnl-radius-md: 6px;
+
+  /* Words in the sans face; identifiers, dates and figures in the mono face; never a sentence in mono. */
+  --tnl-font-sans:
+    "Instrument Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto,
+    sans-serif;
+  --tnl-font-mono:
+    "Geist Mono", "Cascadia Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type scale: one size per role. */
+  --tnl-text-xs: 12px; /* column heads, chips, times, figures in mono */
+  --tnl-text-sm: 13px; /* table text, controls, labels */
+  --tnl-text-base: 14px; /* sentences: the status, an event */
+  --tnl-text-lg: 18px; /* the name of a screen */
+  --tnl-text-xl: 22px; /* the title of the traced item */
+  --tnl-line-height: 1.45;
+  --tnl-line-height-tight: 1.3; /* NEW: headings, and a title on two lines inside a row */
+
+  --tnl-row-height: 44px; /* two lines of table text */
+  --tnl-row-height-compact: 32px; /* NEW: one line, for the short record tables of a panel */
+  --tnl-nav-width: 168px;
+  --tnl-control-height: 32px;
+  --tnl-focus-width: 2px;
+}
+
+/* Tailwind keeps none of its defaults for colour, font, size, radius or spacing: only the names below exist, so `bg-blue-500` does not and `bg-surface` does. */
+@theme inline {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --spacing: var(--tnl-space-unit);
+
+  --color-bg: var(--tnl-bg);
+  --color-surface: var(--tnl-surface);
+  --color-raised: var(--tnl-surface-raised);
+  --color-border: var(--tnl-border);
+  --color-border-subtle: var(--tnl-border-subtle); /* NEW */
+  --color-text: var(--tnl-text);
+  --color-muted: var(--tnl-text-muted);
+  --color-accent: var(--tnl-accent);
+  --color-on-accent: var(--tnl-accent-text);
+  --color-ok: var(--tnl-ok);
+  --color-warn: var(--tnl-warn);
+  --color-danger: var(--tnl-danger);
+
+  --font-sans: var(--tnl-font-sans);
+  --font-mono: var(--tnl-font-mono);
+
+  --text-xs: var(--tnl-text-xs);
+  --text-sm: var(--tnl-text-sm);
+  --text-base: var(--tnl-text-base);
+  --text-lg: var(--tnl-text-lg);
+  --text-xl: var(--tnl-text-xl);
+
+  --leading-tight: var(--tnl-line-height-tight); /* NEW */
+
+  --radius-sm: var(--tnl-radius-sm);
+  --radius-md: var(--tnl-radius-md);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--tnl-bg);
+    color: var(--tnl-text);
+    font-family: var(--tnl-font-sans);
+    font-size: var(--tnl-text-base);
+    line-height: var(--tnl-line-height);
+  }
+
+  :focus-visible {
+    outline: var(--tnl-focus-width) solid var(--tnl-accent);
+    outline-offset: 0;
+  }
+}

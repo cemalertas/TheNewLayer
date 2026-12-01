@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Working screens, round one</title>
+<title>Working screens: reference images</title>
 <style>
 :root { --bg: #f5f5f3; --panel: #ffffff; --text: #17191c; --muted: #5d636e; --line: #d9dce1; }
 @media (prefers-color-scheme: dark) { :root { --bg: #101215; --panel: #181b20; --text: #e8eaee; --muted: #9aa1ad; --line: #2b3038; } }
@@ -12,6 +12,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Seg
 main { max-width: 1500px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 64px; }
 h1 { margin: 0 0 4px; font-size: 1.5rem; }
 .lede { margin: 0 0 28px; color: var(--muted); max-width: 75ch; }
+.lede a { color: var(--text); }
 section { margin: 0 0 44px; padding-top: 18px; border-top: 1px solid var(--line); }
 h2 { margin: 0 0 2px; font-size: 1.25rem; }
 .idea { margin: 0 0 14px; color: var(--muted); max-width: 85ch; }
@@ -27,8 +28,24 @@ figcaption b { color: var(--text); font-weight: 600; }
 </head>
 <body>
 <main>
-  <h1>Working screens, round one</h1>
-  <p class="lede">Three layouts for the Inbox and the Trace screen, dark, with the same identity (graphite, cool white, one cyan accent). They differ in layout, not in colour. Each image was checked against the six requirements in <code>docs/design/working-screens-brief.md</code>; the scores and the recommendation are in <code>README.md</code>. Click an image to see it at full size. These are mock-ups; text and figures in them are invented.</p>
+  <h1>Working screens: reference images</h1>
+  <p class="lede">Round two (2026-12-01) refines one direction, Workbench with a one-line filter bar, for all three screens. The same design as a real page, in both themes, is <a href="screens.html">screens.html</a>; the reasons, the checks and the open questions are in <code>README.md</code>. Click an image to see it at full size. These are mock-ups; text and figures in them are invented.</p>
+
+  <section>
+    <h2>Round two: Workbench, refined</h2>
+    <p class="idea">A navigation column, one line of filters over a full-width table, the trace as a page of its own with the events as its spine, and the health of the sources above their tables.</p>
+    <div class="frames">
+      <figure><a href="ref/R2-1-inbox-dark.jpg"><img src="ref/R2-1-inbox-dark.jpg" alt="Dark Inbox: a navigation column, one line of filters with a search in progress, and a table of sixteen rows with keyword and vector ranks, dates, one identifier chip and a state per row" loading="lazy"></a><figcaption><b>Inbox, dark.</b> Search in progress.</figcaption></figure>
+      <figure><a href="ref/R2-4-inbox-light.jpg"><img src="ref/R2-4-inbox-light.jpg" alt="The same Inbox in the light theme: near-white page, grey navigation column, deep cyan accent" loading="lazy"></a><figcaption><b>Inbox, light.</b> The same screen.</figcaption></figure>
+      <figure><a href="ref/R2-2-trace-dark.jpg"><img src="ref/R2-2-trace-dark.jpg" alt="Dark Trace page: lookup line, the item's title on two lines, a neutral status sentence with four stages, a timeline of six events on the left and short sections of identifiers, sources, versions, observations and links on the right" loading="lazy"></a><figcaption><b>Trace, dark.</b> Status in words, events as the spine.</figcaption></figure>
+      <figure><a href="ref/R2-3-sources-dark.jpg"><img src="ref/R2-3-sources-dark.jpg" alt="Dark Sources page: a band of backlog, coverage gaps and AI backends above a table of twelve sources with state, last success, next run, counts, last run, reason and actions" loading="lazy"></a><figcaption><b>Sources, dark.</b> Health first, then the registry.</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Round one (2026-11-30)</h2>
+    <p class="idea">Three layouts for the Inbox and the Trace screen, dark, with the same identity (graphite, cool white, one cyan accent). They differ in layout, not in colour. Each image was checked against the six requirements in <code>docs/design/working-screens-brief.md</code>; the scores and the recommendation are in <code>README.md</code>.</p>
+  </section>
 
   <section>
     <h2>A. Ledger</h2>

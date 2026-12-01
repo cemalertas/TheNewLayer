@@ -1,0 +1,815 @@
+/* CANDIDATE styling of the primitives in web/src/design/ui/, one block per primitive, in the
+   order of that folder. Not applied. Every colour, font and size comes from tokens.candidate.css;
+   a length here is a multiple of the 4 px unit (written u(n) below as calc), a 1 px rule, or a
+   token. Each block names the file it replaces the inside of, and says when the block needs
+   something the primitive does not have yet (marked ADDS). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.tnl {
+  --u: var(--tnl-space-unit);
+}
+
+/* ---------- AppShell.tsx (AppShell, NavLink) ---------- */
+.tnl-shell {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+.tnl-shell__nav {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: var(--tnl-nav-width);
+  padding: calc(var(--u) * 5) 0 calc(var(--u) * 4);
+  background: var(--tnl-surface);
+  border-right: 1px solid var(--tnl-border);
+}
+.tnl-shell__title {
+  margin: 0 0 calc(var(--u) * 5);
+  padding: 0 calc(var(--u) * 5);
+  font-size: var(--tnl-text-base);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: var(--tnl-line-height-tight);
+}
+.tnl-shell__links {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tnl-navlink {
+  display: flex;
+  align-items: center;
+  height: var(--tnl-control-height);
+  padding: 0 calc(var(--u) * 5);
+  color: var(--tnl-text-muted);
+  font-size: var(--tnl-text-base);
+  text-decoration: none;
+}
+.tnl-navlink:hover {
+  color: var(--tnl-text);
+  background: var(--tnl-surface-raised);
+}
+.tnl-navlink[aria-current="page"] {
+  color: var(--tnl-text);
+  font-weight: 600;
+  background: var(--tnl-surface-raised);
+  box-shadow: inset var(--tnl-focus-width) 0 0 var(--tnl-accent);
+}
+.tnl-shell__status {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  margin-top: auto;
+  padding: 0 calc(var(--u) * 5);
+  color: var(--tnl-text-muted);
+  font-size: var(--tnl-text-xs);
+}
+.tnl-shell__main,
+.tnl-table-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--tnl-border) transparent;
+}
+.tnl-shell__main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: calc(var(--u) * 5) calc(var(--u) * 6) calc(var(--u) * 6);
+}
+
+/* ---------- Badge.tsx ----------
+   A quiet chip for a label (a source, a kind). No tone fills: a state is a Status (see
+   StatusDot.tsx), not a Badge. */
+.tnl-badge {
+  display: inline-flex;
+  align-items: center;
+  height: calc(var(--u) * 5);
+  padding: 0 calc(var(--u) * 1.5);
+  border-radius: var(--tnl-radius-sm);
+  background: var(--tnl-surface-raised);
+  color: var(--tnl-text-muted);
+  font-size: var(--tnl-text-xs);
+  white-space: nowrap;
+}
+/* ADDS: an identifier chip (scheme in grey, value in the mono face) and the "+N" chip. */
+.tnl-badge--id {
+  gap: calc(var(--u) * 1.5);
+  max-width: 100%;
+  font-family: var(--tnl-font-mono);
+}
+.tnl-badge--id b {
+  overflow: hidden;
+  color: var(--tnl-text);
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.tnl-badge + .tnl-badge {
+  margin-left: var(--u);
+}
+
+/* ---------- Button.tsx ---------- */
+.tnl-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 2);
+  height: var(--tnl-control-height);
+  padding: 0 calc(var(--u) * 3);
+  border: 1px solid var(--tnl-border);
+  border-radius: var(--tnl-radius-sm);
+  background: transparent;
+  color: var(--tnl-text);
+  font: inherit;
+  font-size: var(--tnl-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: default;
+}
+.tnl-button:hover {
+  background: var(--tnl-surface-raised);
+}
+.tnl-button--primary {
+  border-color: var(--tnl-accent);
+  background: var(--tnl-accent);
+  color: var(--tnl-accent-text);
+  font-weight: 600;
+}
+.tnl-button--primary:hover {
+  background: var(--tnl-accent);
+  opacity: 0.9;
+}
+.tnl-button--quiet {
+  padding: 0 calc(var(--u) * 2);
+  border-color: transparent;
+  color: var(--tnl-text-muted);
+}
+.tnl-button--quiet:hover {
+  color: var(--tnl-text);
+}
+.tnl-button[disabled] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* ---------- DataTable.tsx ----------
+   No box around the table. One rule under the column heads, a fainter one between rows. Rows
+   have one fixed height (the token the virtualizer already reads); a text cell holds two lines
+   of the same size and then cuts with an ellipsis, with the whole text in a tooltip. One click
+   opens the row. */
+.tnl-table-scroll {
+  min-height: 0;
+  max-height: 100%;
+  overflow: auto;
+  margin: 0 calc(var(--u) * -2); /* the hover fill runs 8 px past the text on both sides */
+}
+.tnl-table {
+  width: 100%;
+  min-width: calc(var(--u) * 250); /* below this the table scrolls sideways; the title keeps its room */
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: var(--tnl-text-sm);
+}
+.tnl-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--tnl-control-height);
+  padding: 0 calc(var(--u) * 2);
+  border-bottom: 1px solid var(--tnl-border);
+  background: var(--tnl-bg);
+  color: var(--tnl-text-muted);
+  font-size: var(--tnl-text-xs);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+.tnl-table td {
+  height: var(--tnl-row-height);
+  padding: 0 calc(var(--u) * 2);
+  border-bottom: 1px solid var(--tnl-border-subtle);
+  overflow: hidden;
+  color: var(--tnl-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tnl-table tbody tr:hover td {
+  background: var(--tnl-surface);
+}
+.tnl-table tbody tr[aria-selected="true"] td {
+  background: var(--tnl-surface-raised);
+}
+.tnl-table tbody tr:focus-visible {
+  outline: var(--tnl-focus-width) solid var(--tnl-accent);
+  outline-offset: calc(var(--tnl-focus-width) * -1);
+}
+.tnl-table .is-end {
+  text-align: right;
+}
+.tnl-table .is-quiet {
+  color: var(--tnl-text-muted);
+}
+/* A date, a time or a figure: mono, so a column lines up. */
+.tnl-table .is-figure {
+  font-family: var(--tnl-font-mono);
+  font-size: var(--tnl-text-xs);
+}
+/* Two lines of text in a row, the same size on both. */
+.tnl-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: var(--tnl-line-height-tight);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+/* Inside a compact Panel a table has one-line rows and smaller controls: the Panel sets the two
+   properties and the table reads them, so the views pass nothing new. */
+.tnl-panel--compact {
+  --tnl-row-height: var(--tnl-row-height-compact);
+  --tnl-control-height: calc(var(--u) * 7);
+}
+/* ADDS (a `wrap` option of DataTable, for the short record tables of the Trace): rows as tall as
+   their text, so a long value or quote is read in full. */
+.tnl-table--wrap {
+  min-width: 0;
+}
+.tnl-table--wrap th:first-child,
+.tnl-table--wrap td:first-child {
+  padding-left: 0; /* the first column starts under the panel's title */
+}
+.tnl-table--wrap th:last-child,
+.tnl-table--wrap td:last-child {
+  padding-right: 0;
+}
+.tnl-table--wrap td {
+  height: var(--tnl-row-height); /* at least one line's row; a cell's height is a minimum */
+  padding-top: calc(var(--u) * 1.5);
+  padding-bottom: calc(var(--u) * 1.5);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+/* ADDS: the width words of a column, six steps in place of three. A column without a word
+   takes the room that is left (the title, a sentence). */
+.tnl-col--figure {
+  width: calc(var(--u) * 16); /* 64: a rank, a count */
+}
+.tnl-col--narrow {
+  width: calc(var(--u) * 22); /* 88: a date, a count with a long head */
+}
+.tnl-col--medium {
+  width: calc(var(--u) * 29); /* 116: a state, a kind, a source key */
+}
+.tnl-col--regular {
+  width: calc(var(--u) * 36); /* 144: a date with a time, a source name, the actions of a row */
+}
+.tnl-col--chips {
+  width: calc(var(--u) * 44); /* 176: an identifier chip and "+N" */
+}
+/* A table with no rows draws no column heads: only its one line. */
+.tnl-table-empty {
+  padding: calc(var(--u) * 1) 0;
+  color: var(--tnl-text-muted);
+  font-size: var(--tnl-text-sm);
+}
+
+/* ---------- EmptyState.tsx ---------- */
+.tnl-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  padding: calc(var(--u) * 12) calc(var(--u) * 4);
+  text-align: center;
+}
+.tnl-empty__title {
+  margin: 0;
+  font-size: var(--tnl-text-base);
+  font-weight: 500;
+}
+.tnl-empty__text {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--tnl-text-muted);
+  font-size: var(--tnl-text-sm);
+}
+
+/* ---------- ExternalLink.tsx ----------
+   The text colour with an underline and an arrow, not the accent: a link is found by its
+   shape, and the accent stays rare. */
+.tnl-extlink {
+  color: var(--tnl-text);
+  text-decoration: underline;
+  text-decoration-color: var(--tnl-text-muted);
+  text-underline-offset: calc(var(--u) * 0.75);
+  overflow-wrap: anywhere;
+}
+.tnl-extlink::after {
+  content: "\2197";
+  display: inline-block;
+  margin-left: var(--u);
+  color: var(--tnl-text-muted);
+  text-decoration: none;
+}
+.tnl-extlink:hover {
+  text-decoration-color: var(--tnl-accent);
+}
+
+/* ---------- Fill.tsx ---------- */
+.tnl-fill {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ---------- FilterBar.tsx ----------
+   One line, no box. A field's label moves inside the control (see Select and TextField); the
+   search field takes the room that is left; `actions` sit at the end. */
+.tnl-filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tnl-filterbar__actions {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  margin-left: auto;
+}
+.tnl-filterbar .tnl-field {
+  flex: 1 1 calc(var(--u) * 60);
+}
+.tnl-filterbar .tnl-field__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---------- Inline.tsx, Stack.tsx, Split.tsx ---------- */
+.tnl-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+}
+.tnl-inline--between {
+  justify-content: space-between;
+}
+.tnl-stack {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 4); /* "md", as now */
+}
+.tnl-stack--lg {
+  gap: calc(var(--u) * 6);
+}
+.tnl-stack--fill {
+  height: 100%;
+  min-height: 0;
+}
+.tnl-stack--sm {
+  gap: calc(var(--u) * 3);
+}
+.tnl-stack--xs {
+  gap: var(--u);
+}
+.tnl-split {
+  display: flex;
+  gap: calc(var(--u) * 10);
+  min-height: 0;
+}
+.tnl-split__primary {
+  flex: 1;
+  min-width: 0;
+}
+.tnl-split__secondary {
+  flex: none;
+  width: calc(var(--u) * 120); /* "wide" */
+  max-width: 44%;
+}
+/* ADDS (a `Columns` layout, or Split nested): equal columns with a rule between them. */
+.tnl-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tnl-columns > * {
+  padding: 0 calc(var(--u) * 5);
+  border-left: 1px solid var(--tnl-border);
+}
+.tnl-columns > :first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.tnl-columns > :last-child {
+  padding-right: 0;
+}
+
+/* ---------- KeyValue.tsx ---------- */
+.tnl-kv {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--u) calc(var(--u) * 4);
+  margin: 0;
+  font-size: var(--tnl-text-sm);
+}
+.tnl-kv dt {
+  color: var(--tnl-text-muted);
+}
+.tnl-kv dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* ADDS (`mono` option): the values are identifiers, dates or figures. */
+.tnl-kv--mono dd {
+  font-family: var(--tnl-font-mono);
+  font-size: var(--tnl-text-xs);
+  line-height: calc(var(--tnl-text-sm) * var(--tnl-line-height));
+}
+
+/* A date with its time never breaks in two (the views put it in a <time>). */
+.tnl time {
+  white-space: nowrap;
+}
+
+/* ---------- List.tsx ---------- */
+.tnl-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u);
+  margin: 0;
+  padding-left: calc(var(--u) * 5);
+  font-size: var(--tnl-text-sm);
+}
+
+/* ---------- Notice.tsx ----------
+   A rule at the left in the tone's colour, no fill and no box. Neutral and info read as a plain
+   statement; only warn and danger colour the title. */
+.tnl-notice {
+  padding: calc(var(--u) * 0.5) 0 calc(var(--u) * 0.5) calc(var(--u) * 3);
+  border-left: var(--tnl-focus-width) solid var(--tnl-border);
+  font-size: var(--tnl-text-sm);
+}
+.tnl-notice__title {
+  margin: 0;
+  font-weight: 600;
+}
+.tnl-notice--info {
+  border-left-color: var(--tnl-accent);
+}
+.tnl-notice--ok {
+  border-left-color: var(--tnl-ok);
+}
+.tnl-notice--warn {
+  border-left-color: var(--tnl-warn);
+}
+.tnl-notice--warn .tnl-notice__title {
+  color: var(--tnl-warn);
+}
+.tnl-notice--danger {
+  border-left-color: var(--tnl-danger);
+}
+.tnl-notice--danger .tnl-notice__title {
+  color: var(--tnl-danger);
+}
+
+/* ---------- PageHeader.tsx ----------
+   One line: the name of the screen, its description beside it, actions at the end. */
+.tnl-pagehead {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 3);
+  min-height: var(--tnl-control-height);
+}
+.tnl-pagehead h1 {
+  margin: 0;
+  font-size: var(--tnl-text-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: var(--tnl-line-height-tight);
+}
+.tnl-pagehead__text {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tnl-text-muted);
+  font-size: var(--tnl-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tnl-pagehead__actions {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: calc(var(--u) * 3);
+  margin-left: auto;
+}
+
+/* ---------- Panel.tsx ----------
+   A heading with one rule under it; no box and no fill. */
+.tnl-panel {
+  padding-top: calc(var(--u) * 2); /* with the Stack's 16 px: 24 px between two regions */
+}
+.tnl-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(var(--u) * 2);
+  padding-bottom: calc(var(--u) * 2);
+  border-bottom: 1px solid var(--tnl-border);
+}
+.tnl-panel__head h2 {
+  margin: 0;
+  font-size: var(--tnl-text-sm);
+  font-weight: 600;
+}
+.tnl-panel__head h2::first-letter {
+  text-transform: uppercase; /* "technology sources" is built from a role name */
+}
+/* ADDS (`count` option): how many records the panel holds, beside its title. */
+.tnl-panel__count {
+  margin-left: calc(var(--u) * 2);
+  color: var(--tnl-text-muted);
+  font-family: var(--tnl-font-mono);
+  font-size: var(--tnl-text-xs);
+  font-weight: 400;
+}
+.tnl-panel__body {
+  padding-top: calc(var(--u) * 3);
+}
+.tnl-panel--compact .tnl-panel__body {
+  padding-top: var(--u);
+}
+/* ADDS (`summary` option): a panel with nothing in it is one line, its title and the reason. */
+.tnl-panel--empty .tnl-panel__head {
+  justify-content: flex-start;
+  gap: calc(var(--u) * 4);
+  color: var(--tnl-text-muted);
+  font-size: var(--tnl-text-sm);
+}
+/* ADDS (a title variant): the panel that carries the traced item's own title. */
+.tnl-panel--title .tnl-panel__head {
+  padding-bottom: calc(var(--u) * 3);
+  border-bottom: 0;
+}
+.tnl-panel--title .tnl-panel__head h2 {
+  max-width: 36em;
+  font-size: var(--tnl-text-xl);
+  letter-spacing: -0.015em;
+  line-height: var(--tnl-line-height-tight);
+}
+.tnl-panel--title .tnl-panel__body {
+  padding-top: 0;
+}
+
+/* ---------- Select.tsx ----------
+   The label sits inside the trigger, in grey, before the value. ADDS: up to four options are a
+   segmented control (the role filter); more are a list, with type-ahead from about a dozen. */
+.tnl-select {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  height: var(--tnl-control-height);
+  padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 3);
+  border: 1px solid var(--tnl-border);
+  border-radius: var(--tnl-radius-sm);
+  background: transparent;
+  color: var(--tnl-text);
+  font: inherit;
+  font-size: var(--tnl-text-sm);
+  cursor: default;
+}
+.tnl-select__label {
+  color: var(--tnl-text-muted);
+}
+.tnl-select__chevron {
+  width: calc(var(--u) * 2);
+  height: calc(var(--u) * 2);
+  margin: 0 var(--u) var(--u) calc(var(--u) * 2);
+  border-right: 1.5px solid var(--tnl-text-muted);
+  border-bottom: 1.5px solid var(--tnl-text-muted);
+  transform: rotate(45deg);
+}
+.tnl-select:hover {
+  background: var(--tnl-surface);
+}
+.tnl-segmented {
+  display: inline-flex;
+  height: var(--tnl-control-height);
+  padding: calc(var(--tnl-focus-width) + 1px);
+  border: 1px solid var(--tnl-border);
+  border-radius: var(--tnl-radius-sm);
+}
+.tnl-segmented button {
+  padding: 0 calc(var(--u) * 3);
+  border: 0;
+  border-radius: calc(var(--tnl-radius-sm) - 1px);
+  background: transparent;
+  color: var(--tnl-text-muted);
+  font: inherit;
+  font-size: var(--tnl-text-sm);
+  cursor: default;
+}
+.tnl-segmented button[aria-pressed="true"] {
+  background: var(--tnl-surface-raised);
+  color: var(--tnl-text);
+  font-weight: 500;
+}
+
+/* ---------- StatusDot.tsx ----------
+   ADDS (`showLabel` option): the dot with its word beside it, which is how every state is
+   shown. "Done" is a solid dot, "not yet" a hollow ring, both without a hue; the accent means
+   "running now"; amber waits for the owner; red is lost or failing. */
+.tnl-status {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.5);
+  color: var(--tnl-text);
+  font-size: var(--tnl-text-sm);
+  white-space: nowrap;
+}
+.tnl-status::before {
+  content: "";
+  flex: none;
+  width: calc(var(--u) * 2);
+  height: calc(var(--u) * 2);
+  border: 1.5px solid var(--tnl-ok);
+  border-radius: 50%;
+  background: var(--tnl-ok);
+}
+.tnl-status--neutral {
+  color: var(--tnl-text-muted);
+}
+.tnl-status--neutral::before {
+  border-color: var(--tnl-text-muted);
+  background: transparent;
+}
+.tnl-status--info::before {
+  border-color: var(--tnl-accent);
+  background: var(--tnl-accent);
+}
+.tnl-status--warn {
+  color: var(--tnl-warn);
+}
+.tnl-status--warn::before {
+  border-color: var(--tnl-warn);
+  background: var(--tnl-warn);
+}
+.tnl-status--danger {
+  color: var(--tnl-danger);
+}
+.tnl-status--danger::before {
+  border-color: var(--tnl-danger);
+  background: var(--tnl-danger);
+}
+/* The stages of an item, in order, joined by a short rule. */
+.tnl-stages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 3);
+}
+.tnl-stages .tnl-status + .tnl-status::after {
+  content: "";
+  order: -1;
+  width: calc(var(--u) * 6);
+  margin-right: var(--u);
+  border-top: 1px solid var(--tnl-border);
+}
+
+/* ---------- Text.tsx ---------- */
+.tnl-text {
+  margin: 0;
+  font-size: var(--tnl-text-sm);
+}
+.tnl-text--muted {
+  color: var(--tnl-text-muted);
+}
+.tnl-text--lead {
+  font-size: var(--tnl-text-base);
+}
+
+/* ---------- TextField.tsx ---------- */
+.tnl-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u);
+  min-width: 0;
+}
+.tnl-field--wide {
+  flex: 1 1 calc(var(--u) * 100);
+  max-width: calc(var(--u) * 160);
+}
+.tnl-field__label {
+  color: var(--tnl-text-muted);
+  font-size: var(--tnl-text-xs);
+}
+.tnl-field input {
+  width: 100%;
+  height: var(--tnl-control-height);
+  padding: 0 calc(var(--u) * 3);
+  border: 1px solid var(--tnl-border);
+  border-radius: var(--tnl-radius-sm);
+  background: transparent;
+  color: var(--tnl-text);
+  font: inherit;
+  font-size: var(--tnl-text-sm);
+}
+.tnl-field input::placeholder {
+  color: var(--tnl-text-muted);
+  opacity: 0.8;
+}
+.tnl-field input:hover {
+  background: var(--tnl-surface);
+}
+/* A search field carries a magnifier drawn from two rules, in the muted colour. */
+.tnl-field--search {
+  position: relative;
+}
+.tnl-field--search input {
+  padding-left: calc(var(--u) * 8);
+}
+.tnl-field--search::before {
+  content: "";
+  position: absolute;
+  bottom: calc(var(--u) * 2.75);
+  left: calc(var(--u) * 3);
+  width: calc(var(--u) * 2.5);
+  height: calc(var(--u) * 2.5);
+  border: 1.5px solid var(--tnl-text-muted);
+  border-radius: 50%;
+}
+.tnl-field--search::after {
+  content: "";
+  position: absolute;
+  bottom: calc(var(--u) * 2);
+  left: calc(var(--u) * 5.25);
+  width: calc(var(--u) * 1.25);
+  border-top: 1.5px solid var(--tnl-text-muted);
+  transform: rotate(45deg);
+  transform-origin: left;
+}
+
+/* ---------- Timeline.tsx ----------
+   One thin line, a small dot per event, the time in a column of fixed width (mono), then the
+   sentence; a detail line under it in grey. */
+.tnl-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tnl-timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(var(--u) * 36) minmax(0, 1fr);
+  column-gap: calc(var(--u) * 4);
+  margin-left: calc(var(--u) * 1);
+  padding: 0 0 calc(var(--u) * 4) calc(var(--u) * 5);
+  border-left: 1px solid var(--tnl-border);
+}
+.tnl-timeline li:last-child {
+  padding-bottom: 0;
+  border-left-color: transparent;
+}
+.tnl-timeline li::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--u) * 1.5);
+  left: calc(var(--u) * -1 + 0.5px);
+  width: calc(var(--u) * 1.75);
+  height: calc(var(--u) * 1.75);
+  border-radius: 50%;
+  background: var(--tnl-text-muted);
+  box-shadow: 0 0 0 calc(var(--u) * 0.75) var(--tnl-bg);
+}
+.tnl-timeline time {
+  color: var(--tnl-text-muted);
+  font-family: var(--tnl-font-mono);
+  font-size: var(--tnl-text-xs);
+  line-height: calc(var(--tnl-text-base) * var(--tnl-line-height));
+  white-space: nowrap;
+}
+.tnl-timeline__title {
+  font-size: var(--tnl-text-base);
+}
+.tnl-timeline__detail {
+  color: var(--tnl-text-muted);
+  font-size: var(--tnl-text-xs);
+}
