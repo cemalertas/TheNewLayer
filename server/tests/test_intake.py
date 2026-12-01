@@ -419,6 +419,28 @@ async def test_warnings_make_a_partial_run_and_are_joined(
     assert run.error == "repo a/x: HTTP 404; repo b/y: HTTP 410"
 
 
+async def test_a_deferral_or_a_page_cap_keeps_the_warnings_collected_before_it(
+    db: Database, fetcher: Fetcher, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Final review finding 18: a run closed by a deferral or the page cap showed only that
+    # reason; the 404 of a repository read earlier in the run was lost.
+    budget = BudgetExhaustedError("the hourly budget is used up", url="https://x", retry_in_s=120)
+    warned = Page(records=[_rec(1)], warnings=("repo a/x: HTTP 404",), resume={"p": 1})
+    _install(monkeypatch, Scripted([warned, budget]))
+    _source(db)
+    with pytest.raises(RetryLater):
+        await _run(db, fetcher, settings)
+    error = _runs(db)[-1].error or ""
+    assert "budget" in error and "repo a/x: HTTP 404" in error
+
+    again = Page(records=[_rec(1)], warnings=("repo a/x: HTTP 404",), resume={"p": 3})
+    _install(monkeypatch, Scripted([again, Page(records=[_rec(2)], resume={"p": 4})]))
+    with pytest.raises(RetryLater):
+        await _run(db, fetcher, settings, max_pages=1)
+    error = _runs(db)[-1].error or ""
+    assert "page cap" in error and "repo a/x: HTTP 404" in error
+
+
 async def test_owner_pause_stops_the_run_at_the_next_page(
     db: Database, fetcher: Fetcher, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:

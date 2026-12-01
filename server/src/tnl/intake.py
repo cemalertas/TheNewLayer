@@ -346,6 +346,11 @@ async def run_source(
     async def close(**kwargs: Any) -> SourceRun:
         return await run_db(lambda: _close(db, state, settings, now=clock(), **kwargs))
 
+    def with_warnings(reason: str) -> str:
+        """A run closed early by a deferral, the cap or a pause keeps what its pages said
+        before (final review, finding 18): the reason first, then those warnings."""
+        return "; ".join([reason, *state.warnings])
+
     try:
         # Inside the try: a bad config closes the run as failed instead of leaving it running.
         config = dict(source.config or {})
@@ -367,21 +372,25 @@ async def run_source(
             clock=clock,
         )
     except BudgetExhaustedError as exc:
-        await close(outcome="partial", complete=False, error=_describe(exc), failure=False)
+        closing = with_warnings(_describe(exc))
+        await close(outcome="partial", complete=False, error=closing, failure=False)
         raise RetryLater(exc.retry_in_s, scrub(f"{state.key}: {exc}", settings)) from exc
     except Exception as exc:
         await close(outcome="failed", complete=False, error=_describe(exc), failure=True)
         raise
 
     if ending == "paused":
-        return await close(outcome="partial", complete=False, error="paused", failure=False)
+        closing = with_warnings("paused")
+        return await close(outcome="partial", complete=False, error=closing, failure=False)
     if ending.startswith("not runnable"):
-        return await close(outcome="partial", complete=False, error=ending, failure=False)
+        closing = with_warnings(ending)
+        return await close(outcome="partial", complete=False, error=closing, failure=False)
     if ending == "cap":
         moved = (state.cursor, state.resume) != start
         if moved:
             reason = f"page cap of {cap} pages reached; the run goes on from its resume"
-            await close(outcome="partial", complete=False, error=reason, failure=False)
+            closing = with_warnings(reason)
+            await close(outcome="partial", complete=False, error=closing, failure=False)
             raise RetryLater(0, f"{state.key}: {reason}")
         stuck = SourceError(
             f"page cap of {cap} pages reached and neither the cursor nor the resume moved"

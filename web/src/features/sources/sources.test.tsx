@@ -208,6 +208,25 @@ describe("SourcesView", () => {
     expect(within(row("HF")).getByText("active")).toBeTruthy();
   });
 
+  it("shows the reason of the last run, such as a warning or a deferral", async () => {
+    // Final review finding 18: a partial run said nothing of the 404 or the deferral.
+    const reason = "budget: retry in 600 s; repository acme/gone: HTTP 404";
+    replies = () => ({
+      body: report({
+        sources: [
+          source("github", {
+            last_run: run({ outcome: "partial", complete: false, error: reason }),
+          }),
+          source("hn", { role: "problem", name: "Hacker News" }),
+        ],
+      }),
+    });
+    renderSources();
+
+    const partial = within(await waitFor(() => row("GITHUB")));
+    expect(partial.getByText(reason)).toBeTruthy();
+  });
+
   it("updates a row when a run finishes over SSE", async () => {
     let finished = false;
     replies = (url) => {

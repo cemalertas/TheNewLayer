@@ -58,11 +58,17 @@ export function canResume(source: SourceOut): boolean {
   return source.state === "paused" && source.owner_state === "paused";
 }
 
-/** The reason of a source that does not run, then its last error, as one text. */
+/**
+ * The reason of a source that does not run, the reason its last run gave (warnings of a
+ * partial run, a deferral, a page cap), then its last error when that says something else,
+ * as one text.
+ */
 export function detailText(source: SourceOut): string {
   const parts: string[] = [];
   if (!isRunnable(source) && source.state_reason) parts.push(source.state_reason);
-  if (source.last_error) parts.push(source.last_error);
+  const runError = source.last_run?.outcome === "running" ? null : source.last_run?.error;
+  if (runError) parts.push(runError);
+  if (source.last_error && source.last_error !== runError) parts.push(source.last_error);
   return parts.join(" · ");
 }
 
