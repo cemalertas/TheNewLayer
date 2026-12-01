@@ -18,7 +18,7 @@ from tnl import serve as serve_module
 from tnl.api import app as app_module
 from tnl.api.app import NO_BUILD_PAGE, create_app
 from tnl.clock import utcnow
-from tnl.db.models import Schedule, WorkJob
+from tnl.db.models import Schedule, Source, SourceRun, WorkJob
 from tnl.runtime import Runtime, instance_lock
 from tnl.worker import EXIT_LOCKED
 
@@ -184,6 +184,66 @@ def test_a_background_task_that_dies_is_restarted(
             lambda: client.get("/api/health").json()["background"] is True,
             "health did not come back after the restart",
         )
+
+
+def test_an_unexpected_cancel_of_a_background_task_is_a_death(
+    runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Re-review, finding 16: a CancelledError from inside the worker escaped the supervisor;
+    # health kept saying "background".
+    monkeypatch.setattr(app_module, "RESTART_DELAY_S", 60.0)
+
+    async def cancelled(stop: asyncio.Event, *, grace_s: float = 10.0) -> None:
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(runtime.worker, "run", cancelled)
+    app = create_app(runtime, run_background=True)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        _wait_for(
+            lambda: client.get("/api/health").json()["background"] is False,
+            "health never said the worker had stopped",
+        )
+
+
+def test_a_worker_restart_first_closes_the_runs_its_stop_interrupted(
+    runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Re-review, the new Important on restarts: the dead worker's shutdown cancels its jobs,
+    # whose source runs stay "running"; the restarted worker must find them closed.
+    monkeypatch.setattr(app_module, "RESTART_DELAY_S", 0.05)
+    seen: list[list[str]] = []
+    real_run = runtime.worker.run
+
+    def outcomes() -> list[str]:
+        with runtime.db.read() as s:
+            return list(s.scalars(select(SourceRun.outcome).order_by(SourceRun.id)))
+
+    async def dies_once(stop: asyncio.Event, *, grace_s: float = 10.0) -> None:
+        if not seen:
+            seen.append(outcomes())
+            with runtime.db.write() as s:
+                source = s.scalars(select(Source).order_by(Source.id)).first()
+                assert source is not None
+                s.add(
+                    SourceRun(
+                        source_id=source.id, job_id=None, started_at=utcnow(), finished_at=None,
+                        outcome="running", pages=0, records_seen=0, items_new=0,
+                        items_seen_again=0, versions=0, rejected=0, available=None,
+                        window_from=None, window_to=utcnow(), error=None, complete=None,
+                    )
+                )  # fmt: skip
+            raise RuntimeError("the worker broke while a run was going")
+        seen.append(outcomes())
+        await real_run(stop, grace_s=grace_s)
+
+    monkeypatch.setattr(runtime.worker, "run", dies_once)
+    app = create_app(runtime, run_background=True)
+    with TestClient(app, base_url="http://127.0.0.1"):
+        _wait_for(lambda: len(seen) == 2, "the worker was not restarted")
+    assert "running" not in seen[1]
+    with runtime.db.read() as s:
+        row = s.scalars(select(SourceRun).order_by(SourceRun.id.desc())).first()
+        assert row is not None and (row.outcome, row.error) == ("failed", "interrupted")
 
 
 def test_tnl_serve_refuses_a_second_instance(

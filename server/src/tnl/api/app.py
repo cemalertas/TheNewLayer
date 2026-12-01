@@ -17,6 +17,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from tnl.api import routes_events, routes_health, routes_items, routes_sources, routes_trace
 from tnl.config import Settings
+from tnl.db import run_db
 from tnl.runtime import Runtime
 
 log = logging.getLogger(__name__)
@@ -31,13 +32,20 @@ MAX_RESTARTS = 5
 
 
 async def supervise(
-    name: str, start: Callable[[], Awaitable[None]], stop: asyncio.Event, down: set[str]
+    name: str,
+    start: Callable[[], Awaitable[None]],
+    stop: asyncio.Event,
+    down: set[str],
+    *,
+    before_restart: Callable[[], Awaitable[object]] | None = None,
 ) -> None:
-    """Run ``start()`` until ``stop`` is set (final review, finding 16).
+    """Run ``start()`` until ``stop`` is set (final review and targeted round, finding 16).
 
-    When it raises, or returns while the server still runs, the task is logged and named in
-    ``down`` at once (so health shows it), then started again after ``RESTART_DELAY_S``, at
-    most ``MAX_RESTARTS`` times; after that it stays down, and in ``down``, until shutdown.
+    When it raises (a ``CancelledError`` from inside it too, unless this task itself is being
+    cancelled), or returns while the server still runs, the task is logged and named in
+    ``down`` at once (so health shows it), then, after ``before_restart()``, started again
+    after ``RESTART_DELAY_S``, at most ``MAX_RESTARTS`` times; after that it stays down, and in
+    ``down``, until shutdown.
     """
     restarts = 0
     while True:
@@ -46,24 +54,36 @@ async def supervise(
             if stop.is_set():
                 return
             log.error("background task %s returned while the server runs", name)
+        except asyncio.CancelledError:
+            current = asyncio.current_task()
+            if stop.is_set() or (current is not None and current.cancelling()):
+                raise  # the shutdown, or a cancel of this supervisor: not a death
+            log.error("background task %s was cancelled while the server runs", name)
         except Exception:
             if stop.is_set():
                 log.exception("background task %s ended with an error while stopping", name)
                 return
             log.exception("background task %s ended with an error", name)
         down.add(name)
-        if restarts >= MAX_RESTARTS:
-            log.error(
-                "background task %s ended %s times; it is not started again", name, restarts + 1
-            )
-            await stop.wait()
-            return
-        restarts += 1
-        try:
-            await asyncio.wait_for(stop.wait(), timeout=RESTART_DELAY_S)
-            return  # the server stops: no restart
-        except TimeoutError:
-            pass
+        while True:  # until it may start again, or for good
+            if restarts >= MAX_RESTARTS:
+                log.error("background task %s is not started again (%s restarts)", name, restarts)
+                await stop.wait()
+                return
+            restarts += 1
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=RESTART_DELAY_S)
+                return  # the server stops: no restart
+            except TimeoutError:
+                pass
+            if before_restart is None:
+                break
+            try:
+                await before_restart()
+                break
+            except Exception:
+                # Never restarted on a state it could not clean up: the next round tries again.
+                log.exception("background task %s: cleaning up before its restart failed", name)
         log.warning("restarting background task %s (%s of %s)", name, restarts, MAX_RESTARTS)
         down.discard(name)
 
@@ -138,7 +158,15 @@ def create_app(runtime: Runtime | None, *, run_background: bool = True) -> FastA
             worker, scheduler = runtime.worker, runtime.scheduler
             tasks = [
                 asyncio.create_task(
-                    supervise("worker", lambda: worker.run(stop, grace_s=STOP_GRACE_S), stop, down),
+                    supervise(
+                        "worker",
+                        lambda: worker.run(stop, grace_s=STOP_GRACE_S),
+                        stop,
+                        down,
+                        # The dead worker's stop cancelled its jobs: their source runs are
+                        # still "running", and are closed as Runtime.recover() does at start.
+                        before_restart=lambda: run_db(runtime.close_interrupted_runs),
+                    ),
                     name="worker",
                 ),
                 asyncio.create_task(

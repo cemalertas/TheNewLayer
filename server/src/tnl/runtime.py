@@ -136,6 +136,16 @@ class Runtime:
         if closed:
             log.info("recover: %s source runs of an ended process were closed", closed)
 
+    def close_interrupted_runs(self) -> int:
+        """Close the source runs still marked running, as :meth:`recover` does; for a worker
+        about to be started again in this process (its stop cancelled the jobs that ran them).
+        Only the worker runs sources while the server holds the instance lock."""
+        with self.db.write() as s:
+            closed = intake.close_orphaned_runs(s, now=utcnow())
+        if closed:
+            log.info("%s source runs interrupted by the worker's stop were closed", closed)
+        return closed
+
     async def aclose(self) -> None:
         """Close what needs an event loop to close: the fetcher's connections. The caller
         still disposes the database."""
