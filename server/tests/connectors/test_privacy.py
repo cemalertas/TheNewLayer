@@ -17,10 +17,12 @@ from tests.conftest import NOW
 from tests.connectors.test_arxiv import FakeArxiv, newest_first, search
 from tests.connectors.test_biorxiv import FakeBio
 from tests.connectors.test_biorxiv import busy as busy_biorxiv
+from tests.connectors.test_github import ISSUES, RELEASES, FakeGitHub, rows
 from tests.connectors.test_hf_papers import FakeHf, busy_days
 from tests.scrapers.conftest import load_fixture
 from tnl.config import Settings
 from tnl.connectors import CONNECTORS
+from tnl.db import Database
 from tnl.fetch.client import Fetcher, HostPolicy
 
 CONTACT_MARKER = "contact-marker-7d41@example.test"
@@ -67,11 +69,15 @@ async def run_connector(
     handler: Callable[[httpx.Request], httpx.Response],
     settings: Settings,
     hosts: list[str],
+    *,
+    db: Database | None = None,
 ) -> None:
     async def no_sleep(_: float) -> None:
         return None
 
     fetcher = Fetcher(
+        db=db,
+        github_token=settings.github_token,  # as the application builds it
         transport=httpx.MockTransport(handler),
         policies={host: HostPolicy(0.0) for host in hosts},
         sleep=no_sleep,
@@ -161,3 +167,30 @@ async def test_scraper_sends_no_contact_address_and_no_key(tmp_path: Path) -> No
     assert len(seen) == 1
     assert_private(seen, settings)
     assert {r.url.host for r in seen} == {"example.com"}
+
+
+async def test_github_connectors_send_no_contact_address_and_the_token_only_to_github(
+    tmp_path: Path, db: Database
+) -> None:
+    settings = marked_settings(tmp_path)
+    for flavor in (RELEASES, ISSUES):
+        fake = FakeGitHub(
+            flavor,
+            {
+                "acme/alpha": rows(flavor, "acme/alpha", 150),
+                "acme/beta": rows(flavor, "acme/beta", 3),
+            },
+        )
+        await run_connector(
+            flavor.name,
+            {"repos": ["acme/alpha", "acme/beta"]},
+            fake,
+            settings,
+            ["api.github.com"],
+            db=db,
+        )
+        assert len(fake.requests) == 3  # two pages of the first repository, one of the second
+        assert_private(fake.requests, settings)
+        assert {r.url.host for r in fake.requests} == {"api.github.com"}
+        # The token is sent, to GitHub's API (the first request and the followed links).
+        assert all(settings.github_token in r.headers["authorization"] for r in fake.requests)

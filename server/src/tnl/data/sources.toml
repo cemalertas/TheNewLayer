@@ -68,6 +68,28 @@ role = "technology"
 connector = "github_releases"
 interval_hours = 6
 hosts = ["api.github.com", "github.com"]
+note = "anonymous GitHub allows 60 requests an hour for this source and github_issues together; set github_token for 4,000"
+# The repositories of the firmware, runtime and inference stacks the design watches. Optional:
+# first_lookback_days (default 7). microsoft/onnxruntime answered HTTP 404 on 2026-12-01 (this
+# source and github_issues); each run shows it as a warning until it is corrected or removed.
+[source.config]
+repos = [
+    "espressif/esp-idf",
+    "zephyrproject-rtos/zephyr",
+    "raspberrypi/pico-sdk",
+    "nrfconnect/sdk-nrf",
+    "apache/nuttx",
+    "tensorflow/tflite-micro",
+    "ARM-software/CMSIS-NN",
+    "microsoft/onnxruntime",
+    "ggml-org/llama.cpp",
+    "apache/tvm",
+    "pytorch/executorch",
+    "micropython/micropython",
+    "RIOT-OS/RIOT",
+    "lvgl/lvgl",
+    "embassy-rs/embassy",
+]
 
 [[source]]
 key = "ietf_drafts"
@@ -100,6 +122,23 @@ role = "problem"
 connector = "github_issues"
 interval_hours = 6
 hosts = ["api.github.com", "github.com"]
+note = "demand evidence: the issue text and its author; pull requests are skipped; shares GitHub's hourly budget with github_releases"
+# Optional: first_lookback_days (default 7).
+[source.config]
+repos = [
+    "zephyrproject-rtos/zephyr",
+    "espressif/esp-idf",
+    "raspberrypi/pico-sdk",
+    "tensorflow/tflite-micro",
+    "pytorch/executorch",
+    "ggml-org/llama.cpp",
+    "micropython/micropython",
+    "apache/nuttx",
+    "embassy-rs/embassy",
+    "lvgl/lvgl",
+    "RIOT-OS/RIOT",
+    "microsoft/onnxruntime",
+]
 
 [[source]]
 key = "stackexchange"
