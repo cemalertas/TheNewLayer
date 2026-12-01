@@ -549,6 +549,48 @@ def test_rejection_reasons_never_hold_a_secret(
         assert "owner@example.org" not in reason
 
 
+def test_a_reflected_secret_reaches_no_stored_row(db: Database) -> None:
+    # Final review finding 10: a keyed upstream echoes its request URL. The key and the contact
+    # address, plain or URL-encoded, must reach no raw row, record field, resume or validator.
+    src = _source(db)
+    secrets = ("SAMKEY123", "owner+tnl@example.org")
+    echoed = "https://api.example.org/q?site=x&key=SAMKEY123&from=owner%2Btnl%40example.org"
+    record = _rec(
+        "e1",
+        url=echoed,
+        body="Asked by owner+tnl@example.org with SAMKEY123.",
+        ids=(("url", echoed),),
+        links=(("cites", "url", echoed + "&x=1"),),
+        evidence=Evidence(quote="see SAMKEY123"),
+        raw={"request": echoed, "nested": [{"next": echoed.replace("&", "%26")}]},
+    )
+    page = Page(
+        records=(record,),
+        rejected=(Rejected("bad row", {"next": echoed, "who": "owner%2Btnl%40example.org"}),),
+        cursor={"date": "2026-11-30"},
+        resume={"next": echoed},
+        validators=((echoed, '"SAMKEY123"', None),),
+    )
+    with db.write() as s:
+        result = store_page(s, src, page, now=NOW, secrets=secrets)
+    assert (result.new, result.rejected) == (1, 1)
+    with db.read() as s:
+        dumps = [
+            *(zlib.decompress(r).decode() for r in s.scalars(select(RejectedRecord.raw))),
+            *(zlib.decompress(r).decode() for r in s.scalars(select(ItemSource.raw))),
+            *(f"{i.title} {i.body} {i.latest_text}" for i in s.scalars(select(Item))),
+            *(f"{i.scheme} {i.value}" for i in s.scalars(select(ItemId))),
+            *(f"{link.dst_value}" for link in s.scalars(select(Link))),
+            *(f"{c.url} {c.etag}" for c in s.scalars(select(HttpCache))),
+            *(f"{e.quote} {e.url}" for e in s.scalars(select(DemandEvidence))),
+            json.dumps(s.get(Source, src.id).resume),  # type: ignore[union-attr]
+        ]
+    shown = "\n".join(dumps)
+    for secret in ("SAMKEY123", "owner+tnl@example.org", "owner%2Btnl%40example.org"):
+        assert secret not in shown, secret
+    assert "site=x" in shown  # the rest of the URL is kept
+
+
 def test_lone_surrogates_never_fail_the_page(db: Database) -> None:
     src = _source(db)
     # JSON may carry escaped lone surrogates; Python accepts them, UTF-8 does not.

@@ -22,7 +22,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, cast
-from urllib.parse import urlsplit
+from urllib.parse import quote, quote_plus, urlsplit
 
 from sqlalchemy import CursorResult, and_, or_, select, update
 from sqlalchemy.dialects.sqlite import insert
@@ -184,13 +184,115 @@ def _safe(text: str) -> str:
     return _SURROGATE.sub("\ufffd", text)
 
 
-def _mask(text: str, secrets: Collection[str] = ()) -> str:
-    """``text`` without secret query values and without any of ``secrets`` (keys, address)."""
-    text = redact(text)
+_ESCAPE = re.compile(r"%[0-9A-F]{2}")
+
+
+def _secret_forms(secrets: Collection[str]) -> list[str]:
+    """Each secret as written and URL-encoded (upper- and lower-case escapes), longest first."""
+    forms: set[str] = set()
     for secret in secrets:
-        if secret:
-            text = text.replace(secret, "***")
+        if not secret:
+            continue
+        for form in (secret, quote(secret, safe=""), quote_plus(secret)):
+            forms.add(form)
+            forms.add(_ESCAPE.sub(lambda m: m.group().lower(), form))
+    return sorted(forms, key=len, reverse=True)
+
+
+def _hide(text: str, forms: Sequence[str]) -> str:
+    for form in forms:
+        text = text.replace(form, "***")
     return text
+
+
+def _mask(text: str, secrets: Collection[str] = ()) -> str:
+    """``text`` without secret query values and without any of ``secrets`` (keys, address),
+    written plainly or URL-encoded."""
+    return _hide(redact(text), _secret_forms(secrets))
+
+
+def _scrub_value(value: Any, forms: Sequence[str], *, query: bool) -> Any:
+    """``value`` with every secret form hidden in each string it holds, at any depth.
+
+    ``query``: also hide the values of secret query parameters (:func:`redact`); used for URLs,
+    positions, validators and raw rows, not for a record's own text.
+    """
+    if isinstance(value, str):
+        return _hide(redact(value) if query else value, forms)
+    if isinstance(value, Mapping):
+        return {
+            _scrub_value(k, forms, query=query): _scrub_value(v, forms, query=query)
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_scrub_value(v, forms, query=query) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_scrub_value(v, forms, query=query) for v in value)
+    return value
+
+
+def _scrub_record(record: RawRecord, forms: Sequence[str]) -> RawRecord:
+    def text(value: Any) -> Any:
+        return _scrub_value(value, forms, query=False)
+
+    def url(value: Any) -> Any:
+        return _scrub_value(value, forms, query=True)
+
+    return dataclasses.replace(
+        record,
+        external_id=text(record.external_id),
+        url=url(record.url),
+        title=text(record.title),
+        body=text(record.body),
+        authors=text(record.authors),
+        ids=url(record.ids),
+        links=url(record.links),
+        observations=tuple(
+            dataclasses.replace(o, value=text(o.value)) for o in record.observations
+        ),
+        evidence=None
+        if record.evidence is None
+        else dataclasses.replace(
+            record.evidence,
+            quote=text(record.evidence.quote),
+            author_key=text(record.evidence.author_key),
+        ),
+        raw=None if record.raw is None else url(record.raw),
+    )
+
+
+def _scrub_page(page: Page, secrets: Collection[str]) -> Page:
+    """The page as it may be stored (final review, finding 10): the configured keys and the
+    contact address, plain or URL-encoded, are hidden in every record field, raw row, rejected
+    row, cursor, resume and validator; secret query values are hidden in URLs, positions,
+    validators and raw rows. A record that cannot be scrubbed becomes a rejected row."""
+    forms = _secret_forms(secrets)
+    records: list[RawRecord] = []
+    rejected: list[Rejected] = []
+    for record in page.records:
+        try:
+            records.append(_scrub_record(record, forms))
+        except Exception as exc:
+            reason = f"unreadable record: {type(exc).__name__}: {exc}"
+            rejected.append(Rejected(reason, _scrub_value(_raw_of(record), forms, query=True)))
+    rejected.extend(
+        Rejected(row.reason, _scrub_value(row.raw, forms, query=True)) for row in page.rejected
+    )
+    return dataclasses.replace(
+        page,
+        records=tuple(records),
+        rejected=tuple(rejected),
+        cursor=_scrub_value(page.cursor, forms, query=True),
+        resume=_scrub_value(page.resume, forms, query=True),
+        validators=tuple(
+            (
+                _scrub_value(link, forms, query=True),
+                _scrub_value(etag, forms, query=False),
+                _scrub_value(modified, forms, query=False),
+            )
+            for link, etag, modified in page.validators
+        ),
+    )
 
 
 def _clip(text: str, limit: int = MAX_DETAIL_CHARS, secrets: Collection[str] = ()) -> str:
@@ -731,11 +833,13 @@ def store_page(
 ) -> StoreResult:
     """Store one page in the caller's transaction (rules 1 to 10); never commits.
 
-    ``secrets`` (the configured keys and contact address) never reach a stored reason.
+    ``secrets`` (the configured keys and contact address) never reach a stored reason, nor any
+    other stored value (:func:`_scrub_page`).
     When the page has rows and none of its records could be stored, the rejected rows are
     kept and the page's position is held: ``held`` is true and neither cursor, resume nor
     validators are written, so the run can fail with its prior position intact.
     """
+    page = _scrub_page(page, secrets)
     src = _attached(s, source)
     cleaned, rejected = _split(page.records)
     tally, failed = _store_records(s, src, cleaned, now=now, job_id=job_id, secrets=secrets)
@@ -792,6 +896,7 @@ def store_rejected_only(
 
     Returns the number of rejected rows stored (one already stored is not counted).
     """
+    page = _scrub_page(page, secrets)
     cleaned, rejected = _split(page.records)
     if cleaned:
         raise ValueError("store_rejected_only was given a page with records it can store")
