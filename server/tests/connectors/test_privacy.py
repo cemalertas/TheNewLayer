@@ -12,24 +12,31 @@ from dataclasses import fields
 from pathlib import Path
 
 import httpx
+import pytest
 
 from tests.conftest import NOW
 from tests.connectors.test_arxiv import FakeArxiv, newest_first, search
 from tests.connectors.test_biorxiv import FakeBio
 from tests.connectors.test_biorxiv import busy as busy_biorxiv
+from tests.connectors.test_cpsc import FakeCpsc, recall
+from tests.connectors.test_federal_register import FakeFr, document
 from tests.connectors.test_github import ISSUES, RELEASES, FakeGitHub, rows
 from tests.connectors.test_hf_papers import FakeHf, busy_days
 from tests.connectors.test_ietf import FakeIetf, table
 from tests.connectors.test_nih import busy as busy_nih
 from tests.connectors.test_nsf import busy as busy_nsf
+from tests.connectors.test_stackexchange import FakeSE, listing
 from tests.scrapers.conftest import load_fixture
 from tnl.config import Settings
-from tnl.connectors import CONNECTORS
+from tnl.connectors import CONNECTORS, federal_register, stackexchange
 from tnl.fetch.client import Fetcher, HostPolicy
 
 CONTACT_MARKER = "contact-marker-7d41@example.test"
 # settings field -> the one host that may receive that key
-KEY_HOSTS: dict[str, str] = {"github_token": "api.github.com"}
+KEY_HOSTS: dict[str, str] = {
+    "github_token": "api.github.com",
+    "stackexchange_key": "api.stackexchange.com",
+}
 KEY_FIELDS = (
     "github_token",
     "stackexchange_key",
@@ -220,3 +227,40 @@ async def test_github_connectors_send_no_contact_address_and_the_token_only_to_g
         assert {r.url.host for r in fake.requests} == {"api.github.com"}
         # The token is sent, to GitHub's API (the first request and the followed links).
         assert all(settings.github_token in r.headers["authorization"] for r in fake.requests)
+
+
+async def test_stackexchange_sends_no_contact_address_and_the_key_only_to_its_api(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(stackexchange, "PAGE_SIZE", 5)
+    settings = marked_settings(tmp_path)
+    fake = FakeSE({"alpha": listing("alpha", 7), "beta": listing("beta", 3)})
+    await run_connector(
+        "stackexchange", {"sites": ["alpha", "beta"]}, fake, settings, ["api.stackexchange.com"]
+    )
+    assert len(fake.requests) == 3  # two pages of the first site, one of the second
+    assert_private(fake.requests, settings)
+    assert {r.url.host for r in fake.requests} == {"api.stackexchange.com"}
+    # The key is sent, as a query parameter of the API's own host.
+    assert all(r.url.params["key"] == settings.stackexchange_key for r in fake.requests)
+
+
+async def test_federal_register_sends_no_contact_address_and_no_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(federal_register, "PAGE_SIZE", 5)
+    settings = marked_settings(tmp_path)
+    fake = FakeFr([document(n, NOW.date()) for n in range(1, 13)])  # 12 documents, 5 a page
+    await run_connector("federal_register", {}, fake, settings, ["www.federalregister.gov"])
+    assert len(fake.requests) == 3
+    assert_private(fake.requests, settings)
+    assert {r.url.host for r in fake.requests} == {"www.federalregister.gov"}
+
+
+async def test_cpsc_sends_no_contact_address_and_no_key(tmp_path: Path) -> None:
+    settings = marked_settings(tmp_path)
+    fake = FakeCpsc([recall(n, NOW.date()) for n in range(1, 4)])
+    await run_connector("cpsc_recalls", {}, fake, settings, ["www.saferproducts.gov"])
+    assert len(fake.requests) == 1
+    assert_private(fake.requests, settings)
+    assert {r.url.host for r in fake.requests} == {"www.saferproducts.gov"}

@@ -43,6 +43,7 @@ async def drain(
     resume: dict[str, Any] | None = None,
     config: dict[str, Any] | None = None,
     now: datetime = NOW,
+    settings: Settings | None = None,
 ) -> tuple[list[Page], BaseException | None]:
     """The pages a connector yields and the exception that ended its run, if any."""
     fetcher = make_fetcher(handler, host)
@@ -54,7 +55,7 @@ async def drain(
             resume=resume,
             fetcher=fetcher,
             now=now,
-            settings=Settings(data_dir=Path(".")),
+            settings=settings or Settings(data_dir=Path(".")),
         ):
             pages.append(page)
     except Exception as exc:
