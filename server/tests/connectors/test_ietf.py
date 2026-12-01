@@ -30,7 +30,7 @@ from tnl.worker import RetryLater
 
 HOST = "datatracker.ietf.org"
 MARGIN = timedelta(hours=1)
-TIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
+TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"  # the connector sends the Z; a naive time reads as UTC
 
 
 def ago(**kwargs: float) -> datetime:
@@ -49,7 +49,7 @@ def draft(n: int, when: datetime, *, rev: str = "00", title: str | None = None) 
 
 
 def render(row: dict[str, Any]) -> dict[str, Any]:
-    return {**row, "time": row["time"].strftime("%Y-%m-%dT%H:%M:%SZ")}
+    return {**row, "time": row["time"].strftime(TIME_FORMAT)}
 
 
 @dataclass
@@ -93,7 +93,7 @@ class FakeIetf:
         chosen = rows[offset : offset + min(self.size, limit)]
         self._names.extend(d["name"] for d in chosen)
         body = {
-            "meta": {"limit": limit, "offset": offset, "total_count": len(rows)},
+            "meta": {"limit": min(self.size, limit), "offset": offset, "total_count": len(rows)},
             "objects": [render(d) for d in chosen],
         }
         return httpx.Response(200, content=json.dumps(body).encode())
@@ -312,11 +312,60 @@ async def test_pages_until_exhausted() -> None:
     assert {p.available for p in result} == {12}
 
 
-async def test_a_list_that_ends_on_a_page_boundary_ends_the_run() -> None:
+async def test_a_full_last_page_is_followed_by_one_more_request_that_ends_the_run() -> None:
+    # A full page may not be the last (see the test below): the next offset is asked for, and an
+    # empty page at or past the total is the clean end, with the cursor.
     fake = FakeIetf(table(10), size=5)
     result = await pages(fake)
-    assert [o for _, o in fake.seen] == [0, 5]
-    assert result[-1].resume is None
+    assert [o for _, o in fake.seen] == [0, 5, 10]
+    assert [len(p.records) for p in result] == [5, 5, 0]
+    assert [p.cursor is None for p in result] == [True, True, False]
+    assert result[-1].resume is None and result[-1].cursor == cursor_at(NOW)
+    assert result[-1].warnings == () and result[-1].available == 10
+
+
+async def test_a_draft_that_enters_the_window_before_the_offset_does_not_push_the_last_out() -> (
+    None
+):
+    # Draft 0 is old and has the smallest id. Between the first and the second request it is
+    # modified: it enters the window before the offset, and every later draft moves down by one.
+    # The last draft (10) moves from index 9 to index 10, which a run that ended at the first
+    # total (10) would never ask for. The last page is full, so the run asks for offset 10.
+    drafts = [draft(0, ago(days=30)), *table(10)]
+    fake = FakeIetf(drafts, size=5)
+
+    def modify(request_number: int) -> None:
+        if request_number == 1:
+            drafts[0]["time"] = NOW + timedelta(minutes=1)
+
+    fake.before_answer = modify
+    result = await pages(fake)
+    assert [o for _, o in fake.seen] == [0, 5, 10]
+    assert {f"draft-acme-w{n}" for n in range(1, 11)} <= set(fake.names)  # draft 10 included
+    assert result[-1].cursor == cursor_at(NOW) and result[-1].resume is None
+
+
+async def test_a_resume_taken_at_the_total_asks_for_the_next_offset() -> None:
+    # The run stopped after a full page that ended at the total (offset 10 of 10); meanwhile a
+    # draft entered the window before that offset, so the last draft now sits at index 10.
+    drafts = [draft(0, ago(hours=1)), *table(10, ago(hours=4))]
+    fake = FakeIetf(drafts, size=5)
+    resume = {
+        "since": ago(days=1).isoformat(), "started": ago(hours=3).isoformat(),
+        "offset": 10, "total": 10,
+    }  # fmt: skip
+    result = await pages(fake, resume=resume)
+    assert [o for _, o in fake.seen] == [10]
+    assert fake.names == ["draft-acme-w10"]
+    assert result[-1].cursor == cursor_at(ago(hours=3))
+
+
+async def test_a_short_page_in_the_middle_does_not_end_the_run() -> None:
+    # A server that serves less than it was asked for: the offset follows the rows served.
+    fake = FakeIetf(table(10), size=3)
+    result = await pages(fake)
+    assert [o for _, o in fake.seen] == [0, 3, 6, 9]
+    assert [len(p.records) for p in result] == [3, 3, 3, 1]
 
 
 async def test_the_offset_rises_by_the_pages_record_count_not_by_the_limit() -> None:
@@ -332,7 +381,7 @@ async def test_ietf_full_page_of_one_timestamp_uses_an_offset() -> None:
     fake = FakeIetf(table(12, ago(hours=2)), size=4)
     result = await pages(fake)
     assert {s for s, _ in fake.seen} == {NOW - timedelta(days=7)}
-    assert [o for _, o in fake.seen] == [0, 4, 8]
+    assert [o for _, o in fake.seen] == [0, 4, 8, 12]  # the last page is full: one more
     assert sorted(fake.names) == sorted(f"draft-acme-w{n}" for n in range(1, 13))
     assert len({r.external_id for p in result for r in p.records}) == 12
 
@@ -408,8 +457,7 @@ async def test_a_resume_that_does_not_fit_is_ignored() -> None:
         {**good, "total": None},  # an offset without the total it was read under
         {**good, "total": 0},
         {**good, "total": "12"},
-        {**good, "offset": 12, "total": 12},  # nothing left to read in it
-        {**good, "offset": 13},
+        {**good, "offset": 113},  # more than a page past its total
     ]
     for resume in bad:
         fake = FakeIetf(table(12), size=5)
@@ -417,9 +465,10 @@ async def test_a_resume_that_does_not_fit_is_ignored() -> None:
         assert fake.seen[0] == (NOW - timedelta(hours=13), 0), resume
 
 
-async def test_the_total_of_the_first_page_decides_where_the_run_ends() -> None:
-    # Drafts are appended while the window is read: a later page may say 16. The run ends at 12;
-    # the appended ones were modified after the run started and are read by the next run.
+async def test_drafts_appended_while_the_run_reads_are_read_to_the_end_of_the_list() -> None:
+    # Drafts are appended while the window is read: a later page may say 16. The page at offset
+    # 10 is full, so the run goes on to offset 15 and ends at the short page there; whatever was
+    # modified after the run started is read again by the next run anyway.
     fake = FakeIetf(table(12), size=5)
     grown = False
 
@@ -431,12 +480,13 @@ async def test_the_total_of_the_first_page_decides_where_the_run_ends() -> None:
 
     fake.before_answer = append
     result = await pages(fake)
-    assert len(fake.requests) == 3  # offset 10 holds 5, 15 >= 12 ends the run: no request at 15
-    assert [len(p.records) for p in result] == [5, 5, 5]
-    assert [p.available for p in result] == [12, 16, 16]
+    assert [o for _, o in fake.seen] == [0, 5, 10, 15]
+    assert [len(p.records) for p in result] == [5, 5, 5, 1]
+    assert [p.available for p in result] == [12, 16, 16, 16]
     assert result[-1].resume is None and result[-1].cursor == cursor_at(NOW)
-    assert "draft-acme-w16" not in fake.names
-    # The next run, twelve hours later, from that cursor, reads them.
+    assert result[0].resume is not None and result[0].resume["total"] == 12  # the first total
+    assert "draft-acme-w16" in fake.names
+    # The next run, twelve hours later, from that cursor, reads the appended ones again.
     later = NOW + timedelta(hours=12)
     fake.requests.clear()
     fake._names.clear()
@@ -491,24 +541,18 @@ async def test_validators_use_the_cache_key_and_only_when_the_answer_has_some() 
 # --- an answer that does not hold the records it counted ----------------------------------------
 
 
-async def test_nothing_in_a_long_window_is_a_warning_without_a_cursor() -> None:
+async def test_an_empty_answer_never_moves_the_cursor() -> None:
+    # The datatracker says nothing in words: an honest empty window and a wrong answer look the
+    # same, and about forty drafts change on a normal day. The cursor stays, the next window is
+    # longer, and the page says so.
     def answer(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=envelope([], 0))
 
-    for cursor in (None, cursor_at(ago(days=4)), cursor_at(ago(days=30))):
+    for cursor in (None, cursor_at(ago(hours=12)), cursor_at(ago(days=1)), cursor_at(ago(days=30))):
         (page,) = await pages(answer, cursor=cursor)
         assert page.cursor is None and page.resume is None and list(page.records) == []
-        assert len(page.warnings) == 1 and "no drafts" in page.warnings[0]
-        assert page.available == 0
-
-
-async def test_nothing_in_a_window_of_two_days_or_less_is_an_empty_window() -> None:
-    def answer(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, content=envelope([], 0))
-
-    (page,) = await pages(answer, cursor=cursor_at(ago(hours=12)))
-    assert page.warnings == () and page.available == 0 and page.resume is None
-    assert page.cursor == cursor_at(NOW)
+        assert len(page.warnings) == 1 and "no draft" in page.warnings[0]
+        assert "the cursor stays" in page.warnings[0] and page.available == 0
 
 
 async def test_an_empty_page_under_the_total_raises_source_error_after_the_pages_before_it() -> (
@@ -634,7 +678,8 @@ def settings_in(tmp_path: Path) -> Settings:
 async def test_a_run_stores_every_draft_and_the_next_run_stores_nothing_again(
     source_db: Database, tmp_path: Path
 ) -> None:
-    fake = FakeIetf(table(12), size=5)
+    fake = FakeIetf(table(12, ago(minutes=30)), size=5)
+    # (modified half an hour ago: still inside the next run window, which starts an hour before)
     fetcher = make_fetcher(fake, HOST)
     run = await intake.run_source(
         source_db, fetcher, settings_in(tmp_path), "ietf_drafts", clock=lambda: NOW
@@ -679,6 +724,23 @@ async def test_a_new_revision_is_a_version_of_the_same_item(
     assert len(stored(source_db, Item)) == 1
     (version,) = [o for o in stored(source_db, Observation) if o.kind == "version"]
     assert version.value["version"] == "01" and version.value["title"] == "Draft 1 (revised)"
+    await fetcher.aclose()
+
+
+async def test_an_empty_answer_is_a_partial_run_and_the_cursor_stays(
+    source_db: Database, tmp_path: Path
+) -> None:
+    kept = cursor_at(ago(hours=12))
+    with source_db.write() as s:
+        next(iter(s.scalars(select(Source)))).cursor = kept
+    fetcher = make_fetcher(lambda r: httpx.Response(200, content=envelope([], 0)), HOST)
+    run = await intake.run_source(
+        source_db, fetcher, settings_in(tmp_path), "ietf_drafts", clock=lambda: NOW
+    )
+    assert (run.outcome, run.items_new, run.complete) == ("partial", 0, True)
+    assert "the cursor stays" in (run.error or "")
+    row = next(iter(stored(source_db, Source)))
+    assert row.cursor == kept and row.resume is None
     await fetcher.aclose()
 
 
