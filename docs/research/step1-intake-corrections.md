@@ -17,6 +17,17 @@ The live run that started 2026-12-01 07:04:30 UTC is the baseline. Until it has 
 | 5 | Backfill everything the gaps above lost since intake began (24 November) | The counts of rows 1 to 4 hold for every closed day from 24 November on |
 | 6 | Targeted coverage tests that would have caught each gap | A test fails on the old behaviour for each: a category the API does not answer for, a paper announced late, the cause of row 3; and the per-day comparison with arXiv's own totals is repeated for 26 to 30 November, per group |
 
+## Also in step 1's close-out
+
+Relayed by the Step 2 planning session on 2026-12-01 as the owner's decision; both are described in [tech-debt-register.md](tech-debt-register.md) and run after the baseline, like the rows above.
+
+| # | Item | Done when |
+|---|---|---|
+| 7 | TD-1 ([step1-decisions.md](step1-decisions.md) row 34): replaying an old rejected record can overwrite an item's current text | A test in which the replay of an older record leaves `latest_text` unchanged fails before the fix and passes after |
+| 8 | TD-3 (row 36): a worker that cancels its own task leaves health stale. The PC is often off, so a stopped intake that looks healthy is a silent gap | Health reports the worker as down within one poll of its task ending by any path, shown by a test that fails first |
+
+Review finding 19 (TD-2, "Why not?" and partition coverage) stays in Step 2, Task 19.
+
 ## Known from the investigation
 
 - Against arXiv's own count for 25 November the store holds 1,082 of the 1,084 papers in the configured categories; medRxiv 55 of 55.
