@@ -28,6 +28,27 @@ def test_foreign_host_header_is_refused(client: TestClient) -> None:
     assert client.get("/api/health", headers={"Host": "127.0.0.1:8600"}).status_code == 200
 
 
+def test_a_state_changing_request_from_a_foreign_origin_is_refused(
+    client: TestClient, runtime: Runtime
+) -> None:
+    # Final review finding 14: a page on another localhost port could post a bodyless form
+    # that queues a run or clears a governor pause.
+    port = runtime.settings.port
+    for origin in ("http://127.0.0.1:9999", "http://evil.example", "null"):
+        for path in ("/api/sources/arxiv/run", "/api/llm/claude/resume"):
+            refused = client.post(path, headers={"Origin": origin})
+            assert refused.status_code == 403, (origin, path)
+        state = client.post("/api/sources/arxiv/state", json={"state": "paused"},
+                            headers={"Origin": origin})  # fmt: skip
+        assert state.status_code == 403
+    # The app's own origins, the Vite dev server's and a request without Origin pass.
+    for origin in (f"http://127.0.0.1:{port}", f"http://localhost:{port}", "http://localhost:5173"):
+        assert client.post("/api/sources/arxiv/run", headers={"Origin": origin}).status_code == 202
+    assert client.post("/api/sources/arxiv/run").status_code == 202
+    # A read is never refused for its Origin.
+    assert client.get("/api/health", headers={"Origin": "http://evil.example"}).status_code == 200
+
+
 def test_there_is_no_cors(client: TestClient) -> None:
     response = client.get("/api/health", headers={"Origin": "http://evil.example"})
     assert "access-control-allow-origin" not in response.headers
