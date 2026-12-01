@@ -550,19 +550,54 @@ async def test_a_total_that_drops_below_what_was_read_is_a_warning(small_pages: 
         assert [p.cursor["groups"]["g1"] for p in pages if p.cursor] == [old]
 
 
-async def test_the_end_by_total_uses_the_total_of_the_groups_first_page(small_pages: None) -> None:
-    # A later page may report a bigger total (new papers arrive); the first page's decides.
-    times = newest_first(40)
+async def test_the_end_by_total_uses_the_total_of_the_latest_page(small_pages: None) -> None:
+    # A later page may report a bigger total (papers arrived): the group reads on to it. The
+    # Task 8 ruling "the first page's total decides" was withdrawn by the final review
+    # (finding 1): ending at the first total loses the old tail that new papers pushed down.
+    times = newest_first(50)
     fake = FakeArxiv({search("cs.AI"): times})
     ids = fake.ids(search("cs.AI"))
-    last = feed_xml([entry_xml(ids[n], times[n]) for n in range(35, 40)], total=50, start=35)
-    answer = odd_answers(fake, lambda q, start: last if start == 35 else None)
+
+    def grown(start: int) -> bytes:
+        entries = [entry_xml(ids[n], times[n]) for n in range(start, start + 5)]
+        return feed_xml(entries, total=50 if start >= 35 else 40, start=start)
+
+    answer = odd_answers(fake, lambda q, start: grown(start))
     pages = await pages_of_handler(
         answer, groups={"g": ["cs.AI"]}, extra={"first_lookback_days": 400}
     )
-    assert len(pages) == 8  # 40 entries, 5 a page: the group ends at offset 40, not 50
+    assert len(pages) == 10  # 50 entries, 5 a page: the group ends at offset 50, not 40
     assert pages[0].resume is not None and pages[0].resume["total"] == 40
+    assert pages[7].resume is not None and pages[7].resume["total"] == 50
     assert pages[-1].resume is None and pages[-1].cursor is not None
+
+
+async def test_papers_arriving_mid_run_do_not_hide_the_old_tail(small_pages: None) -> None:
+    # Final review finding 1: two new papers arrive after the first page. Newest first, they
+    # push the two oldest papers to offsets 10 and 11, past the first page's total of 10. The
+    # group must read on to the end the latest page reports, not stop at the first total.
+    times = newest_first(10)
+    fake = FakeArxiv({search("cs.AI"): times})
+    ids = fake.ids(search("cs.AI"))
+    arrivals = [NOW - timedelta(minutes=5), NOW - timedelta(minutes=10)]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        start = int(request.url.params["start"])
+        if start == 0:
+            return fake(request)
+        listing = [(f"2612.{n:05d}", t) for n, t in enumerate(arrivals)] + list(
+            zip(ids, times, strict=True)
+        )
+        chosen = listing[start : start + 5]
+        entries = [entry_xml(i, t) for i, t in chosen]
+        return httpx.Response(200, content=feed_xml(entries, len(listing), start))
+
+    pages = await pages_of_handler(
+        answer, groups={"g": ["cs.AI"]}, extra={"first_lookback_days": 400}
+    )
+    read = {r.external_id for p in pages for r in p.records}
+    assert set(ids) <= read  # the two oldest, pushed to offsets 10 and 11, were read too
+    assert pages[-1].cursor is not None and pages[-1].resume is None
 
 
 async def pages_of_handler(handler: Callable[..., Any], **kwargs: Any) -> list[Page]:

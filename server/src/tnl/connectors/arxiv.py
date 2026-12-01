@@ -10,17 +10,19 @@ It moves for one group only on that group's last page, and then it is written wh
 other groups' entries as they were. Resume, on every page but the run's last:
 ``{"group", "start", "newest", "since", "query", "total"}``: the group, the offset of the next
 request, the newest "published" seen in this group so far, the date at which the group's window
-ends, the search the offset belongs to and the total the group's first page of the run reported
-(a resume made under another search is ignored, as is one that names a group the config no
+ends, the search the offset belongs to and the highest total the group reported so far in the
+run (a resume made under another search is ignored, as is one that names a group the config no
 longer has, or one at an offset with no total).
 
 A group ends when a page holds an entry published more than ``OVERLAP_DAYS`` before the
 group's cursor (or, for a group never read, more than ``first_lookback_days`` before now), or
-when the next offset reaches the ``totalResults`` of the group's first page of the run: only
-that total is trusted, because arXiv sometimes answers a page with no entries or a wrong total,
-and a group ended by such an answer would move its cursor past papers it never read. An empty
-page, a total lower than the first one or than the entries read so far (and so a first page with
-total 0) are failures of the group. The overlap is there because arXiv announces a
+when the next offset reaches the ``totalResults`` of that same page: papers that arrive during
+the run push the old tail down past the first page's total, so the first total is not the end
+(final review, finding 1). A listing read newest first by offset only grows at the top and
+in between, so a later total is never legitimately lower: arXiv sometimes answers a page with
+no entries or a wrong total, and an empty page, a total lower than the highest one the group
+reported or than the entries read so far (and so a first page with total 0) are failures of the
+group, which move no cursor. The overlap is there because arXiv announces a
 paper days after the date it was submitted, which is the date ``published`` carries: a strict
 cursor would lose the late ones. Storing is idempotent, so the overlap costs requests only.
 Paging newest first by offset can repeat a paper when new ones arrive meanwhile (P5), never
@@ -228,7 +230,7 @@ class _Position:
     start: int
     newest: datetime | None
     since: datetime | None
-    total: int | None  # the total the group's first page of the run reported
+    total: int | None  # the highest total the group reported so far in the run
 
 
 def _position(resume: Mapping[str, Any] | None, searches: Mapping[str, str]) -> _Position:
@@ -318,7 +320,7 @@ class ArxivConnector:
             first = index == where.index
             start = where.start if first else 0
             newest = where.newest if first else None
-            first_total = where.total if first else None  # the one total that is trusted
+            most = where.total if first else None  # the highest total the group reported
             known = _when(entries.get(name))
             since = (where.since if first else None) or (
                 known - timedelta(days=OVERLAP_DAYS) if known else now - lookback
@@ -343,11 +345,11 @@ class ArxivConnector:
                             f"an empty page at start {start} (totalResults {parsed.total})"
                         )
                     if parsed.total < start + parsed.rows or (
-                        first_total is not None and parsed.total < first_total
+                        most is not None and parsed.total < most
                     ):
                         raise SourceError(
                             f"totalResults is {parsed.total} at start {start} with "
-                            f"{parsed.rows} entries (the group's first page said {first_total})"
+                            f"{parsed.rows} entries (the group has reported {most})"
                         )
                 except BudgetExhaustedError:
                     raise  # P8: never a warning; the run closes as partial and is deferred
@@ -359,12 +361,14 @@ class ArxivConnector:
                     yield Page(warnings=(problem,), resume=following)
                     break
 
-                first_total = parsed.total if first_total is None else first_total
+                most = parsed.total if most is None else max(most, parsed.total)
                 times = [r.published_at for r in parsed.records if r.published_at is not None]
                 if times:  # a date in the future must not move the cursor past now
                     newest = max([min(max(times), now), *([newest] if newest else [])])
                 next_start = start + parsed.rows
-                last = (bool(times) and min(times) < since) or next_start >= first_total
+                # The listing's end is the one this page reports: papers that arrived since the
+                # group's first page pushed the old tail down, past that page's total.
+                last = (bool(times) and min(times) < since) or next_start >= parsed.total
 
                 whole: dict[str, Any] | None = None
                 if last and newest is not None:
@@ -379,7 +383,7 @@ class ArxivConnector:
                     cursor=whole,
                     resume=following
                     if last
-                    else _resume(name, query, next_start, newest, since, first_total),
+                    else _resume(name, query, next_start, newest, since, most),
                     available=parsed.total,
                     validators=validators,
                 )
