@@ -46,6 +46,7 @@ DEFAULT_LOOKBACK_DAYS = 7
 MAX_WINDOW_DAYS = 366
 RESUME_MAX_AGE_DAYS = 7
 MAX_EMPTY_WINDOW_DAYS = 1  # yesterday and today: "nothing in the window" is believed for these
+MAX_WINDOW_RESTARTS = 3  # passes in a row that end with a fallen total before the run fails
 
 _ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -148,7 +149,9 @@ class _Position:
     begin: date
     end: date
     offset: int
-    total: int | None  # the total the window's first page reported
+    total: int | None  # the highest total the window reported
+    shrank: str | None = None  # the total fell earlier in this pass, in words
+    restarts: int = 0  # how often the window was read again from offset 0 in a row
 
 
 def _position(
@@ -169,11 +172,16 @@ def _position(
         return None
     if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
         return None
+    shrank, restarts = resume.get("shrank"), resume.get("restarts", 0)
+    if shrank is not None and not isinstance(shrank, str):
+        return None
+    if isinstance(restarts, bool) or not isinstance(restarts, int) or restarts < 0:
+        return None
     if total is None:
-        return _Position(begin, end, offset, None) if offset == 0 else None
+        return _Position(begin, end, offset, None, shrank, restarts) if offset == 0 else None
     if isinstance(total, bool) or not isinstance(total, int) or total < 1 or offset >= total:
         return None
-    return _Position(begin, end, offset, total)
+    return _Position(begin, end, offset, total, shrank, restarts)
 
 
 async def date_window_pages(
@@ -208,7 +216,12 @@ async def date_window_pages(
     total has a wrong total and the read goes on. When the total fell during the read, a
     removed record may have shifted an unread one below the offset already passed: the window's
     last page then carries a warning, no cursor, and a resume at offset 0 without a total, so
-    the next run reads the window again from its start.
+    the next run reads the window again from its start (``run_source`` counts such a run as not
+    complete). The fall is kept in the resume (``shrank``), so a stop between two pages does not
+    forget it; ``restarts`` counts the passes sent back to 0 in a row, and the run fails after
+    ``MAX_WINDOW_RESTARTS`` of them. An empty page where a resumed run lands (the window
+    shrank below the saved offset, or a wrong answer) sends the window back to 0 as well, then
+    fails the run, so the saved offset cannot fail every retry (targeted round).
 
     ``nothing`` is the words of the warning for a window that is empty although it spans more
     than two days: the cursor stays, so that a wrong answer cannot make the next run skip the
@@ -226,6 +239,7 @@ async def date_window_pages(
         read_to = min(read_to, yesterday)  # a cursor from the future is not trusted
 
     where = _position(resume, partition, today)
+    resumed = where is not None
     if where is None:
         begin = read_to - overlap if read_to else today - lookback
         where = _Position(begin, today, 0, None)
@@ -238,8 +252,35 @@ async def date_window_pages(
         whole = {"date": (max(read_to, closed) if read_to else closed).isoformat()}
 
     window = {**partition, "from": begin.isoformat(), "to": end.isoformat()}
-    most = first_total  # the highest total the window reported in this run (or its resume)
-    shrank: str | None = None  # the first fall of the total below ``most``, in words
+    most = first_total  # the highest total the window reported in this pass (or its resume)
+    shrank = where.shrank  # the first fall of the total below ``most``, kept by the resume
+    restarts = where.restarts
+
+    def position(next_offset: int) -> dict[str, Any]:
+        """The resume of a page that is not the window's last: the shrink and the restarts
+        travel with it, so that a stop between two pages forgets neither."""
+        out: dict[str, Any] = {**window, "offset": next_offset, "total": most}
+        if shrank is not None:
+            out["shrank"] = shrank
+        if restarts:
+            out["restarts"] = restarts
+        return out
+
+    def again(why: str, parsed: WindowAnswer, validators: Any) -> Page:
+        """The page that sends the window back to offset 0: no cursor, a warning."""
+        return Page(
+            records=parsed.records,
+            rejected=parsed.rejected,
+            warnings=(
+                f"{label} {begin}..{end}: {why}; the window is read again from offset 0 "
+                "and the cursor stays",
+            ),
+            resume={**window, "offset": 0, "total": None, "restarts": restarts + 1},
+            available=parsed.total,
+            validators=validators,
+        )
+
+    landing = resumed and offset > 0  # the first request of a resumed pass, past offset 0
     while True:
         result = await get(begin, end, offset)
         try:
@@ -249,6 +290,14 @@ async def date_window_pages(
         etag, modified = result.validators
         validators = ((result.cache_key, etag, modified),) if etag or modified else ()
 
+        if parsed.rows == 0 and landing:
+            # The resume points where the window has nothing now (it shrank, or the answer is
+            # wrong). Kept, the offset would fail every retry: the window is read again from 0.
+            known = first_total if first_total is not None else parsed.total
+            why = f"an empty page at offset {offset} of a resumed window (total {known})"
+            yield again(why, parsed, validators)
+            raise SourceError(f"{label} {begin}..{end}: {why}")
+        landing = False
         if parsed.rows == 0:
             if parsed.empty_window and offset == 0:
                 if (end - begin).days <= MAX_EMPTY_WINDOW_DAYS:
@@ -278,10 +327,13 @@ async def date_window_pages(
                     f"{parsed.rows} records of the page at offset {offset}"
                 )
             first_total = parsed.total
-        if most is not None and parsed.total < most and shrank is None:
+        next_offset = offset + parsed.rows
+        # A lower total that the page itself contradicts (it holds records past it) is a wrong
+        # total, not a removal; one the page agrees with is a removal.
+        agrees = parsed.total >= next_offset
+        if most is not None and parsed.total < most and agrees and shrank is None:
             shrank = f"total {parsed.total} at offset {offset} is below {most}"
         most = parsed.total if most is None else max(most, parsed.total)
-        next_offset = offset + parsed.rows
         # The window ends where this page says it ends: records inserted while the window is
         # read push unread ones past the first page's total. A total below the highest seen
         # ends it only when the page agrees with it (its last record is the total's last); a
@@ -290,23 +342,19 @@ async def date_window_pages(
         if last and shrank is not None:
             # A record removed during the read may have shifted an unread one below the offset
             # already passed: the window is read again from its start, and the cursor stays.
-            yield Page(
-                records=parsed.records,
-                rejected=parsed.rejected,
-                warnings=(
-                    f"{label} {begin}..{end}: {shrank}; the window is read again from "
-                    "offset 0 and the cursor stays",
-                ),
-                resume={**window, "offset": 0, "total": None},
-                available=parsed.total,
-                validators=validators,
-            )
+            # A window that keeps losing records is a failure after a few passes.
+            yield again(shrank, parsed, validators)
+            if restarts + 1 > MAX_WINDOW_RESTARTS:
+                raise SourceError(
+                    f"{label} {begin}..{end}: the window was restarted {restarts + 1} times "
+                    f"in a row and its total keeps falling ({shrank})"
+                )
             return
         yield Page(
             records=parsed.records,
             rejected=parsed.rejected,
             cursor=whole if last else None,
-            resume=None if last else {**window, "offset": next_offset, "total": most},
+            resume=None if last else position(next_offset),
             available=parsed.total,
             validators=validators,
         )

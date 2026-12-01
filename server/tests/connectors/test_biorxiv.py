@@ -17,7 +17,7 @@ from sqlalchemy import select
 from tests.conftest import NOW
 from tnl import intake
 from tnl.config import Settings
-from tnl.connectors import CONNECTORS
+from tnl.connectors import CONNECTORS, base
 from tnl.connectors.base import SourceError
 from tnl.connectors.biorxiv import BiorxivConnector, parse, parse_page
 from tnl.db import Database
@@ -581,10 +581,75 @@ async def test_a_total_that_shrinks_reads_the_window_again_from_its_start() -> N
     pages = await pages_of(answer, cursor=cursor)
     assert all(p.cursor is None for p in pages)
     window = {"server": "biorxiv", "from": day(-3).isoformat(), "to": TODAY.isoformat()}
-    assert pages[-1].resume == {**window, "offset": 0, "total": None}
+    assert pages[-1].resume == {**window, "offset": 0, "total": None, "restarts": 1}
     assert any("total" in w for p in pages for w in p.warnings)
     again = await pages_of(fake, cursor=cursor, resume=pages[-1].resume)
     assert again[-1].cursor == {"date": YESTERDAY.isoformat()} and again[-1].resume is None
+
+
+async def test_a_shrink_seen_before_a_stop_is_kept_by_the_resume() -> None:
+    # Re-review, new Critical: the run stops after the page that saw the total fall (a
+    # skipped d); the total then rebounds. The resumed run must not move the cursor.
+    papers = [paper(n, day(-3)) for n in range(1, 10)]  # a b c d e f g h i, 3 a page
+    fake = FakeBio(list(papers), size=3)
+    real = fake.__call__
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if len(fake.requests) == 1:
+            del fake.papers[0]  # a is removed: d moves to offset 2, below the next offset 3
+        return real(request)
+
+    cursor = {"date": day(-3).isoformat()}
+    first = (await pages_of(answer, cursor=cursor))[:2]  # the run stopped after two pages
+    assert first[1].resume is not None
+    fake.papers[:0] = [papers[0]]  # a comes back: the total rebounds to 9
+    again = await pages_of(fake, cursor=cursor, resume=first[1].resume)
+    assert all(p.cursor is None for p in again)  # d was never read: no cursor
+    restart = again[-1].resume
+    assert restart is not None and restart["offset"] == 0
+    third = await pages_of(fake, cursor=cursor, resume=restart)
+    read = {r.external_id for p in [*first, *again, *third] for r in p.records}
+    assert papers[3]["doi"] in read
+    assert third[-1].cursor == {"date": YESTERDAY.isoformat()}
+
+
+async def test_an_empty_landing_page_of_a_resume_restarts_the_window() -> None:
+    # Re-review, finding 2: the resume points past the end of a window that shrank; the empty
+    # answer there used to fail every retry at the same offset.
+    fake = FakeBio([paper(n, day(-3)) for n in range(1, 6)], size=3)
+    window = {"server": "biorxiv", "from": day(-3).isoformat(), "to": TODAY.isoformat()}
+    pages, error = await drain(
+        fake, cursor={"date": day(-3).isoformat()}, resume={**window, "offset": 6, "total": 9}
+    )
+    assert isinstance(error, SourceError) and "offset 6" in str(error)
+    assert len(pages) == 1 and pages[0].cursor is None
+    assert pages[0].resume is not None and pages[0].resume["offset"] == 0
+    again = await pages_of(fake, cursor={"date": day(-3).isoformat()}, resume=pages[0].resume)
+    assert again[-1].cursor == {"date": YESTERDAY.isoformat()}
+
+
+async def test_a_window_whose_total_keeps_falling_fails_after_a_few_restarts() -> None:
+    # Re-review, new Important: a page that keeps under-reporting its total restarted the
+    # window from zero for ever. After MAX_WINDOW_RESTARTS restarts the run fails.
+    fake = FakeBio([paper(n, YESTERDAY) for n in range(1, 13)], size=5)
+    real = fake.__call__
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        response = real(request)
+        if request.url.path.endswith("/5"):
+            body = json.loads(response.content)
+            body["messages"][0]["total"] = "10"  # agrees with its own records, below 12
+            return httpx.Response(200, content=json.dumps(body).encode())
+        return response
+
+    resume: dict[str, Any] | None = None
+    for _ in range(base.MAX_WINDOW_RESTARTS):
+        pages = await pages_of(answer, resume=resume)
+        assert all(p.cursor is None for p in pages) and pages[-1].resume is not None
+        resume = dict(pages[-1].resume)
+    pages, error = await drain(answer, resume=resume)
+    assert isinstance(error, SourceError) and "restarted" in str(error)
+    assert all(p.cursor is None for p in pages)
 
 
 async def test_a_page_that_says_a_lower_total_does_not_end_the_window() -> None:

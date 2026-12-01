@@ -402,9 +402,14 @@ async def run_source(
     problems = list(state.warnings)
     if state.rejected:
         problems.append(f"{state.rejected} rows rejected")
+    # A run whose last page left a resume did not read its window to the end (a window sent
+    # back to offset 0, say): it moved no coverage and is not a success (re-review).
+    finished = state.resume is None
+    if not finished and not problems:
+        problems.append("the run ended with its window unfinished; the next run goes on")
     outcome = "partial" if problems else "ok"
     error = "; ".join(problems) if problems else None
-    return await close(outcome=outcome, complete=True, error=error, failure=False)
+    return await close(outcome=outcome, complete=finished, error=error, failure=False)
 
 
 async def _drive(

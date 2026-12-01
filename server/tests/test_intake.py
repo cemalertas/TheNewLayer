@@ -441,6 +441,22 @@ async def test_a_deferral_or_a_page_cap_keeps_the_warnings_collected_before_it(
     assert "page cap" in error and "repo a/x: HTTP 404" in error
 
 
+async def test_a_run_that_ends_with_a_resume_is_not_complete(
+    db: Database, fetcher: Fetcher, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Re-review, new Important: a window sent back to offset 0 ends the run by itself, with a
+    # resume and no cursor. Coverage did not move: the run is not a success.
+    restart = Page(
+        records=[_rec(1)], warnings=("total fell; read again from offset 0",), resume={"p": 0}
+    )
+    _install(monkeypatch, Scripted([restart]))
+    _source(db)
+    run = await _run(db, fetcher, settings)
+    assert (run.outcome, run.complete) == ("partial", False)
+    src = _stored(db)
+    assert (src.resume, src.last_success_at, src.consecutive_failures) == ({"p": 0}, None, 0)
+
+
 async def test_owner_pause_stops_the_run_at_the_next_page(
     db: Database, fetcher: Fetcher, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
