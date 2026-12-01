@@ -395,6 +395,37 @@ async def test_a_later_page_that_counts_nothing_is_a_failure_not_the_end(small_p
     assert [len(p.records) for p in result] == [5] and result[0].resume is not None
 
 
+async def test_a_short_last_page_that_leaves_the_count_unmet_moves_no_cursor() -> None:
+    # Final review finding 3: one row, a count of ten and no next link. The window is not read
+    # to its end: the page is kept, the cursor stays, and the next run reads the window again.
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=envelope([document(1, YESTERDAY)], count=10))
+
+    result, error = await drained(handler, cursor={"date": day(-3).isoformat()})
+    assert isinstance(error, SourceError) and "1 of 10" in str(error)
+    assert [len(p.records) for p in result] == [1]
+    assert result[0].cursor is None and result[0].resume is None
+
+
+async def test_an_empty_page_ends_the_read_only_when_the_rows_read_meet_the_count(
+    small_pages: None,
+) -> None:
+    # Page one is short (3 rows) but says more follow; page two is empty under a count of 5:
+    # 3 rows were read, not 5, so the empty page is a failure, not the end.
+    rows = [document(n, YESTERDAY) for n in range(1, 4)]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.params["page"] == "1":
+            return httpx.Response(
+                200, content=envelope(rows, count=5, next_page_url=f"https://{HOST}/x?page=2")
+            )
+        return httpx.Response(200, content=envelope([], count=5))
+
+    result, error = await drained(handler)
+    assert isinstance(error, SourceError) and "empty page 2" in str(error)
+    assert all(p.cursor is None for p in result)
+
+
 async def test_a_server_that_applies_a_smaller_page_size_is_followed(small_pages: None) -> None:
     fake = FakeFr([document(n, YESTERDAY) for n in range(1, 8)], size=3)
     result = await pages(fake)

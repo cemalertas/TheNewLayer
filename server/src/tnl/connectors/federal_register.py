@@ -18,11 +18,14 @@ not a whole number from 1 to ``MAX_PAGES`` is ignored and the run starts from th
 
 The listing is oldest first, so a document published while the run is going is appended and read
 (or read again tomorrow, for it is today's). The read goes on while the answer carries
-``next_page_url``. An answer without it ends the read only when it is a short page. A full page
-never ends the read: the next page is asked for, and only an empty one ends it, and only when its
-``count`` is more than 0 and not more than the pages before it hold. An empty page under any other
-count, a first page that counts documents and lists none, and more than ``MAX_PAGES`` pages are
-failures (P9).
+``next_page_url``. An answer without it ends the read only when it is a short page, and only when
+the rows read in the window (a resumed run counts the pages before its first as full) meet its
+``count``: a short last page that leaves the count unmet is kept, then the run fails with the
+cursor where it was and no resume, so the next run reads the window again (final review,
+finding 3). A full page never ends the read: the next page is asked for, and only an empty one
+ends it, and only when its ``count`` is more than 0 and not more than the rows read before it.
+An empty page under any other count, a first page that counts documents and lists none, and
+more than ``MAX_PAGES`` pages are failures (P9).
 
 An answer for a window with no documents is ``{"description": ..., "count": 0}``, with no
 ``results``. It is believed when every closed day of the window (from its start to yesterday) is a
@@ -252,6 +255,9 @@ class FederalRegisterConnector:
         # Every day up to yesterday is closed when the window is read to its end.
         whole = {"date": yesterday.isoformat()} if begin <= yesterday else None
         label = f"federal register {begin}..{today}"
+        # Rows of the window before the page asked for: counted in this run; a resumed run
+        # takes the pages before its first as full.
+        read = (page - 1) * PAGE_SIZE
 
         while True:
             if page > MAX_PAGES:
@@ -278,7 +284,7 @@ class FederalRegisterConnector:
                     raise SourceError(
                         f"{label}: the answer counts {answer.count} documents, no row"
                     )
-                if page > 1 and not 0 < answer.count <= (page - 1) * PAGE_SIZE:
+                if page > 1 and not 0 < answer.count <= read:
                     raise SourceError(
                         f"{label}: an empty page {page} under a count of {answer.count}"
                     )
@@ -299,6 +305,21 @@ class FederalRegisterConnector:
                 return
             # A full page never ends the read, whatever the answer says of the next one.
             last = not answer.has_next and answer.rows < PAGE_SIZE
+            read += answer.rows
+            if last and answer.count > read:
+                # A short last page that leaves the count unmet has not read the window to its
+                # end: the page is kept, the cursor stays and the resume is cleared, so the
+                # next run reads the window again from the cursor.
+                yield Page(
+                    records=answer.records,
+                    rejected=answer.rejected,
+                    available=answer.count,
+                    validators=validators,
+                )
+                raise SourceError(
+                    f"{label}: page {page} ends the listing with {read} of {answer.count} "
+                    "documents read"
+                )
             yield Page(
                 records=answer.records,
                 rejected=answer.rejected,
