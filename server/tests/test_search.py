@@ -13,7 +13,7 @@ from tests.test_embed import FakeEmbedder
 from tnl.db import Database
 from tnl.db.migrate import upgrade
 from tnl.db.models import Embedding, Item, Source
-from tnl.embed import EMBED_DIM, embed_missing
+from tnl.embed import EMBED_DIM, EMBED_MODEL, embed_missing
 from tnl.search import (
     SearchResult,
     fts_query,
@@ -23,7 +23,9 @@ from tnl.search import (
     vector_search,
 )
 
-MODEL = "fixed-embedder"
+# ``item_vec`` indexes ``EMBED_MODEL`` only; the fixed embedder uses it so the index is exercised.
+MODEL = EMBED_MODEL
+OTHER = "another-embedder"
 
 
 class FixedEmbedder:
@@ -105,7 +107,7 @@ def _vector(db: Database, item_id: int, vector: np.ndarray, *, model: str = MODE
                 created_at=NOW,
             )
         )
-        if db.vec_available:
+        if db.vec_available and model == EMBED_MODEL:
             s.execute(
                 text("INSERT INTO item_vec(item_id, embedding) VALUES (:i, :v)"),
                 {"i": item_id, "v": data},
@@ -391,3 +393,34 @@ def test_the_missing_count_without_an_embedder_is_that_of_the_default_model(
     _item(db, tech, "zebra")
     result = search(db, None, "zebra")
     assert result.note is not None and "1 items have no vector yet" in result.note
+
+
+# --- one model at a time ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("with_index", [True, False])
+def test_a_second_models_vectors_are_never_ranked_for_the_first(
+    tmp_path: Path, with_index: bool
+) -> None:
+    database = Database(tmp_path / "tnl.db", load_vec=with_index)
+    try:
+        if with_index and not database.vec_available:
+            pytest.skip("sqlite-vec does not load on this machine")
+        upgrade(database)
+        source = _source(database, "tech", "technology")
+        ours = _item(database, source, "ours")
+        theirs = _item(database, source, "theirs")
+        also = _item(database, source, "also theirs")
+        _vector(database, ours, _axis(1.0))  # far from the query, but of the right model
+        _vector(database, theirs, _axis(0.0), model=OTHER)  # on the query, of another model
+        _vector(database, also, _axis(0.1), model=OTHER)
+        _vector(database, theirs, _axis(0.0), model=MODEL)  # theirs has a vector of ours too
+        with database.read() as s:
+            assert vector_search(database, s, _axis(0.0), model=MODEL) == [theirs, ours]
+            assert vector_search(database, s, _axis(0.0), model=OTHER) == [theirs, also]
+            assert vector_search(database, s, _axis(0.0), model="never-embedded") == []
+        result = search(database, FixedEmbedder(), "x")
+        assert [hit.item_id for hit in result.hits if hit.vector_rank] == [theirs, ours]
+        assert result.note is not None and "1 items have no vector yet" in result.note
+    finally:
+        database.dispose()

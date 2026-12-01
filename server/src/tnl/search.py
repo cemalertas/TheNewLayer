@@ -97,15 +97,18 @@ def vector_search(
     *,
     limit: int = CANDIDATES,
     roles: Sequence[str] | None = None,
+    model: str = EMBED_MODEL,
 ) -> list[int]:
-    """Item ids, nearest (cosine) first. Uses ``item_vec`` when sqlite-vec is loaded and the
-    table exists, otherwise scans ``embeddings`` with NumPy."""
+    """Item ids, nearest (cosine) first, among the vectors of ``model``.
+
+    ``item_vec`` indexes ``EMBED_MODEL`` only, so it is used when ``model`` is that one,
+    sqlite-vec is loaded and the table exists; any other case scans ``embeddings`` with NumPy."""
     if limit <= 0:
         return []
     vector = np.asarray(query, dtype=np.float32).reshape(-1)
-    if db.vec_available and _has_vec_table(s):
+    if model == EMBED_MODEL and db.vec_available and _has_vec_table(s):
         return _vec_index_search(s, vector, limit, roles)
-    return _scan_search(s, vector, limit, roles)
+    return _scan_search(s, vector, limit, roles, model)
 
 
 def _vec_index_search(
@@ -135,30 +138,26 @@ def _vec_index_search(
 
 
 def _scan_search(
-    s: Session, vector: np.ndarray, limit: int, roles: Sequence[str] | None
+    s: Session, vector: np.ndarray, limit: int, roles: Sequence[str] | None, model: str
 ) -> list[int]:
-    select = (
+    stmt_text = (
         "SELECT embeddings.item_id, embeddings.vector FROM embeddings "
         "JOIN items ON items.id = embeddings.item_id "
     )
+    where = "WHERE embeddings.model = :model AND embeddings.dim = :dim"
+    params: dict[str, object] = {"model": model, "dim": vector.shape[0]}
     if roles is not None:
-        stmt = sql(
-            select
-            + "JOIN sources ON sources.id = items.source_id "
-            + "WHERE sources.role IN :roles AND embeddings.dim = :dim ORDER BY embeddings.item_id"
-        ).bindparams(bindparam("roles", expanding=True))
-        params: dict[str, object] = {"roles": list(roles), "dim": vector.shape[0]}
-    else:
-        stmt = sql(select + "WHERE embeddings.dim = :dim ORDER BY embeddings.item_id")
-        params = {"dim": vector.shape[0]}
+        stmt_text += "JOIN sources ON sources.id = items.source_id "
+        where += " AND sources.role IN :roles"
+        params["roles"] = list(roles)
+    stmt = sql(f"{stmt_text}{where} ORDER BY embeddings.item_id")
+    if roles is not None:
+        stmt = stmt.bindparams(bindparam("roles", expanding=True))
     ids: list[int] = []
     blobs: list[bytes] = []
-    seen: set[int] = set()
-    for item_id, blob in s.execute(stmt, params):
-        if item_id not in seen:  # one vector per item (step 1 has one model)
-            seen.add(item_id)
-            ids.append(int(item_id))
-            blobs.append(bytes(blob))
+    for item_id, blob in s.execute(stmt, params):  # one row per item: (item_id, model) is unique
+        ids.append(int(item_id))
+        blobs.append(bytes(blob))
     if not ids:
         return []
     matrix = np.frombuffer(b"".join(blobs), dtype=np.float32).reshape(len(ids), -1)
@@ -219,7 +218,7 @@ def search(
         else:
             try:
                 query = _query_vector(embedder, text)
-                nearest = vector_search(db, s, query, roles=roles)
+                nearest = vector_search(db, s, query, roles=roles, model=embedder.model)
                 vector_used = True
             except Exception as exc:
                 log.warning("vector search failed, keyword results only: %s", _describe(exc))

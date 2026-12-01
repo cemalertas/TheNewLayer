@@ -42,7 +42,9 @@ from tnl.queue import Job, enqueue
 from tnl.runtime import all_schedules, build_runtime
 from tnl.worker import RetryLater
 
-FAKE = "fake-embedder"
+# The fake carries the real model name: ``item_vec`` indexes ``EMBED_MODEL`` only, and these
+# tests must keep exercising the index.
+FAKE = EMBED_MODEL
 
 
 class FakeEmbedder:
@@ -368,6 +370,28 @@ def test_a_new_embedding_reaches_the_index_of_a_database_without_the_table(
         _add_items(full, _add_source(full, "tech", "technology"), 2)
         assert _run(full, FakeEmbedder()).embedded == 2
         assert _vec_rows(full) == 2
+    finally:
+        full.dispose()
+
+
+def test_a_vector_of_another_model_never_enters_the_index(tmp_path: Path) -> None:
+    class Other(FakeEmbedder):
+        model = "another-embedder"
+
+    path = tmp_path / "tnl.db"
+    full = Database(path)
+    try:
+        if not full.vec_available:
+            pytest.skip("sqlite-vec does not load on this machine")
+        upgrade(full)
+        _add_items(full, _add_source(full, "tech", "technology"), 3)
+        assert embed_missing(full, Other(), now=NOW).embedded == 3
+        assert len(_vectors(full)) == 3
+        assert _vec_rows(full) == 0
+        assert rebuild_vec_index(full) == 0  # the rebuild adds the default model's rows only
+        assert _vec_rows(full) == 0
+        assert _run(full, FakeEmbedder()).embedded == 3
+        assert _vec_rows(full) == 3
     finally:
         full.dispose()
 

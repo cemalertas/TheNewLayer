@@ -6,7 +6,9 @@ items of sources with role ``technology`` or ``problem``. An item is *missing* w
 embedded when it is not: the vector table is the one record.
 
 The vectors are stored in ``embeddings`` (canonical, float32 bytes). ``item_vec`` is an index
-over it, kept only where sqlite-vec loads; ``rebuild_vec_index`` brings it back in line.
+over it, kept only where sqlite-vec loads and only for ``EMBED_MODEL``: a vector of any other
+model is stored in ``embeddings`` and searched by a scan (``tnl.search``).
+``rebuild_vec_index`` brings the index back in line.
 
 Known limits:
 
@@ -268,7 +270,7 @@ def _store_batch(
             )
             if cast(CursorResult[Any], stored).rowcount == 0:
                 continue  # already embedded: keep the first vector and its trace row
-            if db.vec_available:
+            if db.vec_available and embedder.model == EMBED_MODEL:
                 _index(s, item_id, data)
             detail = {"model": embedder.model, "revision": embedder.revision, "dim": embedder.dim}
             _trace(s, item_id, "embedded", detail, now=now, job_id=job_id)
@@ -334,8 +336,8 @@ def embed_missing(
 def rebuild_vec_index(db: Database) -> int:
     """Create ``item_vec`` if absent and add every vector it lacks; the rows added.
 
-    Returns 0 without sqlite-vec. The index is only ever derived from ``embeddings``; it holds
-    one vector per item (step 1 has one model).
+    Returns 0 without sqlite-vec. The index is only ever derived from ``embeddings`` and holds
+    the vectors of ``EMBED_MODEL`` only, one per item.
     """
     if not db.vec_available:
         return 0
@@ -345,7 +347,7 @@ def rebuild_vec_index(db: Database) -> int:
         indexed = {int(i) for i in s.scalars(text("SELECT item_id FROM item_vec"))}
         stmt = (
             select(Embedding.item_id, Embedding.vector)
-            .where(Embedding.dim == EMBED_DIM)
+            .where(Embedding.model == EMBED_MODEL, Embedding.dim == EMBED_DIM)
             .order_by(Embedding.item_id)
         )
         for item_id, vector in s.execute(stmt):
