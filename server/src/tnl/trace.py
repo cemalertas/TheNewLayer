@@ -390,8 +390,9 @@ def _candidate_sources(s: Session, reference: str, parsed: Sequence[Id]) -> list
     """The sources that may have carried the reference.
 
     The sources whose ``hosts`` hold the URL's host come first; when the ids' schemes name some
-    of them, only those stay. The schemes decide alone only when no host matched. A key with no
-    stored row is skipped.
+    of them, only those stay. When they name none of them but name other sources (a resolver
+    such as doi.org), those other sources are used; when they name no source, the host's stay.
+    The schemes decide alone when no host matched. A key with no stored row is skipped.
     """
     sources = list(s.scalars(select(Source).order_by(Source.id)))
     by_key = {source.key: source for source in sources}
@@ -406,7 +407,7 @@ def _candidate_sources(s: Session, reference: str, parsed: Sequence[Id]) -> list
     if not by_host:
         return by_scheme
     named = {source.key for source in by_scheme}
-    return [source for source in by_host if source.key in named] or by_host
+    return [source for source in by_host if source.key in named] or by_scheme or by_host
 
 
 def _source_reasons(

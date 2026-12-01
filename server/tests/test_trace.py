@@ -650,3 +650,33 @@ def test_a_github_issue_url_gets_only_the_issue_source(db: Database) -> None:
     assert reasons == ["GitHub issues: The source was running. This may be a miss: record it."]
     both = _reasons(db, "https://github.com/acme/widgets")  # a repo: either could carry it
     assert [r.split(":")[0] for r in both] == ["GitHub releases", "GitHub issues"]
+
+
+def _resolver_world(db: Database) -> None:
+    """The registry's shape: doi.org belongs to a planned Crossref row, not to a paper source."""
+    _source(
+        db, "crossref", name="Crossref", hosts=("api.crossref.org", "doi.org"),
+        state="planned", reason="connector not built",
+    )  # fmt: skip
+    sid = _source(db, "arxiv", name="arXiv", created_at=T0 - 20 * 24 * HOUR)
+    _run(db, sid, datetime(2026, 11, 20, 8, 0, tzinfo=UTC))  # intake began on 13 Nov
+    _healthy(db, "biorxiv", "bioRxiv", ("www.biorxiv.org",))
+    _healthy(db, "medrxiv", "medRxiv", ("www.medrxiv.org",))
+
+
+def test_a_doi_org_url_of_an_arxiv_doi_reaches_arxiv_only(db: Database) -> None:
+    _resolver_world(db)
+    reasons = _reasons(db, "https://doi.org/10.48550/arXiv.2610.99999")
+    assert reasons == ["arXiv: Submitted before intake began in November 2026."]
+
+
+def test_a_doi_org_url_of_a_biorxiv_doi_reaches_both_servers(db: Database) -> None:
+    _resolver_world(db)
+    reasons = _reasons(db, "https://doi.org/10.1101/2026.01.01.000001")
+    assert [r.split(":")[0] for r in reasons] == ["bioRxiv", "medRxiv"]
+
+
+def test_a_doi_org_url_of_another_doi_keeps_the_resolver_host(db: Database) -> None:
+    _resolver_world(db)
+    reasons = _reasons(db, "https://doi.org/10.1145/3580305.3599999")
+    assert reasons == ["Crossref is planned: connector not built."]
