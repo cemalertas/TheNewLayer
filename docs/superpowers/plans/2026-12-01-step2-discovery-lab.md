@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Do not start.** The owner's instruction of 2026-12-01: no Step 2 implementation before Step 1 passes its gate (the 24-hour live run in `docs/research/step1-intake.md`). Task 1 begins only when that gate is passed and the decisions D1 to D12 below are answered.
+> **Do not start.** The owner's instruction of 2026-12-01: no Step 2 implementation before Step 1 passes its gate. That gate is the 24-hour live run (`docs/research/step1-intake.md`) followed by the intake corrections the owner assigned to step 1 (`docs/research/step1-intake-corrections.md`). Task 1 begins only when both are done and the decisions D1 to D11 below are answered.
 
 **Goal:** Measure whether discovery works before anything is built on it: a point-in-time benchmark with baselines, the channels C1, C2, C3, C5 and C6 running on live intake in shadow mode for four weeks with the owner's blind labels, and a written report judged against criteria fixed in this plan.
 
@@ -18,7 +18,7 @@
 |---|---|
 | The code Step 2 builds on | `trace.record_batch` and `record_screen_results` exist and refuse non-members; `SCREEN_PURPOSES = ("screen", "second_read", "audit", "rescreen")`; `Governor.call` caches by prompt and serialises calls per backend; the `ollama` cap is unlimited; `bench_screen.KEYED_SYSTEM` and `keyed_schema` are the prompt and schema the step 0 benchmark used |
 | What the screen measured in step 0 | Gemma 4 12B: 78–79 of 80 positives, keeps 35–40% of recent papers, 0.60–0.86 s an item at batch 10; one decision in ten flips with the batch neighbours (`local-model-benchmark.md`) |
-| Intake volume | 1,250 to 1,670 distinct items on a weekday by publication date, arXiv about 1,080 of them; the figure by first sight is pending (`step1-volume-investigation.md`) |
+| Intake volume | 1,470 to 1,670 distinct items on an ordinary weekday by publication date (1,250 on a US holiday), arXiv about 1,080 of them; the figure by first sight is pending (`step1-volume-investigation.md`). The owner accepted this volume on 2026-12-01: the earlier estimate of 3,000 to 6,000 a day is not a target, and nothing in this plan is sized on it |
 | Outside evidence | Three research reports, summarised with sources in `step2-research.md` |
 | What 420 labels can show | Simulated: with a true sensitivity of 0.90 the estimate falls between 0.66 and 1.00 (`step2-research.md`, Calculations) |
 | GPU time of a shadow day at 1,600 items | About 2 h 10 min (`step2-research.md`, Calculations) |
@@ -47,7 +47,7 @@ Not checked: Ollama token log probabilities on this PC; the request shapes of th
 
 ## Decisions the owner must make before Task 1
 
-Each has a default the plan uses if you say nothing. D1 and D2 change what the gate means.
+Each has a default the plan uses if you say nothing. D1 and D2 change what the gate means. D12 is already decided and is kept in the table for the record.
 
 | # | Decision | Default in this plan | Alternative |
 |---|---|---|---|
@@ -62,7 +62,7 @@ Each has a default the plan uses if you say nothing. D1 and D2 change what the g
 | D9 | "Low attention" | Fewer than 10 Hacker News points and fewer than 50 stars 30 days after first appearance | Other thresholds |
 | D10 | The lab day | Items first seen between 12:00 UTC and 12:00 UTC the next day; the list is ready about two hours later | Another hour |
 | D11 | Parked Step 1 findings | Fix the two that touch Step 2's results (Task 19) | Fix all six of row 36 here |
-| D12 | The arXiv intake losses found on 2026-12-01 (papers announced more than 5 days after submission, about 3% of one announcement; `cs.NA` matching nothing) | Settled under Step 1's gate, before shadow mode starts | Accept them and report them as an ingest loss |
+| D12 | The arXiv intake losses found on 2026-12-01 (`cs.NA` matching nothing; papers announced more than 5 days after submission; one unexplained paper; a bioRxiv count gap) | **Decided by the owner, 2026-12-01:** silent loss of source coverage is an intake correctness issue and belongs to step 1. The fixes are step 1's close-out work (`docs/research/step1-intake-corrections.md`), run after the baseline live run. No task of this plan fixes them, and shadow mode does not start before they are done | — |
 
 Inputs, not decisions: a `github_token` (without it the star-rank baseline is not run), and your 60 labels on the recent papers (the first prevalence figure and the rubric pilot).
 
@@ -72,7 +72,7 @@ Inputs, not decisions: a `github_token` (without it the star-rank baseline is no
 |---|---|---|---|
 | Items a day by first sight | `step1-intake-measure.py` after the 24-hour run | Working figure 1,600 technology items a day (assumption from the publication-date table). GPU minutes a day (about 2 h 10); `lab_gpu_seconds_per_day` 10,800; Call 6's threshold of 1,500 rejects; stratum sizes in Task 17 | Above about 2,200 a day the shadow configuration passes 3 hours: phases are skipped in the fixed order of Task 13 and D6 is reopened. Above 1,500 rejects C5 samples 300 |
 | How late items arrive | The same script | The lab day (D10): an item belongs to the day it is first seen, whatever its date | A long tail changes nothing in the estimates; the report states the share seen more than 2 days after publication |
-| The arXiv never-seen result (three announcement days) | `step1-arxiv-check.py`, last comparison after 2026-12-04 | Every live estimate is conditional on an item being stored. The report multiplies nothing in; it prints the never-seen share beside each recall figure. D12 | Above 1% never seen on any of the three days (assumption), intake is fixed before the shadow clock starts |
+| The arXiv never-seen result, and the step 1 intake corrections | `step1-arxiv-check.py`, last comparison after 2026-12-04; `step1-intake-corrections.md` rows 1 to 6 | Every live estimate is conditional on an item being stored, so the report prints the never-seen share beside each recall figure. The corrections add items to each day: `math.NA` about 30 a day, late-announced papers about 49 per cs announcement (both measured on one day, `step1-volume-investigation.md`), so the working figure of 1,600 technology items may rise to about 1,700 | The corrections are a precondition of Task 21, not work of this plan. A never-seen share above 1% on any checked announcement after they are in (assumption) goes back to step 1 before the shadow clock starts |
 | Behaviour after a stop of 2 hours or more | The run's stop and restart | Task 13's catch-up rule (one cycle per elapsed lab day, in order) | A source that loses a stop's items for good is listed in the report as a coverage gap for those days |
 | Database growth a day | The same script | Step 2 adds about 6 screen rows per item a day (4 Gemma, up to 2 Qwen) and up to 2,200 ranking rows; estimated 15 MB a day (assumption) | No plan value changes; reported in Task 22 |
 | Parked finding, row 34: replaying an old rejected record can overwrite an item's current text | `step1-decisions.md` | The text a screen reads. Fixed in Task 19; every batch also stores the hash of the text it read | — |

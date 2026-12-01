@@ -174,7 +174,7 @@ Exact one-sided McNemar p for b wins against c losses: (5, 0) 0.031; (6, 0) 0.01
 
 ### GPU time of a shadow day
 
-Speeds from `local-model-benchmark.md`: Gemma 4 12B 0.60 to 0.86 s an item at batch 10 (0.72 used), 1.16 s at batch 1; Qwen 3.5 9B 0.91 to 1.00 s (0.95 used). Volume from `step1-volume-investigation.md`: 1,250 to 1,670 distinct items on a weekday, of which the technology sources give about 1,600 at most (**assumption** until the 24-hour run reports items by first sight).
+Speeds from `local-model-benchmark.md`: Gemma 4 12B 0.60 to 0.86 s an item at batch 10 (0.72 used), 1.16 s at batch 1; Qwen 3.5 9B 0.91 to 1.00 s (0.95 used). Volume from `step1-volume-investigation.md`: 1,470 to 1,670 distinct items on an ordinary weekday (1,250 on a US holiday), of which the technology sources give about 1,600 at most (**assumption** until the 24-hour run reports items by first sight).
 
 | Work per day at 1,600 items | Calls or items | Minutes |
 |---|---|---|
@@ -185,7 +185,7 @@ Speeds from `local-model-benchmark.md`: Gemma 4 12B 0.60 to 0.86 s an item at ba
 | Setwise rerank of 150 | ≤ 399 calls, 2 s assumed | ≤ 13 |
 | **Total** | | **about 2 h 10 min** |
 
-At 3,000 items a day the same work takes about 4 hours. Embedding stays on the CPU (67 ms an item, `step1-intake.md`).
+The owner accepted the measured volume on 2026-12-01; the earlier estimate of 3,000 to 6,000 items a day is not a target and no budget is sized on it. Step 1's intake corrections (`step1-intake-corrections.md`) add about 30 `math.NA` papers a day and the late-announced papers, so about 1,700 is the upper working figure: about 2 h 20 min. The 3-hour budget is passed at about 2,200 items a day. Embedding stays on the CPU (67 ms an item, `step1-intake.md`).
 
 ### The simulation script
 
