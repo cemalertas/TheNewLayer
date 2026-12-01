@@ -526,9 +526,9 @@ async def test_a_resume_at_offset_zero_without_a_total_is_accepted() -> None:
     assert fake.seen[0] == (day(-3).isoformat(), TODAY.isoformat(), 0)
 
 
-async def test_the_total_of_the_first_page_decides_where_the_window_ends() -> None:
-    # Papers arrive in today's window while it is read: a later page may say 16. The window
-    # ends at 12, the first total; the next run reads today again.
+async def test_the_total_of_the_latest_page_decides_where_the_window_ends() -> None:
+    # Final review finding 2 replaced "the first page's total decides": records that arrive
+    # during the read can push unread ones past it, so the window reads on to 16.
     fake = FakeBio([paper(n, YESTERDAY) for n in range(1, 17)], size=5)
     real = fake.__call__
 
@@ -542,8 +542,49 @@ async def test_the_total_of_the_first_page_decides_where_the_window_ends() -> No
         return response
 
     pages = await pages_of(answer)
-    assert [len(p.records) for p in pages] == [5, 5, 5]  # offset 10 holds 5; 15 >= 12 ends it
+    assert [len(p.records) for p in pages] == [5, 5, 5, 1]  # offset 15 holds 1; 16 >= 16 ends it
     assert pages[-1].resume is None and pages[-1].cursor is not None
+
+
+async def test_records_pushed_past_the_first_total_are_read_before_the_cursor_moves() -> None:
+    # Final review finding 2: the window holds a, b, c, d (closed days). After the first page,
+    # two records are inserted ahead of them; the page at offset 2 repeats a and b. Ending at
+    # the first total (4) would move the cursor past c and d, which no later run reads.
+    fake = FakeBio([paper(n, day(-3)) for n in range(1, 5)], size=2)
+    real = fake.__call__
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        response = real(request)
+        if len(fake.requests) == 1:
+            fake.papers[:0] = [paper(n, day(-3)) for n in (21, 22)]
+        return response
+
+    pages = await pages_of(answer, cursor={"date": day(-3).isoformat()})
+    read = {r.external_id for p in pages for r in p.records}
+    assert {paper(n, day(-3))["doi"] for n in range(1, 5)} <= read
+    assert pages[-1].cursor == {"date": YESTERDAY.isoformat()}
+
+
+async def test_a_total_that_shrinks_reads_the_window_again_from_its_start() -> None:
+    # A record removed while the window is read shifts the unread ones down: one may be
+    # skipped. The window ends without a cursor and the next run reads it again from offset 0.
+    fake = FakeBio([paper(n, day(-3)) for n in range(1, 7)], size=2)
+    real = fake.__call__
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        response = real(request)
+        if len(fake.requests) == 1:
+            del fake.papers[0]
+        return response
+
+    cursor = {"date": day(-3).isoformat()}
+    pages = await pages_of(answer, cursor=cursor)
+    assert all(p.cursor is None for p in pages)
+    window = {"server": "biorxiv", "from": day(-3).isoformat(), "to": TODAY.isoformat()}
+    assert pages[-1].resume == {**window, "offset": 0, "total": None}
+    assert any("total" in w for p in pages for w in p.warnings)
+    again = await pages_of(fake, cursor=cursor, resume=pages[-1].resume)
+    assert again[-1].cursor == {"date": YESTERDAY.isoformat()} and again[-1].resume is None
 
 
 async def test_a_page_that_says_a_lower_total_does_not_end_the_window() -> None:

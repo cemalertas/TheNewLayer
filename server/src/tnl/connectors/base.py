@@ -195,18 +195,25 @@ async def date_window_pages(
     first run begins ``lookback`` before today. The cursor is ``{"date": <ISO date>}``; it is
     written on the window's last page only, and it never passes yesterday (P4): today is still
     filling, so the next run reads it again. The resume of every page but the last is the
-    ``partition``, ``from``, ``to``, ``offset`` (of the next request) and ``total`` (that of the
-    window's first page). One that does not fit (another partition, dates that do not read as
+    ``partition``, ``from``, ``to``, ``offset`` (of the next request) and ``total`` (the highest
+    the window reported). One that does not fit (another partition, dates that do not read as
     two days in order, an end in the future, a window longer than a year or ended more than a
     week ago, an offset at or beyond its total) is ignored and the run starts from the cursor
     (P3).
 
-    Only the total of the window's first page ends the window: a later page that says another
-    total neither ends it early nor extends it. ``nothing`` is the words of the warning for a
-    window that is empty although it spans more than two days: the cursor stays, so that a wrong
-    answer cannot make the next run skip the days between the cursor and yesterday. An empty
-    page under a total is a failure (P9): the run raises ``SourceError`` after the pages before
-    it and the cursor stays.
+    The window ends when the next offset reaches the total of the page just read (final review,
+    finding 2): records inserted while the window is read push unread ones past the first
+    page's total, so that total does not end it. A total below the highest the window reported
+    ends it only when the page's own records end exactly there; a page holding records past its
+    total has a wrong total and the read goes on. When the total fell during the read, a
+    removed record may have shifted an unread one below the offset already passed: the window's
+    last page then carries a warning, no cursor, and a resume at offset 0 without a total, so
+    the next run reads the window again from its start.
+
+    ``nothing`` is the words of the warning for a window that is empty although it spans more
+    than two days: the cursor stays, so that a wrong answer cannot make the next run skip the
+    days between the cursor and yesterday. An empty page under a total is a failure (P9): the
+    run raises ``SourceError`` after the pages before it and the cursor stays.
 
     ``get`` makes one request for ``(begin, end, offset)`` and may raise ``FetchError`` (a
     ``BudgetExhaustedError`` passes through unchanged, P8); ``parse`` raises ``SourceError`` for
@@ -231,6 +238,8 @@ async def date_window_pages(
         whole = {"date": (max(read_to, closed) if read_to else closed).isoformat()}
 
     window = {**partition, "from": begin.isoformat(), "to": end.isoformat()}
+    most = first_total  # the highest total the window reported in this run (or its resume)
+    shrank: str | None = None  # the first fall of the total below ``most``, in words
     while True:
         result = await get(begin, end, offset)
         try:
@@ -269,13 +278,35 @@ async def date_window_pages(
                     f"{parsed.rows} records of the page at offset {offset}"
                 )
             first_total = parsed.total
+        if most is not None and parsed.total < most and shrank is None:
+            shrank = f"total {parsed.total} at offset {offset} is below {most}"
+        most = parsed.total if most is None else max(most, parsed.total)
         next_offset = offset + parsed.rows
-        last = next_offset >= first_total
+        # The window ends where this page says it ends: records inserted while the window is
+        # read push unread ones past the first page's total. A total below the highest seen
+        # ends it only when the page agrees with it (its last record is the total's last); a
+        # page holding records past its own total has a wrong total, and the read goes on.
+        last = next_offset >= parsed.total and (parsed.total >= most or next_offset == parsed.total)
+        if last and shrank is not None:
+            # A record removed during the read may have shifted an unread one below the offset
+            # already passed: the window is read again from its start, and the cursor stays.
+            yield Page(
+                records=parsed.records,
+                rejected=parsed.rejected,
+                warnings=(
+                    f"{label} {begin}..{end}: {shrank}; the window is read again from "
+                    "offset 0 and the cursor stays",
+                ),
+                resume={**window, "offset": 0, "total": None},
+                available=parsed.total,
+                validators=validators,
+            )
+            return
         yield Page(
             records=parsed.records,
             rejected=parsed.rejected,
             cursor=whole if last else None,
-            resume=None if last else {**window, "offset": next_offset, "total": first_total},
+            resume=None if last else {**window, "offset": next_offset, "total": most},
             available=parsed.total,
             validators=validators,
         )

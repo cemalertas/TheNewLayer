@@ -10,7 +10,7 @@ page's record count.
 The window is the cursor's day (inclusive, P6) to today; a first run starts
 ``first_lookback_days`` (config, default 7) before today. Cursor: ``{"date": <ISO date>}``.
 Resume, on every page but the last: ``{"server", "from", "to", "offset", "total"}``. Windows,
-cursor, resume and the end of a window by its first total are
+cursor, resume and the end of a window by its latest total are
 :func:`tnl.connectors.base.date_window_pages`, shared with the NSF and NIH connectors. An answer
 is an empty window only when it says ``"no posts found"`` at offset 0 and the window spans at
 most two days; an empty page under status ``ok`` is a failure (P9). An error text with HTTP 200

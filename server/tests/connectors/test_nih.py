@@ -406,8 +406,9 @@ async def test_a_resume_that_does_not_fit_is_ignored() -> None:
         assert fake.seen[0] == (day(-9), TODAY, 0), resume
 
 
-async def test_the_total_of_the_first_page_decides_where_the_window_ends() -> None:
-    # Projects arrive while the window is read: a later page may say 16. The window ends at 12.
+async def test_the_total_of_the_latest_page_decides_where_the_window_ends() -> None:
+    # Final review finding 2 replaced "the first page's total decides": records that arrive
+    # during the read can push unread ones past it, so the window reads on to 16.
     fake = FakeNih([project(n, YESTERDAY) for n in range(1, 17)], size=5)
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -416,7 +417,7 @@ async def test_the_total_of_the_first_page_decides_where_the_window_ends() -> No
         return httpx.Response(200, content=json.dumps(body).encode())
 
     result = await pages(answer)
-    assert [len(p.records) for p in result] == [5, 5, 5]  # offset 10 holds 5; 15 >= 12 ends it
+    assert [len(p.records) for p in result] == [5, 5, 5, 1]  # offset 15 holds 1; 16 >= 16 ends it
     assert result[-1].resume is None and result[-1].cursor is not None
 
 
