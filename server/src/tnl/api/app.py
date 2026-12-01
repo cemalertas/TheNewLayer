@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from tnl.api import routes_health, routes_items, routes_sources, routes_trace
+from tnl.api import routes_events, routes_health, routes_items, routes_sources, routes_trace
 from tnl.runtime import Runtime
 
 log = logging.getLogger(__name__)
@@ -72,7 +72,7 @@ def create_app(runtime: Runtime | None, *, run_background: bool = True) -> FastA
     app.state.background = run_background and runtime is not None
     # No CORS: the web app is served by this same application.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
-    for module in (routes_health, routes_items, routes_trace, routes_sources):
+    for module in (routes_health, routes_items, routes_trace, routes_sources, routes_events):
         app.include_router(module.router)
 
     @app.get("/{path:path}", include_in_schema=False, response_model=None)
