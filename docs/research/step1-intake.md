@@ -4,15 +4,36 @@ Started 2026-12-01 at 07:04:30 UTC on your PC (`uv run tnl` in the Terminal pane
 
 ## What remains (on your PC)
 
-1. Keep `uv run tnl` running until at least **2026-12-02 07:05 UTC** (10:05 your time).
-2. Include **one stop of at least 2 hours**: stop the server with Ctrl+C (or let the PC sleep) and start it again with `uv run tnl` from `server/`. The plan expects one catch-up run per schedule after the stop.
-3. On three days, fetch arXiv's announcement feeds once each (one request per feed a day) and compare them with the store 24 hours later (commands below). Day 1 was fetched on 1 December.
-4. Then run the measurement script over the run's window and fill in the sections marked *pending* below:
+All commands run from `server/`. Times are UTC; your clock is 3 hours ahead.
+
+1. **Run time.** Keep `uv run tnl` running until at least **2026-12-02 07:05 UTC** (10:05 your time). The stop below counts as part of the 24 hours.
+2. **The stop of at least 2 hours** (once, any time before the end):
+   - Note the time. In the terminal that runs the server press **Ctrl+C** once and wait for `Finished server process`. Do not close the window before that line.
+   - Check: `uv run tnl queue counts` shows `leased=0` on every line.
+   - Leave it stopped for 2 hours or more (the PC may sleep).
+   - Start again: `uv run tnl`. Note the time.
+   - After about 10 minutes check: `uv run tnl queue counts` (nothing `dead`), `uv run tnl db check` (prints nothing once the catch-up runs end), and the Sources screen at `http://127.0.0.1:8600/sources` (each source ran once after the start, with no coverage gap for cursor sources; Hacker News, a snapshot source, shows the stop as a gap, which is expected).
+3. **arXiv feeds, days 2 and 3.** On 2 and 3 December after 05:30 UTC (08:30 your time), once each day, with that day's date in the file names:
 
 ```
-cd server
+uv run tnl fetch --out var/arxiv-check/2026-12-02-cs.xml https://rss.arxiv.org/rss/cs
+uv run tnl fetch --out var/arxiv-check/2026-12-02-eess.xml https://rss.arxiv.org/rss/eess
+```
+
+4. **The comparisons**, each at least 24 hours after its feed was fetched (day 1: after 2 December 05:40 UTC; day 3: after 4 December 05:30 UTC, with the server still reading arXiv until then):
+
+```
+uv run python -I ../docs/research/step1-arxiv-check.py var/tnl.db var/arxiv-check
+```
+
+   It prints, per feed file, the ids announced, stored and absent, and writes the absent ids beside the file. An id still absent after 24 hours is a paper the intake never saw.
+5. **The run's measurements**, after the 24 hours:
+
+```
 uv run python -I ../docs/research/step1-intake-measure.py var/tnl.db 2026-12-01T07:04:30+00:00
 ```
+
+   Its output fills the sections marked *pending* below. Step 1 stays open until these are in.
 
 ## Sources
 
