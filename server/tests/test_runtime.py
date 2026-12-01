@@ -312,3 +312,9 @@ def test_queue_run_closes_the_fetcher_when_it_shuts_down(
     assert cli.main(["queue", "run", "--db", str(tmp_path / "tnl.db")]) == 0
     assert len(built) == 1
     assert built[0].client.is_closed
+
+
+def test_runtime_has_a_governor_that_holds_the_billing_gate(runtime: Runtime) -> None:
+    by_name = {s.backend: s for s in runtime.governor.status()}
+    assert by_name["claude"].cap.enabled is False
+    assert by_name["codex"].cap.daily_calls == 5

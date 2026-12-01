@@ -28,6 +28,7 @@ from tnl.embed import JOB_KIND as EMBED_JOB_KIND
 from tnl.embed import Embedder, FastEmbedEmbedder, rebuild_vec_index
 from tnl.embed import make_handlers as embed_handlers
 from tnl.fetch.client import Fetcher
+from tnl.llm.governor import Governor, caps_from_settings
 from tnl.queue import Job
 from tnl.registry import load_registry, sync_registry
 from tnl.scheduler import Scheduler, ScheduleSpec, sync_schedules
@@ -120,6 +121,7 @@ class Runtime:
     scheduler: Scheduler
     fetcher: Fetcher
     embedder: Embedder
+    governor: Governor
 
     def recover(self) -> None:
         """Clean up after a process that ended without shutting down. Call it only while
@@ -165,6 +167,7 @@ def build_runtime(settings: Settings) -> Runtime:
             scheduler=Scheduler(db),
             fetcher=fetcher,
             embedder=embedder,
+            governor=Governor(db, caps_from_settings(settings)),
         )
         with db.write() as s:
             now = utcnow()
