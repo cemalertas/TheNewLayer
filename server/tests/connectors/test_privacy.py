@@ -22,7 +22,6 @@ from tests.connectors.test_hf_papers import FakeHf, busy_days
 from tests.scrapers.conftest import load_fixture
 from tnl.config import Settings
 from tnl.connectors import CONNECTORS
-from tnl.db import Database
 from tnl.fetch.client import Fetcher, HostPolicy
 
 CONTACT_MARKER = "contact-marker-7d41@example.test"
@@ -69,14 +68,11 @@ async def run_connector(
     handler: Callable[[httpx.Request], httpx.Response],
     settings: Settings,
     hosts: list[str],
-    *,
-    db: Database | None = None,
 ) -> None:
     async def no_sleep(_: float) -> None:
         return None
 
     fetcher = Fetcher(
-        db=db,
         github_token=settings.github_token,  # as the application builds it
         transport=httpx.MockTransport(handler),
         policies={host: HostPolicy(0.0) for host in hosts},
@@ -170,7 +166,7 @@ async def test_scraper_sends_no_contact_address_and_no_key(tmp_path: Path) -> No
 
 
 async def test_github_connectors_send_no_contact_address_and_the_token_only_to_github(
-    tmp_path: Path, db: Database
+    tmp_path: Path,
 ) -> None:
     settings = marked_settings(tmp_path)
     for flavor in (RELEASES, ISSUES):
@@ -187,7 +183,6 @@ async def test_github_connectors_send_no_contact_address_and_the_token_only_to_g
             fake,
             settings,
             ["api.github.com"],
-            db=db,
         )
         assert len(fake.requests) == 3  # two pages of the first repository, one of the second
         assert_private(fake.requests, settings)

@@ -13,9 +13,9 @@ ends it, and then it is written whole, with the other repositories' entries (als
 config no longer lists) as they were. A repository never read starts ``first_lookback_days``
 (config, default 7) before now; when nothing at all is found, its entry becomes the start of
 that window, which is only what was read. Resume, on every page but the run's last:
-``{"repo", "next", "newest", "since", "pages", "validators"}``: the repository, the ``next``
-link to request (``None``: start that repository), the newest time read in it so far, the start
-of its window, the pages read so far and the validators of its first answer. A resume that
+``{"repo", "next", "newest", "since", "pages"}``: the repository, the ``next`` link to request
+(``None``: start that repository), the newest time read in it so far, the start of its window
+and the pages read so far. A resume that
 names a repository the config no longer has, whose link does not point at that repository's
 listing on ``api.github.com``, or whose other fields do not read, is ignored and the run
 starts from the cursor (P3).
@@ -23,21 +23,20 @@ starts from the cursor (P3).
 A repository ends when a page has no ``next`` link, or when the listing has reached entries
 older than the window's start (inclusive: an entry at exactly that time is read). Both listings
 are newest first. Issues are ordered by the time they are compared by, so the first older issue
-ends the repository. Releases are ordered by ``created_at`` (the date of the commit), which is
-not the ``published_at`` they are compared by, so a release page ends the repository only when
-every release on it is older. Only the entries at or after the window's start are yielded. A
-page that is empty or holds only drafts ends nothing, whatever it claims; a ``next`` link that
-leaves the repository's listing, or that repeats, is a failure of the repository, and so are
-more than ``MAX_REPO_PAGES`` pages.
+ends the repository. Releases are ordered by ``created_at`` (the date of the commit), but they
+are compared by ``published_at``, and a release made from an old commit and published today sits
+below newer commits. So a releases repository ends only on a page on which every release has a
+``created_at`` older than the window's start by more than ``release_margin_days`` (config,
+default 30). Only the entries at or after the window's start are yielded. A page that is empty
+or holds no readable time ends nothing, whatever it claims; a ``next`` link that leaves the
+repository's listing, or that repeats, is a failure of the repository, and so are more than
+``MAX_REPO_PAGES`` pages.
 
-Conditional requests (releases only): the first request of a repository asks with the stored
-ETag unless a resume with a ``next`` link names that repository. A 304 ends the repository with
-no records. A 304 says only that the first page is unchanged: a new release always appears
-there, and the edit of a release further down the list is not seen. The ETag and Last-Modified
-of that first answer are written only with the page that ends the repository, carried in the
-resume until then: a run cut after the first page must not leave validators that turn the next
-run's first request into a 304 for pages that were never read. A repository that fails writes
-none.
+No request is conditional. A 304 on the first page of a releases listing would hide a release
+that is published below it, and the fetcher counts a 304 against its hourly budget like any
+other answer, so it would save nothing. The remaining limit: a release whose commit is older
+than its publication by more than the margin, and that sits below a page which is wholly older
+than the window's start by the margin, is not seen.
 
 A repository that fails (404, 410 or any other error answer, an answer that is not a list, a bad
 ``next`` link) is a warning on a page of its own, and the other repositories go on. When every
@@ -72,6 +71,7 @@ from tnl.ingest import Evidence, Obs, Page, RawRecord, Rejected
 API = "https://api.github.com"
 PER_PAGE = 100
 DEFAULT_LOOKBACK_DAYS = 7
+DEFAULT_MARGIN_DAYS = 30
 MAX_REPO_PAGES = 300  # 30,000 entries of one repository in one window: a link that never ends
 MAX_WARNING_CHARS = 300
 MAX_BODY_CHARS = 20_000
@@ -84,9 +84,6 @@ _REL = re.compile(r'rel\s*=\s*"?([^";,]*)"?', re.IGNORECASE)
 _RELEASE_PAGE = re.compile(r"^https://github\.com/([^/]+/[^/]+)/releases/")
 _RELEASE_API = re.compile(r"^https://api\.github\.com/repos/([^/]+/[^/]+)/releases/")
 _ISSUE_PAGE = re.compile(r"^https://github\.com/([^/]+/[^/]+)/(?:issues|pull)/\d+$")
-
-Validators = tuple[str, str | None, str | None]
-
 
 # --- parsing --------------------------------------------------------------------------------
 
@@ -232,7 +229,8 @@ class _Kind:
     time_key: str  # the field a row is compared to the window's start by
     skip: Callable[[Mapping[str, Any]], bool]  # rows that are never records
     convert: Callable[[Mapping[str, Any]], RawRecord]
-    conditional: bool  # the first request of a repository asks "has it changed?"
+    order_key: str  # the field the listing is ordered by
+    margin_days: float | None  # default of config ``release_margin_days``; None: no margin
     any_older_ends: bool  # False: only a page of which every row is older ends the repository
 
     def params(self, since: datetime) -> dict[str, str]:
@@ -248,8 +246,10 @@ class _Kind:
         return out
 
 
-_RELEASES = _Kind("releases", "published_at", _is_draft, release_record, True, False)
-_ISSUES = _Kind("issues", "created_at", _is_pull_request, issue_record, False, True)
+_RELEASES = _Kind(
+    "releases", "published_at", _is_draft, release_record, "created_at", DEFAULT_MARGIN_DAYS, False
+)
+_ISSUES = _Kind("issues", "created_at", _is_pull_request, issue_record, "created_at", None, True)
 
 
 # --- config, links, cursor and resume -------------------------------------------------------
@@ -268,10 +268,10 @@ def repos_of(config: Mapping[str, Any]) -> list[str]:
     return list(raw)
 
 
-def _lookback(config: Mapping[str, Any]) -> timedelta:
-    days = config.get("first_lookback_days", DEFAULT_LOOKBACK_DAYS)
+def _days(config: Mapping[str, Any], key: str, default: float) -> timedelta:
+    days = config.get(key, default)
     if isinstance(days, bool) or not isinstance(days, int | float) or days <= 0:
-        raise SourceError(f"config error: first_lookback_days must be positive, not {days!r}")
+        raise SourceError(f"config error: {key} must be positive, not {days!r}")
     return timedelta(days=days)
 
 
@@ -317,26 +317,11 @@ class _Position:
     newest: datetime | None
     since: datetime | None
     pages: int
-    validators: Validators | None
-
-
-def _validators(value: Any) -> tuple[bool, Validators | None]:
-    """The validators of a resume as (readable, validators); None is readable and means none."""
-    if value is None:
-        return True, None
-    if not isinstance(value, list | tuple) or len(value) != 3:
-        return False, None
-    key, etag, modified = value
-    if not isinstance(key, str) or not key.startswith(f"{API}/"):
-        return False, None
-    if not all(v is None or isinstance(v, str) for v in (etag, modified)):
-        return False, None
-    return True, (key, etag, modified)
 
 
 def _position(resume: Mapping[str, Any] | None, repos: list[str], endpoint: str) -> _Position:
     """Where an unfinished run goes on; a resume that does not fit the config is ignored (P3)."""
-    begin = _Position(0, None, None, None, 0, None)
+    begin = _Position(0, None, None, None, 0)
     if not isinstance(resume, Mapping):
         return begin
     name = resume.get("repo")
@@ -345,21 +330,19 @@ def _position(resume: Mapping[str, Any] | None, repos: list[str], endpoint: str)
     index = repos.index(name)
     link = resume.get("next")
     if link is None:
-        return _Position(index, None, None, None, 0, None)
+        return _Position(index, None, None, None, 0)
     if not isinstance(link, str) or not _valid_link(link, name, endpoint):
         return begin
     newest, since, pages = resume.get("newest"), _when(resume.get("since")), resume.get("pages")
-    readable, validators = _validators(resume.get("validators"))
     if (
-        not readable
-        or since is None
+        since is None
         or (newest is not None and _when(newest) is None)
         or isinstance(pages, bool)
         or not isinstance(pages, int)
         or not 0 <= pages < MAX_REPO_PAGES
     ):
         return begin
-    return _Position(index, link, _when(newest), since, pages, validators)
+    return _Position(index, link, _when(newest), since, pages)
 
 
 def _resume(
@@ -368,7 +351,6 @@ def _resume(
     newest: datetime | None,
     since: datetime | None,
     pages: int,
-    validators: Validators | None,
 ) -> dict[str, Any]:
     return {
         "repo": repo,
@@ -376,7 +358,6 @@ def _resume(
         "newest": None if newest is None else newest.isoformat(),
         "since": None if since is None else since.isoformat(),
         "pages": pages,
-        "validators": None if validators is None else list(validators),
     }
 
 
@@ -393,7 +374,12 @@ async def _pages(
     now: datetime,
 ) -> AsyncIterator[Page]:
     repos = repos_of(config)
-    lookback = _lookback(config)
+    lookback = _days(config, "first_lookback_days", DEFAULT_LOOKBACK_DAYS)
+    margin = (
+        timedelta(0)
+        if kind.margin_days is None
+        else _days(config, "release_margin_days", kind.margin_days)
+    )
     entries = _cursor_entries(cursor)  # the whole cursor: every repository, unchanged
     where = _position(resume, repos, kind.endpoint)
     attempted: list[str] = []
@@ -403,72 +389,58 @@ async def _pages(
         name = repos[index]
         attempted.append(name)
         following = (
-            None
-            if index == len(repos) - 1
-            else _resume(repos[index + 1], None, None, None, 0, None)
+            None if index == len(repos) - 1 else _resume(repos[index + 1], None, None, None, 0)
         )
         resumed = index == where.index and where.link is not None
         known = _when(entries.get(name))
         newest = where.newest if resumed else None
-        held: Validators | None = where.validators if resumed else None
         count = where.pages if resumed else 0
         if resumed and where.since is not None and where.link is not None:
             since, url, params = where.since, where.link, None
         else:
             since = known or (now - lookback).replace(microsecond=0)
             url, params = f"{API}/repos/{name}/{kind.endpoint}", kind.params(since)
-        conditional = kind.conditional and not resumed
-        first = not resumed
         followed: set[str] = set()
 
         while True:
             problem: str | None = None
             link: str | None = None
-            rows: list[Mapping[str, Any]] | None = None
             try:
-                result = await fetcher.get(url, params=params, conditional=conditional)
-                if not result.not_modified:
-                    rows = _rows(result.body)
-                    link = _next_link(result.headers)
-                    if link is not None:
-                        if not _valid_link(link, name, kind.endpoint):
-                            raise SourceError("the next link leaves the repository's listing")
-                        if link in followed:
-                            raise SourceError("the next link repeats one that was followed")
-                        if count + 1 >= MAX_REPO_PAGES:
-                            raise SourceError(f"more than {MAX_REPO_PAGES} pages")
+                result = await fetcher.get(url, params=params)
+                rows = _rows(result.body)
+                link = _next_link(result.headers)
+                if link is not None:
+                    if not _valid_link(link, name, kind.endpoint):
+                        raise SourceError("the next link leaves the repository's listing")
+                    if link in followed:
+                        raise SourceError("the next link repeats one that was followed")
+                    if count + 1 >= MAX_REPO_PAGES:
+                        raise SourceError(f"more than {MAX_REPO_PAGES} pages")
             except BudgetExhaustedError:
                 raise  # P8: never a warning; the run closes as partial and is deferred
             except (FetchError, SourceError) as exc:
                 problem = f"repository {name}: {exc}"[:MAX_WARNING_CHARS]
             if problem is not None:
                 failed.append(name)
-                # The cursor entry and the validators stay as they were; the next repository
-                # goes on.
+                # The cursor entry stays as it was; the next repository goes on.
                 yield Page(warnings=(problem,), resume=following)
                 break
 
-            if first and kind.conditional:
-                etag, modified = result.validators
-                held = (result.cache_key, etag, modified) if etag or modified else None
-            first = False
-            written = (held,) if held is not None else ()
-
-            if rows is None:  # 304: the first page is as it was; the repository is read
-                yield Page(resume=following, validators=written)
-                break
-
             count += 1
-            times: list[datetime] = []
+            times: list[datetime] = []  # when the rows count: published (releases), created
+            ordered: list[datetime] = []  # when the listing puts them: created
             wanted: list[Mapping[str, Any]] = []
             for row in rows:
                 moment = _when(row.get(kind.time_key))
                 if moment is not None:
                     times.append(moment)
+                position = _when(row.get(kind.order_key))
+                if position is not None:
+                    ordered.append(position)
                 if not kind.skip(row) and (moment is None or moment >= since):
                     wanted.append(row)  # a row with no time is converted, and so rejected
-            older = [moment < since for moment in times]
-            reached = bool(times) and (any(older) if kind.any_older_ends else all(older))
+            older = [position < since - margin for position in ordered]
+            reached = bool(ordered) and (any(older) if kind.any_older_ends else all(older))
             fresh = [moment for moment in times if moment >= since]
             if fresh:  # a time in the future must not move the cursor past now
                 newest = max([min(max(fresh), now), *([newest] if newest else [])])
@@ -482,16 +454,15 @@ async def _pages(
                     rejected=rejected,
                     cursor={"repos": dict(entries)},
                     resume=following,
-                    validators=written,
                 )
                 break
             yield Page(
                 records=records,
                 rejected=rejected,
-                resume=_resume(name, link, newest, since, count, held),
+                resume=_resume(name, link, newest, since, count),
             )
             followed.add(link)
-            url, params, conditional = link, None, False
+            url, params = link, None
 
     raise_if_every_partition_failed(attempted, failed)
 

@@ -68,11 +68,13 @@ role = "technology"
 connector = "github_releases"
 interval_hours = 6
 hosts = ["api.github.com", "github.com"]
-note = "anonymous GitHub allows 60 requests an hour for this source and github_issues together; set github_token for 4,000"
+note = "anonymous GitHub allows 60 requests an hour for this source and github_issues together; set github_token for 4,000; no request is conditional (a 304 would hide a release below page one)"
 # The repositories of the firmware, runtime and inference stacks the design watches. Optional:
-# first_lookback_days (default 7). microsoft/onnxruntime answered HTTP 404 on 2026-12-01 (this
+# first_lookback_days (default 7). release_margin_days: a releases listing is ordered by the date
+# of the commit, so a repository ends only on a page older than the window by this many days. microsoft/onnxruntime answered HTTP 404 on 2026-12-01 (this
 # source and github_issues); each run shows it as a warning until it is corrected or removed.
 [source.config]
+release_margin_days = 30
 repos = [
     "espressif/esp-idf",
     "zephyrproject-rtos/zephyr",
