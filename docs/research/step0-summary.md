@@ -2,6 +2,8 @@
 
 Date: 2026-11-30. Branch `v2`. This page lists what step 0 measured, what each measurement decides, and what is still open. The plans for step 1 (spine and intake) and step 2 (Discovery Lab) are written from this page.
 
+Step 1 is done and summarised in [step1-summary.md](step1-summary.md).
+
 ## Outcome by task
 
 | Task | Result | Report |
