@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Do not start.** The owner approved this plan in principle on 2026-12-01 and answered the decisions D1 to D12 (below). Production implementation stays conditional on Step 1 passing its final gate: the 24-hour live run (`docs/research/step1-intake.md`) and the intake corrections (`docs/research/step1-intake-corrections.md`). Task 1 begins only then.
+> **Approved, not started.** The owner approved this plan on 2026-12-01 and closed Step 2 planning. Implementation starts only when Step 1 has passed its final gate: the 24-hour live run (`docs/research/step1-intake.md`) and the intake corrections (`docs/research/step1-intake-corrections.md`, with TD-1 and TD-3 of `docs/research/tech-debt-register.md`). How it is executed is in the section "Execution" at the end.
 
 **Goal:** Measure whether discovery works before anything is built on it: a point-in-time benchmark with baselines, the channels C1, C2, C3, C5 and C6 running on live intake in shadow mode for four weeks with the owner's blind labels, and a written report judged against criteria fixed in this plan.
 
@@ -134,7 +134,8 @@ Rules fixed now:
 - **R9.** Blind repeats: raw agreement below 0.80 (assumption) is printed at the top of the report as a warning on every label-based figure.
 - **R10 (personalisation).** The arm `no_interest` is the primary arm with C2's places given to the other channels and no C2 rank used anywhere in it. Both arms share the same screen verdicts, so this is a ranking-only ablation, not a test of an interest-free system. The population is the relevant items outside the frozen retrieval profile (in neither C2 list's first `c2_top`); that is a proxy for "unfamiliar", and the report says so. If the primary arm's estimated recall of that population is lower than `no_interest`'s, with a day-paired bootstrap 95% interval that excludes 0, the report states that personalisation suppresses items outside the profile and proposes a smaller C2 quota for step 3. The same comparison is printed for precision at 50.
 - **R11 (extracted claims).** No ranking arm, estimate or gate figure of Step 2 reads an extracted claim. Before the freeze the owner checks 30 claims from the pilot days (Task 21). Below 21 correct of 30 (assumption), claims are marked "unverified" wherever they are shown until E5 is done.
-- **If the gate fails** (spec): channels are iterated on the development set only; if no configuration reaches the low-attention target, the report says so with the numbers and proposes a narrower scope.
+- **What opens step 3** (owner, 2026-12-01). Step 3 opens only when G1 and G4 are met, G2 is established and G3 is established. A G3 that ends undetermined, or a G2 that is not established, never opens step 3 by itself, whatever the point readings are: the report states the uncertainty, and the owner decides at the gate review whether to extend the audit, iterate, or go on at a stated risk. No task of this plan, and no session executing it, starts step 3 work on its own.
+- **If the gate fails** (spec). A fail is G1 or G4 not met, or G3 refuted. G2 not established and G3 undetermined are not fails; they wait for the owner's decision under the rule above. On a fail, channels are iterated on the development set only; if no configuration reaches the low-attention target, the report says so with the numbers and proposes a narrower scope.
 
 ### What the two kinds of result may be called
 
@@ -1484,7 +1485,7 @@ def learned_ranker_cv(features: np.ndarray, labels: np.ndarray, weights: np.ndar
 - [ ] **Step 3: Write the report.** One table per criterion G1 to G4 with its verdict; then, each with counts and intervals: benchmark recall overall, low-attention, per discipline, per source type (arXiv only, with the coverage list beside it); every baseline with its paired test; false-positive rate on the controls; lead time with the censored share; per-channel ablation on the benchmark and on shadow data; prospective sensitivity in every reading; precision and recall at 10 and 50 per arm; top-pick recall; audit miss estimates; model seconds a day and the budget of the recommended production configuration; calls to subscription CLIs (zero); the never-seen share from Step 1; known misses and their replay; blind-repeat agreement; every "not run" and why. Known limits as the spec lists them.
   The report has two parts under separate headings, "Retrospective: the benchmark" and "Prospective: live intake", and follows the wording rules of "What the two kinds of result may be called". Each benchmark figure is given twice, for arXiv positives and for the inclusive set with the coverage list counted as misses; a discipline under 5 positives reads "unassessed". The low-attention figures name their proxies and limits, and give the strict subset and the count of positives with missing attention data. G2 carries every effect size of its definition. G3 is the block of its definition, never the estimate alone. Every list from a catch-up day or from the benchmark is called a reconstruction.
 - [ ] **Step 4: Write `step2-decisions.md`:** every departure from this plan, why, and its cost if wrong.
-- [ ] **Step 5: Commit both by path. Gate review with the owner** against G1 to G4. A pass opens step 3. A fail follows "If the gate fails" above; the held-out set stays opened and is not used again for tuning.
+- [ ] **Step 5: Commit both by path. Gate review with the owner** against G1 to G4. Step 3 opens only as the rule "What opens step 3" says; an undetermined or not-established result waits for the owner's decision. A fail follows "If the gate fails" above; the held-out set stays opened and is not used again for tuning.
 
 Acceptance: every metric the spec names under "Metrics" appears in the report or is listed as not measurable with the reason; each of G1 to G4 has a verdict line computed as this plan fixed it.
 
@@ -1497,8 +1498,41 @@ Acceptance: every metric the spec names under "Metrics" appears in the report or
 - Tasks 12 to 16 depend on 1 to 6; Task 13 registers later phases as they arrive (14, 15, 16, 17).
 - Tasks 17 to 20 depend on 16.
 - Task 21 needs the live server restarted once, with the owner. Tasks 22 to 24 are calendar time: 3 pilot days, 28 counted days, then about 3 days.
-- Loss-critical tasks, to be reviewed by a second model on code and tests, not on prose: 12, 13, 16, 17, 18 (blindness), 10 (the seal).
+- Loss-critical tasks, to be reviewed by a second model on code and tests, not on prose: 1 (outages and lab days), 8 (pools and first versions), 10 (the seal), 12, 13, 16, 17, 18 (blindness).
+
+## Execution (approved by the owner on 2026-12-01)
+
+**Start.** A fresh session, once Step 1 has passed its final gate. Its first act is to check that: the *pending* sections of `docs/research/step1-intake.md` are filled, every row of `docs/research/step1-intake-corrections.md` is done, and TD-1 and TD-3 of `docs/research/tech-debt-register.md` are resolved. If any is open it stops and says which.
+
+**Method.** `superpowers:subagent-driven-development`: a fresh subagent implements each task, a second one reviews it, the lead rules on findings. The ledger is `.superpowers/sdd/2026-12-01-step2-discovery-lab/progress.md` (git-ignored), as in step 1. The lead does Tasks 7, 11 and 21 to 24 itself, with the owner where a task says so.
+
+**Planning is closed.** No new broad research and no new planning round. A concrete implementation problem gets one targeted check, and any departure from this plan is written into `docs/research/step2-decisions.md` with its reason and its cost if wrong. The acceptance criteria, the benchmark method, the leakage rules, the uncertainty reporting and the backlog rules are not changed by an executor.
+
+**Models and effort** (the lead may raise a level after a failed review; it never lowers an acceptance test to pass one):
+
+| Tasks | Implementer | Reviewer |
+|---|---|---|
+| Loss-critical: 1 (outages, lab days), 8, 10 (the seal, the tests), 12, 13, 16, 17 | Opus, high | A fresh Opus at high, or Codex (difficulty demanding) when the rule below allows it |
+| Pure functions and channels: 2, 3, 4, 5, 6, 9, 14, 15 | Sonnet, high | Opus, medium |
+| Labelling page, missed cases, dashboard: 18, 19, 20 | Sonnet, high (the web parts at medium) | Opus, medium; the lead checks each page in the browser pane; Task 18 is loss-critical for its blindness and is reviewed by a fresh Opus at high |
+| Data and measurement: 7 (the rules file), 11, 21, 22, 23, 24 | The lead | The owner, at the points each task names |
+
+**Reviews.** One review per task, on code and tests, with the task's Rules as the checklist. A fix is reviewed again only when it touched a loss path, a sampling weight, a statistical function or the held-out seal. One whole-branch review before Task 21's freeze. No review of prose.
+
+**Codex.** Its weekly allowance stood at 78% used on 2026-12-01 (it resets on 2026-12-05). Codex is kept for what needs another provider: the two blind labelling tasks (Tasks 11 and 22) and the whole-branch review. A task review goes to Codex only when more than half of the week's allowance is left; the allowance is read before each Codex task. If Codex is at a limit when a blind labelling task is due, the task waits for the reset; it is not given to the provider that drafted the cases.
+
+**Shared checkout.** The design session owns `spikes/`, `docs/design/` and the look of `web/src/design/`. Task 18 adds one navigation entry in `web/src/design/ui/AppShell.tsx`: look at that file's state first and add the entry without restyling anything. The live server is restarted once, in Task 21, with the owner.
+
+**The GitHub token** (needed by Task 8's star counts and by criterion G2; set by the owner, never by a session):
+
+1. On github.com: Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.
+2. Repository access: "Public Repositories (read-only)". Permissions: add none. Expiration: 90 days or less. (A classic token with no scope ticked gives the same public read access.)
+3. Put it in `server/var/config.toml` as one line, `github_token = "…"`, or in the environment variable `TNL_GITHUB_TOKEN`. `server/var/` is git-ignored. The token goes nowhere else: not into a chat, a commit, a fixture, a log or a tracked file.
+4. When: after the step 1 baseline run has ended, since its configuration must not change. The value is read when `uv run tnl` starts.
+5. Check: `git check-ignore -v server/var/config.toml` names the ignore rule and `git status --short` does not list the file. To withdraw it, revoke the token on GitHub and delete the line.
+
+Not tested when this was written: that a fine-grained token with no added permission returns star timestamps. Task 8's capture step shows it; if it does not, the smallest permission that does is recorded in `step2-decisions.md`.
 
 ## After this plan
 
-Step 3 (capabilities: the deep pass, facet extraction, the capability ledger, re-entrant triggers in production, Radar) is planned from the gate report. If the gate fails, the next plan is the iteration the report proposes, not step 3.
+Step 3 (capabilities: the deep pass, facet extraction, the capability ledger, re-entrant triggers in production, Radar) is planned from the gate report. If the gate fails, or ends not established and the owner decides to iterate, the next plan is the iteration the report proposes, not step 3.
