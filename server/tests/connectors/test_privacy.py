@@ -19,6 +19,8 @@ from tests.connectors.test_biorxiv import FakeBio
 from tests.connectors.test_biorxiv import busy as busy_biorxiv
 from tests.connectors.test_github import ISSUES, RELEASES, FakeGitHub, rows
 from tests.connectors.test_hf_papers import FakeHf, busy_days
+from tests.connectors.test_nih import busy as busy_nih
+from tests.connectors.test_nsf import busy as busy_nsf
 from tests.scrapers.conftest import load_fixture
 from tnl.config import Settings
 from tnl.connectors import CONNECTORS
@@ -143,6 +145,25 @@ async def test_biorxiv_and_medrxiv_send_no_contact_address_and_no_key(tmp_path: 
         assert len(fake.requests) == 3
         assert_private(fake.requests, settings)
         assert {r.url.host for r in fake.requests} == {"api.biorxiv.org"}
+
+
+async def test_nsf_sends_no_contact_address_and_no_key(tmp_path: Path) -> None:
+    settings = marked_settings(tmp_path)
+    fake = busy_nsf(-3, 0)  # 12 awards, 5 a page
+    await run_connector("nsf_awards", {}, fake, settings, ["api.nsf.gov"])
+    assert len(fake.requests) == 3
+    assert_private(fake.requests, settings)
+    assert {r.url.host for r in fake.requests} == {"api.nsf.gov"}
+
+
+async def test_nih_sends_no_contact_address_and_no_key(tmp_path: Path) -> None:
+    settings = marked_settings(tmp_path)
+    fake = busy_nih(-3, 0)  # 12 projects, 5 a page; the request is a POST with a body
+    await run_connector("nih_reporter", {}, fake, settings, ["api.reporter.nih.gov"])
+    assert len(fake.requests) == 3
+    assert all(r.method == "POST" and r.content for r in fake.requests)
+    assert_private(fake.requests, settings)
+    assert {r.url.host for r in fake.requests} == {"api.reporter.nih.gov"}
 
 
 async def test_scraper_sends_no_contact_address_and_no_key(tmp_path: Path) -> None:

@@ -100,6 +100,7 @@ role = "technology"
 connector = "ietf_drafts"
 interval_hours = 12
 hosts = ["datatracker.ietf.org"]
+planned = "not built: on 2026-12-01 the datatracker answered HTTP 400 to order_by=time, with time__gte=2026-11-28 and with time__gte=2026-11-28T00:00:00. time__gte alone is honoured (131 drafts since 2026-11-28, limit and offset work) but the listing then has no order (the first three rows were not in time order), so the oldest-first read by key (P5) cannot be built. Needs a decision"
 
 [[source]]
 key = "nsf_awards"
@@ -108,6 +109,8 @@ role = "technology"
 connector = "nsf_awards"
 interval_hours = 24
 hosts = ["api.nsf.gov", "www.nsf.gov"]
+note = "dateStart and dateEnd are honoured (checked 2026-12-01). Every window counted one award more than it served at offset 1 and up (award 2700344 is served by an 8-day window and not by the 3-day one): offset probably counts from 0, so the first award of a window is skipped. Each run is partial with a warning that names both counts; offset 0 was not tried"
+# Optional: first_lookback_days (default 7). Each run reads from seven days before its cursor.
 
 [[source]]
 key = "nih_reporter"
@@ -116,6 +119,8 @@ role = "technology"
 connector = "nih_reporter"
 interval_hours = 24
 hosts = ["api.reporter.nih.gov", "reporter.nih.gov"]
+note = "date_added window is honoured (checked 2026-12-01: 114 projects for 28 to 30 November; the six read were all added 2026-11-28T17:03:58, read as UTC)"
+# Optional: first_lookback_days (default 7). Each run reads from seven days before its cursor.
 
 [[source]]
 key = "github_issues"
