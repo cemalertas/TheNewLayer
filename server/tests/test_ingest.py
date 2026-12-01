@@ -549,31 +549,8 @@ def test_rejection_reasons_never_hold_a_secret(
         assert "owner@example.org" not in reason
 
 
-def test_a_reflected_secret_reaches_no_stored_row(db: Database) -> None:
-    # Final review finding 10: a keyed upstream echoes its request URL. The key and the contact
-    # address, plain or URL-encoded, must reach no raw row, record field, resume or validator.
-    src = _source(db)
-    secrets = ("SAMKEY123", "owner+tnl@example.org")
-    echoed = "https://api.example.org/q?site=x&key=SAMKEY123&from=owner%2Btnl%40example.org"
-    record = _rec(
-        "e1",
-        url=echoed,
-        body="Asked by owner+tnl@example.org with SAMKEY123.",
-        ids=(("url", echoed),),
-        links=(("cites", "url", echoed + "&x=1"),),
-        evidence=Evidence(quote="see SAMKEY123"),
-        raw={"request": echoed, "nested": [{"next": echoed.replace("&", "%26")}]},
-    )
-    page = Page(
-        records=(record,),
-        rejected=(Rejected("bad row", {"next": echoed, "who": "owner%2Btnl%40example.org"}),),
-        cursor={"date": "2026-11-30"},
-        resume={"next": echoed},
-        validators=((echoed, '"SAMKEY123"', None),),
-    )
-    with db.write() as s:
-        result = store_page(s, src, page, now=NOW, secrets=secrets)
-    assert (result.new, result.rejected) == (1, 1)
+def _dumps(db: Database, source_id: int) -> str:
+    """Every stored text a secret could reach, as one string."""
     with db.read() as s:
         dumps = [
             *(zlib.decompress(r).decode() for r in s.scalars(select(RejectedRecord.raw))),
@@ -583,12 +560,111 @@ def test_a_reflected_secret_reaches_no_stored_row(db: Database) -> None:
             *(f"{link.dst_value}" for link in s.scalars(select(Link))),
             *(f"{c.url} {c.etag}" for c in s.scalars(select(HttpCache))),
             *(f"{e.quote} {e.url}" for e in s.scalars(select(DemandEvidence))),
-            json.dumps(s.get(Source, src.id).resume),  # type: ignore[union-attr]
+            *(json.dumps(o.value) for o in s.scalars(select(Observation))),
+            json.dumps(s.get(Source, source_id).resume),  # type: ignore[union-attr]
         ]
-    shown = "\n".join(dumps)
-    for secret in ("SAMKEY123", "owner+tnl@example.org", "owner%2Btnl%40example.org"):
+    return "\n".join(dumps)
+
+
+SECRETS = ("SAMKEY123", "owner+tnl@example.org")
+SHOWN_SECRETS = ("SAMKEY123", "owner+tnl@example.org", "owner%2Btnl%40example.org")
+ECHOED = "https://api.example.org/q?site=x&key=SAMKEY123&from=owner%2Btnl%40example.org"
+
+
+def test_a_reflected_secret_reaches_no_stored_row(db: Database) -> None:
+    # Final review finding 10: a keyed upstream echoes its request URL. The key and the contact
+    # address, plain or URL-encoded, must reach no raw row, text, version or validator. (The
+    # first wave also rewrote ids and the resume; the targeted round refuses those instead.)
+    src = _source(db)
+    record = _rec(
+        "e1",
+        body="Asked by owner+tnl@example.org with SAMKEY123.",
+        evidence=Evidence(quote="see SAMKEY123"),
+        version="rev SAMKEY123",
+        raw={"request": ECHOED, "nested": [{"next": ECHOED.replace("&", "%26")}]},
+    )
+    page = Page(
+        records=(record,),
+        rejected=(Rejected("bad row", {"next": ECHOED, "who": "owner%2Btnl%40example.org"}),),
+        cursor={"date": "2026-11-30"},
+        resume={"page": 2},
+        validators=((ECHOED, '"SAMKEY123"', None),),
+    )
+    with db.write() as s:
+        result = store_page(s, src, page, now=NOW, secrets=SECRETS)
+    assert (result.new, result.rejected) == (1, 1)
+    shown = _dumps(db, src.id)
+    for secret in SHOWN_SECRETS:
         assert secret not in shown, secret
     assert "site=x" in shown  # the rest of the URL is kept
+
+
+def test_the_version_label_holds_no_secret(db: Database) -> None:
+    # Targeted round, finding 10: RawRecord.version reached the version observation as given.
+    src = _source(db)
+    _store(db, src, _rec("v1", version="v1"))
+    with db.write() as s:
+        changed = _rec("v1", body="A new body.", version="rev SAMKEY123")
+        store_page(s, src, Page(records=(changed,)), now=NOW, secrets=SECRETS)
+    assert "SAMKEY123" not in _dumps(db, src.id)
+
+
+def test_a_record_whose_identifier_holds_a_secret_is_rejected_not_rewritten(
+    db: Database,
+) -> None:
+    src = _source(db)
+    records = (
+        _rec("u1", url=ECHOED),
+        _rec("i1", ids=(("url", ECHOED),)),
+        _rec("l1", links=(("cites", "url", ECHOED),)),
+        _rec("SAMKEY123"),
+        _rec("ok"),
+    )
+    with db.write() as s:
+        result = store_page(s, src, Page(records=records), now=NOW, secrets=SECRETS)
+    assert (result.new, result.rejected) == (1, 4)
+    with db.read() as s:
+        reasons = list(s.scalars(select(RejectedRecord.reason)))
+    assert all("configured secret" in r for r in reasons)
+    shown = _dumps(db, src.id)
+    for secret in SHOWN_SECRETS:
+        assert secret not in shown, secret
+
+
+def test_a_secret_in_the_cursor_or_resume_fails_the_page(db: Database) -> None:
+    src = _source(db)
+    for position in ({"cursor": {"next": ECHOED}}, {"resume": {"next": ECHOED}}):
+        with pytest.raises(ValueError, match="configured secret"), db.write() as s:
+            store_page(s, src, Page(records=(_rec("p1"),), **position), now=NOW, secrets=SECRETS)
+    assert _count(db, Item) == 0
+    with db.read() as s:
+        stored = s.get(Source, src.id)
+        assert stored is not None and stored.cursor is None and stored.resume is None
+
+
+def test_ids_titles_and_positions_are_never_rewritten_on_a_substring(db: Database) -> None:
+    # Targeted round, the new Important: a secret matched inside a longer value, or a
+    # secret query parameter of another site, rewrote ids (two of them collapsed into one),
+    # titles and the resume. Only a whole secret value is hidden, and never in an id.
+    src = _source(db)
+    one = "https://other.org/a?token=SAMKEY1234"
+    two = "https://other.org/a?token=SAMKEY1235"
+    records = (
+        _rec("a1", url=one, title="Rotating SAMKEY1234 keys"),
+        _rec("a2", url=two, title="Rotating SAMKEY1235 keys"),
+    )
+    resume = {"repo": "acme/SAMKEY123x", "next": "https://api.github.com/x?page=2"}
+    with db.write() as s:
+        page = Page(records=records, resume=resume)
+        result = store_page(s, src, page, now=NOW, secrets=(*SECRETS, "short"))
+    assert result.new == 2
+    with db.read() as s:
+        urls = {i.value for i in s.scalars(select(ItemId).where(ItemId.scheme == "url"))}
+        titles = {i.title for i in s.scalars(select(Item))}
+        stored = s.get(Source, src.id)
+        assert stored is not None and stored.resume == resume
+    assert urls == {one, two}
+    assert titles == {"Rotating SAMKEY1234 keys", "Rotating SAMKEY1235 keys"}
 
 
 def test_lone_surrogates_never_fail_the_page(db: Database) -> None:

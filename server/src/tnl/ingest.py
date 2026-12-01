@@ -185,71 +185,91 @@ def _safe(text: str) -> str:
 
 
 _ESCAPE = re.compile(r"%[0-9A-F]{2}")
+# A configured value shorter than this is not looked for: it would match ordinary text.
+MIN_SECRET_CHARS = 8
+
+Secrets = re.Pattern[str] | None
 
 
-def _secret_forms(secrets: Collection[str]) -> list[str]:
-    """Each secret as written and URL-encoded (upper- and lower-case escapes), longest first."""
+def _secret_pattern(secrets: Collection[str]) -> Secrets:
+    """Each secret of at least ``MIN_SECRET_CHARS``, as written and URL-encoded (upper- and
+    lower-case escapes), matched only whole: not inside a longer run of letters and digits."""
     forms: set[str] = set()
     for secret in secrets:
-        if not secret:
+        if not secret or len(secret) < MIN_SECRET_CHARS:
             continue
         for form in (secret, quote(secret, safe=""), quote_plus(secret)):
             forms.add(form)
             forms.add(_ESCAPE.sub(lambda m: m.group().lower(), form))
-    return sorted(forms, key=len, reverse=True)
+    if not forms:
+        return None
+    either = "|".join(re.escape(f) for f in sorted(forms, key=len, reverse=True))
+    return re.compile(rf"(?<![A-Za-z0-9])(?:{either})(?![A-Za-z0-9])")
 
 
-def _hide(text: str, forms: Sequence[str]) -> str:
-    for form in forms:
-        text = text.replace(form, "***")
-    return text
+def _hide(text: str, secrets: Secrets) -> str:
+    return text if secrets is None else secrets.sub("***", text)
 
 
 def _mask(text: str, secrets: Collection[str] = ()) -> str:
     """``text`` without secret query values and without any of ``secrets`` (keys, address),
     written plainly or URL-encoded."""
-    return _hide(redact(text), _secret_forms(secrets))
+    return _hide(redact(text), _secret_pattern(secrets))
 
 
-def _scrub_value(value: Any, forms: Sequence[str], *, query: bool) -> Any:
-    """``value`` with every secret form hidden in each string it holds, at any depth.
+def _scrub_value(value: Any, secrets: Secrets, *, query: bool) -> Any:
+    """``value`` with every whole secret hidden in each string it holds, at any depth.
 
-    ``query``: also hide the values of secret query parameters (:func:`redact`); used for URLs,
-    positions, validators and raw rows, not for a record's own text.
+    ``query``: also hide the values of secret query parameters (:func:`redact`); used for raw
+    rows and validator URLs only, never for an id or a position.
     """
     if isinstance(value, str):
-        return _hide(redact(value) if query else value, forms)
+        return _hide(redact(value) if query else value, secrets)
     if isinstance(value, Mapping):
         return {
-            _scrub_value(k, forms, query=query): _scrub_value(v, forms, query=query)
+            _scrub_value(k, secrets, query=query): _scrub_value(v, secrets, query=query)
             for k, v in value.items()
         }
     if isinstance(value, list):
-        return [_scrub_value(v, forms, query=query) for v in value]
+        return [_scrub_value(v, secrets, query=query) for v in value]
     if isinstance(value, tuple):
-        return tuple(_scrub_value(v, forms, query=query) for v in value)
+        return tuple(_scrub_value(v, secrets, query=query) for v in value)
     return value
 
 
-def _scrub_record(record: RawRecord, forms: Sequence[str]) -> RawRecord:
-    def text(value: Any) -> Any:
-        return _scrub_value(value, forms, query=False)
+def _holds(value: Any, secrets: Secrets) -> bool:
+    """Whether a whole secret occurs in any string ``value`` holds, at any depth."""
+    if secrets is None:
+        return False
+    if isinstance(value, str):
+        return secrets.search(value) is not None
+    if isinstance(value, Mapping):
+        return any(_holds(k, secrets) or _holds(v, secrets) for k, v in value.items())
+    if isinstance(value, list | tuple):
+        return any(_holds(v, secrets) for v in value)
+    return False
 
-    def url(value: Any) -> Any:
-        return _scrub_value(value, forms, query=True)
+
+def _scrub_record(record: RawRecord, secrets: Secrets) -> RawRecord | Rejected:
+    """The record with whole secrets hidden in its text; a ``Rejected`` when an identifier
+    (external id, URL, ids, link targets) holds one: an id is never rewritten, for two ids
+    could then become one."""
+    if _holds((record.external_id, record.url, record.ids, record.links), secrets):
+        raw = _scrub_value(_raw_of(record), secrets, query=True)
+        return Rejected("an identifier of the record holds a configured secret", raw)
+
+    def text(value: Any) -> Any:
+        return _scrub_value(value, secrets, query=False)
 
     return dataclasses.replace(
         record,
-        external_id=text(record.external_id),
-        url=url(record.url),
         title=text(record.title),
         body=text(record.body),
         authors=text(record.authors),
-        ids=url(record.ids),
-        links=url(record.links),
         observations=tuple(
             dataclasses.replace(o, value=text(o.value)) for o in record.observations
         ),
+        version=text(record.version),
         evidence=None
         if record.evidence is None
         else dataclasses.replace(
@@ -257,38 +277,47 @@ def _scrub_record(record: RawRecord, forms: Sequence[str]) -> RawRecord:
             quote=text(record.evidence.quote),
             author_key=text(record.evidence.author_key),
         ),
-        raw=None if record.raw is None else url(record.raw),
+        raw=None if record.raw is None else _scrub_value(record.raw, secrets, query=True),
     )
 
 
 def _scrub_page(page: Page, secrets: Collection[str]) -> Page:
-    """The page as it may be stored (final review, finding 10): the configured keys and the
-    contact address, plain or URL-encoded, are hidden in every record field, raw row, rejected
-    row, cursor, resume and validator; secret query values are hidden in URLs, positions,
-    validators and raw rows. A record that cannot be scrubbed becomes a rejected row."""
-    forms = _secret_forms(secrets)
+    """The page as it may be stored (final review and targeted round, finding 10).
+
+    Whole configured secrets (keys and the contact address, plain or URL-encoded, at least
+    ``MIN_SECRET_CHARS`` long) are hidden in each record's text, version, observations,
+    evidence and raw row, in rejected rows and in validators; secret query values are hidden
+    in raw rows and validator URLs. Ids and positions are never rewritten: a record whose
+    identifier holds a secret becomes a rejected row, and a cursor or resume that holds one
+    fails the page (``ValueError``), so that it is neither stored nor broken.
+    """
+    pattern = _secret_pattern(secrets)
+    if _holds(page.cursor, pattern) or _holds(page.resume, pattern):
+        raise ValueError("the page's cursor or resume holds a configured secret")
     records: list[RawRecord] = []
     rejected: list[Rejected] = []
     for record in page.records:
         try:
-            records.append(_scrub_record(record, forms))
+            scrubbed = _scrub_record(record, pattern)
         except Exception as exc:
             reason = f"unreadable record: {type(exc).__name__}: {exc}"
-            rejected.append(Rejected(reason, _scrub_value(_raw_of(record), forms, query=True)))
+            scrubbed = Rejected(reason, _scrub_value(_raw_of(record), pattern, query=True))
+        if isinstance(scrubbed, Rejected):
+            rejected.append(scrubbed)
+        else:
+            records.append(scrubbed)
     rejected.extend(
-        Rejected(row.reason, _scrub_value(row.raw, forms, query=True)) for row in page.rejected
+        Rejected(row.reason, _scrub_value(row.raw, pattern, query=True)) for row in page.rejected
     )
     return dataclasses.replace(
         page,
         records=tuple(records),
         rejected=tuple(rejected),
-        cursor=_scrub_value(page.cursor, forms, query=True),
-        resume=_scrub_value(page.resume, forms, query=True),
         validators=tuple(
             (
-                _scrub_value(link, forms, query=True),
-                _scrub_value(etag, forms, query=False),
-                _scrub_value(modified, forms, query=False),
+                _scrub_value(link, pattern, query=True),
+                _scrub_value(etag, pattern, query=False),
+                _scrub_value(modified, pattern, query=False),
             )
             for link, etag, modified in page.validators
         ),
