@@ -364,11 +364,24 @@ async def test_a_window_of_one_day_still_sends_two_dates() -> None:
     assert TWO_FULL_DATES.search(fake.requests[0].url.path)
 
 
-async def test_the_window_runs_from_the_cursors_day_to_today() -> None:
-    fake = busy(-9, 0)
+async def test_the_window_begins_seven_days_before_the_cursors_day_and_ends_today() -> None:
+    fake = busy(-12, 0)
+    begin = (day(-3) - timedelta(days=7)).isoformat()  # the overlap, as NSF and NIH have it
     await pages_of(fake, cursor={"date": day(-3).isoformat()})
-    assert fake.seen[0] == (day(-3).isoformat(), TODAY.isoformat(), 0)  # the cursor day: inclusive
-    assert {(a, b) for a, b, _ in fake.seen} == {(day(-3).isoformat(), TODAY.isoformat())}
+    assert fake.seen[0] == (begin, TODAY.isoformat(), 0)
+    assert {(a, b) for a, b, _ in fake.seen} == {(begin, TODAY.isoformat())}
+
+
+async def test_a_record_dated_before_the_cursor_is_read_by_the_next_run() -> None:
+    # A record the last run did not read (dated 3 days before the cursor it left) is inside the
+    # next window: the overlap re-reads it, and storing is idempotent.
+    missed = paper(1, day(-4))
+    fake = FakeBio([missed, paper(2, day(-1))])
+    cursor = {"date": day(-1).isoformat()}
+    first = await pages_of(FakeBio([paper(2, day(-1))]), cursor=cursor)
+    assert first[-1].cursor == {"date": YESTERDAY.isoformat()}
+    pages = await pages_of(fake, cursor=cursor)
+    assert missed["doi"] in {r.external_id for p in pages for r in p.records}
 
 
 async def test_first_run_looks_back_seven_days() -> None:
@@ -437,14 +450,16 @@ async def test_the_cursor_never_passes_yesterday_even_with_papers_dated_today() 
 async def test_a_cursor_in_the_future_does_not_move_forward() -> None:
     fake = busy(-9, 0)
     pages = await pages_of(fake, cursor={"date": day(5).isoformat()})
-    assert fake.seen[0][:2] == (YESTERDAY.isoformat(), TODAY.isoformat())  # not past yesterday
+    # not past yesterday, less the overlap of 7 days
+    assert fake.seen[0][:2] == ((YESTERDAY - timedelta(days=7)).isoformat(), TODAY.isoformat())
     assert pages[-1].cursor == {"date": YESTERDAY.isoformat()}
 
 
 async def test_every_page_but_the_last_carries_resume_with_the_window_and_the_offset() -> None:
     fake = FakeBio([paper(n, YESTERDAY) for n in range(1, 13)], size=5)
     pages = await pages_of(fake, cursor={"date": day(-1).isoformat()})
-    window = {"server": "biorxiv", "from": YESTERDAY.isoformat(), "to": TODAY.isoformat()}
+    begin = (YESTERDAY - timedelta(days=7)).isoformat()  # the cursor's day, less the overlap
+    window = {"server": "biorxiv", "from": begin, "to": TODAY.isoformat()}
     assert [p.resume is None for p in pages] == [False, False, True]
     assert pages[0].resume == {**window, "offset": 5, "total": 12}
     assert pages[1].resume == {**window, "offset": 10, "total": 12}
@@ -510,7 +525,7 @@ async def test_a_resume_that_does_not_fit_is_ignored() -> None:
     for resume in bad:
         fake = FakeBio([paper(n, YESTERDAY) for n in range(1, 13)], size=5)
         await pages_of(fake, cursor=cursor, resume=resume)
-        assert fake.seen[0] == (day(-2).isoformat(), TODAY.isoformat(), 0), resume
+        assert fake.seen[0] == (day(-9).isoformat(), TODAY.isoformat(), 0), resume
 
 
 async def test_a_resume_at_offset_zero_without_a_total_is_accepted() -> None:
@@ -580,7 +595,8 @@ async def test_a_total_that_shrinks_reads_the_window_again_from_its_start() -> N
     cursor = {"date": day(-3).isoformat()}
     pages = await pages_of(answer, cursor=cursor)
     assert all(p.cursor is None for p in pages)
-    window = {"server": "biorxiv", "from": day(-3).isoformat(), "to": TODAY.isoformat()}
+    begin = (day(-3) - timedelta(days=7)).isoformat()  # the cursor's day, less the overlap
+    window = {"server": "biorxiv", "from": begin, "to": TODAY.isoformat()}
     assert pages[-1].resume == {**window, "offset": 0, "total": None, "restarts": 1}
     assert any("total" in w for p in pages for w in p.warnings)
     again = await pages_of(fake, cursor=cursor, resume=pages[-1].resume)
@@ -697,7 +713,8 @@ async def test_biorxiv_empty_day_is_ok_with_zero_records() -> None:
     def answer(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=fixture("biorxiv_empty_day.json"))
 
-    pages = await pages_of(answer, cursor={"date": YESTERDAY.isoformat()})
+    # a window of two days: yesterday and today (a first run with one day of look-back)
+    pages = await pages_of(answer, config={"first_lookback_days": 1})
     (page,) = pages
     assert page.records == () or list(page.records) == []
     assert page.warnings == () and page.resume is None
@@ -713,8 +730,8 @@ async def test_no_posts_found_for_a_window_longer_than_two_days_is_a_warning_wit
 
     for cursor, days in (
         (None, 8),  # a first run: seven days back and today
-        ({"date": day(-2).isoformat()}, 3),
-        ({"date": day(-30).isoformat()}, 31),
+        ({"date": day(-2).isoformat()}, 10),  # the cursor's day less 7, and today
+        ({"date": day(-30).isoformat()}, 38),
     ):
         pages = await pages_of(answer, cursor=cursor)
         (page,) = pages
@@ -862,8 +879,8 @@ async def test_a_run_stores_every_paper_and_the_next_run_stores_nothing_again(
     fake.requests.clear()
     again = await intake.run_source(source_db, fetcher, settings, "biorxiv", clock=lambda: NOW)
     assert again.outcome == "ok"
-    # From yesterday: the 6 papers of yesterday and today are read again and are not new.
-    assert fake.seen[0][:2] == (YESTERDAY.isoformat(), TODAY.isoformat())
+    # From yesterday less the 7 days of overlap: the 12 papers are read again and are not new.
+    assert fake.seen[0][:2] == ((YESTERDAY - timedelta(days=7)).isoformat(), TODAY.isoformat())
     assert (again.items_new, len(stored(source_db, Item))) == (0, 12)
     await fetcher.aclose()
 
@@ -872,8 +889,10 @@ async def test_an_empty_window_of_two_days_is_an_ok_run_with_nothing_new(
     source_db: Database, tmp_path: Path
 ) -> None:
     with source_db.write() as s:
-        next(r for r in s.scalars(select(Source)) if r.key == "biorxiv").cursor = {
-            "date": YESTERDAY.isoformat()  # the next window is yesterday and today
+        # no cursor and one day of look-back: the window is yesterday and today
+        next(r for r in s.scalars(select(Source)) if r.key == "biorxiv").config = {
+            "server": "biorxiv",
+            "first_lookback_days": 1,
         }
     fetcher = make_fetcher(lambda r: httpx.Response(200, content=fixture("biorxiv_empty_day.json")))
     settings = Settings(data_dir=tmp_path, db_path=tmp_path / "tnl.db")

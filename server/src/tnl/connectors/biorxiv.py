@@ -7,8 +7,9 @@ with HTTP 200 and an error text, and (on 2026-12-01) with data that has no total
 A page holds up to 30 records; the offset of the next request is the offset of this one plus the
 page's record count.
 
-The window is the cursor's day (inclusive, P6) to today; a first run starts
-``first_lookback_days`` (config, default 7) before today. Cursor: ``{"date": <ISO date>}``.
+The window is the cursor's day minus ``OVERLAP`` (7 days, as NSF and NIH; inclusive, P6) to
+today; a first run starts ``first_lookback_days`` (config, default 7) before today. Cursor:
+``{"date": <ISO date>}``.
 Resume, on every page but the last: ``{"server", "from", "to", "offset", "total"}``. Windows,
 cursor, resume and the end of a window by its latest total are
 :func:`tnl.connectors.base.date_window_pages`, shared with the NSF and NIH connectors. An answer
@@ -42,6 +43,7 @@ API_URL = "https://api.biorxiv.org/details"
 SERVERS = ("biorxiv", "medrxiv")
 MAX_WARNING_CHARS = 300
 NO_POSTS = "no posts found"
+OVERLAP = timedelta(days=7)
 
 _ROW_DAY = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$")  # the rows write "2026-8-17"
 
@@ -187,7 +189,7 @@ class BiorxivConnector:
             resume=resume,
             now=now,
             lookback=lookback_of(config),
-            overlap=timedelta(0),
+            overlap=OVERLAP,
             get=get,
             parse=parse_page,
             nothing=NO_POSTS,
