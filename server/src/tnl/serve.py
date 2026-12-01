@@ -10,13 +10,18 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import logging
+import signal
 import sys
+import threading
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
 import uvicorn
+from uvicorn.server import HANDLED_SIGNALS
 
 from tnl import cli
 from tnl.api.app import create_app
@@ -27,6 +32,29 @@ from tnl.worker import EXIT_LOCKED
 
 # Seconds uvicorn waits for open connections (a stream, say) before it ends them.
 CONNECTION_GRACE_S = 5
+
+
+class _Server(uvicorn.Server):
+    """Uvicorn's server, except that a stop by signal does not re-raise the signal.
+
+    ``uvicorn.Server.capture_signals`` raises the captured signal again once it has shut down,
+    so that ``uvicorn.run`` ends like any process stopped by that signal. Here the signal would
+    reach the default handler of the process instead: Ctrl+C would cancel the main task and end
+    in ``KeyboardInterrupt`` (skipping ``runtime.aclose``), and Ctrl+Break would end the process
+    on the spot. The server stops by returning from ``serve`` instead, and ``tnl serve`` exits 0.
+    """
+
+    @contextlib.contextmanager
+    def capture_signals(self) -> Iterator[None]:
+        if threading.current_thread() is not threading.main_thread():
+            yield
+            return
+        original = {sig: signal.signal(sig, self.handle_exit) for sig in HANDLED_SIGNALS}
+        try:
+            yield
+        finally:
+            for sig, handler in original.items():
+                signal.signal(sig, handler)
 
 
 def _configure(parser: argparse.ArgumentParser) -> None:
@@ -60,6 +88,8 @@ def _handle(namespace: argparse.Namespace) -> int:
         return 1
     except SystemExit as exc:  # uvicorn exits when it cannot bind the port
         return exc.code if isinstance(exc.code, int) else 1
+    except KeyboardInterrupt:  # Ctrl+C before the server took over the signals: a normal stop
+        return 0
     return 0
 
 
@@ -74,7 +104,7 @@ async def _serve(runtime: Runtime, *, run_background: bool) -> None:
         log_level="info",
     )
     try:
-        await uvicorn.Server(config).serve()
+        await _Server(config).serve()
     finally:
         await runtime.aclose()
 

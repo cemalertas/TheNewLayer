@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import signal
 import time
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from sqlalchemy import select, update
 
 from tests.api.conftest import Seed
 from tnl import cli, queue
+from tnl import serve as serve_module
 from tnl.api import app as app_module
 from tnl.api.app import NO_BUILD_PAGE, create_app
 from tnl.clock import utcnow
@@ -120,3 +122,67 @@ def test_tnl_serve_refuses_a_second_instance(
     with instance_lock(tmp_path / "tnl.db"):
         assert cli.main(["serve", "--no-worker"]) == EXIT_LOCKED
     assert "another instance" in capsys.readouterr().err
+
+
+def _spy_on_stop(runtime: Runtime, monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
+    calls = {"dispose": 0, "aclose": 0}
+    dispose, aclose = runtime.db.dispose, runtime.aclose
+
+    def counting_dispose() -> None:
+        calls["dispose"] += 1
+        dispose()
+
+    async def counting_aclose() -> None:
+        calls["aclose"] += 1
+        await aclose()
+
+    monkeypatch.setattr(runtime.db, "dispose", counting_dispose)
+    monkeypatch.setattr(runtime, "aclose", counting_aclose)
+    monkeypatch.setattr(serve_module, "build_runtime", lambda settings: runtime)
+    return calls
+
+
+def test_ctrl_c_ends_tnl_serve_with_0_and_disposes_the_database(
+    runtime: Runtime, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TNL_DATA_DIR", str(tmp_path / "other"))
+    monkeypatch.delenv("TNL_DB_PATH", raising=False)
+    calls = _spy_on_stop(runtime, monkeypatch)
+
+    async def interrupted(rt: Runtime, *, run_background: bool) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(serve_module, "_serve", interrupted)
+    assert cli.main(["serve", "--no-worker"]) == 0
+    assert calls["dispose"] == 1
+
+
+def test_serve_closes_the_runtime_even_when_the_server_is_interrupted(
+    runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    calls = _spy_on_stop(runtime, monkeypatch)
+
+    async def interrupted(self: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(serve_module._Server, "serve", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        asyncio.run(serve_module._serve(runtime, run_background=False))
+    assert calls["aclose"] == 1
+
+
+@pytest.mark.parametrize("name", ["SIGINT", "SIGTERM"])
+def test_a_stop_by_signal_returns_from_the_server_and_does_not_raise_it_again(
+    runtime: Runtime, name: str
+) -> None:
+    import uvicorn
+
+    sig = getattr(signal, name)
+    before = signal.getsignal(sig)
+    server = serve_module._Server(uvicorn.Config(create_app(runtime, run_background=False)))
+    with server.capture_signals():
+        server.handle_exit(sig, None)  # what uvicorn's handler does when the signal arrives
+    assert server.should_exit
+    assert signal.getsignal(sig) is before
