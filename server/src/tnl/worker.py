@@ -186,7 +186,9 @@ class Worker:
         now = self.clock()
         with self.db.write() as s:
             for job_id in orphans:
-                if queue.release(s, job_id, owner=self.owner, now=now):
+                # An interrupt with backoff: a write that keeps failing cannot rerun the
+                # handler without end, nor keep the job ahead of later work.
+                if queue.give_back(s, job_id, owner=self.owner, now=now):
                     log.info("job %s given back: its outcome could not be recorded", job_id)
             if free <= 0:
                 return []

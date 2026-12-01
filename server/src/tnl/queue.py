@@ -7,7 +7,8 @@ A job has three counters, and they are never mixed:
 
 - ``attempts`` counts handler failures. Only ``fail`` raises it.
 - ``interrupts`` counts leases that ended with their process: ``release_stale`` requeuing
-  a job, or ``claim`` taking a job whose lease lapsed. An interrupt never spends an attempt.
+  a job, ``claim`` taking a job whose lease lapsed, or ``give_back`` returning a job whose
+  outcome could not be recorded. An interrupt never spends an attempt.
 - ``deferrals`` counts ``defer`` calls.
 
 Each one is bounded, and every transition to ``dead`` emits ``job.dead`` naming the reason.
@@ -265,6 +266,27 @@ def release(s: Session, job_id: int, *, owner: str, now: datetime) -> bool:
     if s.execute(select(WorkJob.id).where(_held(job_id, owner))).first() is None:
         return False
     _requeue(s, job_id)
+    return True
+
+
+def give_back(s: Session, job_id: int, *, owner: str, now: datetime) -> bool:
+    """Give back the caller's job whose outcome could not be recorded: an interrupt.
+
+    The job waits ``backoff_s(interrupts)`` before it can be claimed again, and the
+    ``MAX_INTERRUPTS``-th interrupt sends it to ``dead``, so a handler whose outcome can never
+    be written does not rerun without end (final review, finding 15). False when not theirs.
+    """
+    row = s.execute(select(WorkJob.kind, WorkJob.interrupts).where(_held(job_id, owner))).first()
+    if row is None:
+        return False
+    interrupts = row.interrupts + 1
+    if interrupts >= MAX_INTERRUPTS:
+        error = f"interrupted {MAX_INTERRUPTS} times"
+        _bury(s, job_id, row.kind, now=now, reason="interrupts", error=error, interrupts=interrupts)
+        return True
+    _requeue(
+        s, job_id, interrupts=interrupts, run_after=now + timedelta(seconds=backoff_s(interrupts))
+    )
     return True
 
 

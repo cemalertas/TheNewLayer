@@ -370,11 +370,48 @@ async def test_failed_outcome_write_is_given_back_and_run_again(
         runs.append(job.id)
 
     monkeypatch.setattr(queue, "complete", flaky_complete)
-    assert await _worker(db, {"ok": handler}).run_until_idle() == 1
-    assert runs == [job_id, job_id]  # given back with nothing counted, then run again
+    clock = FakeClock()
+    # Final review finding 15: the give-back is an interrupt with backoff, so the job runs
+    # again once its backoff (60 s) is over, not at once.
+    assert await _worker(db, {"ok": handler}, clock=clock).run_until_idle() == 0
+    assert runs == [job_id]
+    clock.now += timedelta(seconds=60)
+    assert await _worker(db, {"ok": handler}, clock=clock).run_until_idle() == 1
+    assert runs == [job_id, job_id]  # given back with one interrupt, then run again
     row = _row(db, job_id)
     assert row.state == "done"
-    assert _counters(row) == (0, 0, 0)
+    assert _counters(row) == (0, 1, 0)
+
+
+async def test_an_outcome_that_cannot_be_recorded_charges_an_interrupt_and_backs_off(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Final review finding 15: a persistent outcome-write failure gave the job back with
+    # nothing counted and reclaimed it at once: the handler reran without end.
+    job_id = _enqueue(db, "ok")
+    runs: list[int] = []
+
+    def broken_complete(*args: Any, **kwargs: Any) -> bool:
+        raise RuntimeError("database is locked")
+
+    async def handler(job: queue.Job, control: JobControl) -> None:
+        runs.append(job.id)
+
+    monkeypatch.setattr(queue, "complete", broken_complete)
+    clock = FakeClock()
+    worker = _worker(db, {"ok": handler}, clock=clock)
+    await asyncio.wait_for(worker.run_until_idle(), timeout=5)
+    assert runs == [job_id]  # given back, not run again at once
+    row = _row(db, job_id)
+    assert (row.state, row.lease_owner) == ("queued", None)
+    assert _counters(row) == (0, 1, 0)
+    assert row.run_after.replace(tzinfo=NOW.tzinfo) == NOW + timedelta(seconds=60)
+    # Each give-back is an interrupt: the job is dead after MAX_INTERRUPTS of them.
+    for _ in range(queue.MAX_INTERRUPTS - 1):
+        clock.now += timedelta(hours=2)
+        await asyncio.wait_for(_worker(db, {"ok": handler}, clock=clock).run_until_idle(), 5)
+    assert len(runs) == queue.MAX_INTERRUPTS
+    assert _row(db, job_id).state == "dead"
 
 
 async def test_stop_during_a_claim_starts_no_handler(
