@@ -14,6 +14,7 @@ import contextlib
 import json
 import logging
 import signal
+import socket
 import sys
 import threading
 from collections.abc import Iterator
@@ -43,6 +44,14 @@ class _Server(uvicorn.Server):
     in ``KeyboardInterrupt`` (skipping ``runtime.aclose``), and Ctrl+Break would end the process
     on the spot. The server stops by returning from ``serve`` instead, and ``tnl serve`` exits 0.
     """
+
+    async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
+        """End the open event streams first: uvicorn waits for connections before the lifespan."""
+        if self.app_stop is not None:
+            self.app_stop.set()
+        await super().shutdown(sockets)
+
+    app_stop: asyncio.Event | None = None
 
     @contextlib.contextmanager
     def capture_signals(self) -> Iterator[None]:
@@ -104,7 +113,9 @@ async def _serve(runtime: Runtime, *, run_background: bool) -> None:
         log_level="info",
     )
     try:
-        await _Server(config).serve()
+        server = _Server(config)
+        server.app_stop = app.state.stop
+        await server.serve()
     finally:
         await runtime.aclose()
 

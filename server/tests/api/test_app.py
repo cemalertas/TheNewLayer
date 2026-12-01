@@ -186,3 +186,18 @@ def test_a_stop_by_signal_returns_from_the_server_and_does_not_raise_it_again(
         server.handle_exit(sig, None)  # what uvicorn's handler does when the signal arrives
     assert server.should_exit
     assert signal.getsignal(sig) is before
+
+
+async def test_serve_shutdown_sets_the_app_stop_before_waiting_for_connections() -> None:
+    import asyncio
+
+    import uvicorn
+
+    from tnl.serve import _Server
+
+    server = _Server(uvicorn.Config(create_app(None), log_level="warning"))
+    server.app_stop = asyncio.Event()
+    server.servers = []
+    server.lifespan = type("L", (), {"shutdown": staticmethod(lambda: asyncio.sleep(0))})()  # type: ignore[assignment]
+    await server.shutdown()
+    assert server.app_stop.is_set()

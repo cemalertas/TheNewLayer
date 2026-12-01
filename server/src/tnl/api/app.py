@@ -52,7 +52,7 @@ def create_app(runtime: Runtime | None, *, run_background: bool = True) -> FastA
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        stop = asyncio.Event()
+        stop = app.state.stop
         tasks: list[asyncio.Task[None]] = []
         if run_background and runtime is not None:
             tasks = [
@@ -69,6 +69,9 @@ def create_app(runtime: Runtime | None, *, run_background: bool = True) -> FastA
 
     app = FastAPI(title="TheNewLayer", version=version("tnl"), lifespan=lifespan)
     app.state.runtime = runtime
+    # Set when the server starts to stop: the worker, the scheduler and the open event
+    # streams end. `tnl serve` sets it before uvicorn waits for connections to close.
+    app.state.stop = asyncio.Event()
     app.state.background = run_background and runtime is not None
     # No CORS: the web app is served by this same application.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)

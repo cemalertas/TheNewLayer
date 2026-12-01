@@ -130,3 +130,44 @@ def test_events_route_streams_with_since_and_last_event_id(
         assert "id: 2" in _first_event(r)
     with client.stream("GET", "/api/events?since=0", headers={"Last-Event-ID": "2"}) as r:
         assert "id: 3" in _first_event(r)  # the header wins over `since`
+
+
+async def test_reset_cases(db: Database) -> None:
+    from tnl.api.routes_events import _plan
+
+    _emit(db, 5)
+    assert _plan(db, 3) == (3, False)
+    with db.write() as s:
+        events.prune(s, now=utcnow(), keep_rows=2)  # keeps 4 and 5
+    assert _plan(db, 3) == (3, False)  # oldest - 1: nothing missed
+    assert _plan(db, 2) == (5, True)  # below oldest - 1
+    assert _plan(db, 9) == (5, True)  # above the high-water mark: database replaced
+    with db.write() as s:
+        events.prune(s, now=utcnow(), keep_rows=0)  # everything gone
+    assert _plan(db, 5) == (5, False)  # equal to the high-water mark
+    assert _plan(db, 2) == (0, True)  # events 3 to 5 were pruned
+    assert _plan(db, 8) == (0, True)
+    assert _plan(db, None) == (0, False)
+
+
+async def test_more_than_a_page_is_drained_without_sleeping(db: Database) -> None:
+    _emit(db, 1200)
+    got = await asyncio.wait_for(_take(event_stream(db, 0, poll_s=3600), 1200), timeout=10)
+    assert [e.id for e in got] == [str(i) for i in range(1, 1201)]
+
+
+async def test_cancelling_the_stream_ends_it(db: Database) -> None:
+    task = asyncio.create_task(_take(event_stream(db, None, poll_s=0.01), 1))
+    await asyncio.sleep(0.05)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+def test_app_stop_ends_an_open_event_stream(client: TestClient, runtime: Runtime) -> None:
+    with runtime.db.read() as s:
+        newest = events.bounds(s)[1]
+    with client.stream("GET", f"/api/events?since={newest}") as r:
+        stop: asyncio.Event = client.app.state.stop  # type: ignore[attr-defined]
+        client.portal.call(stop.set)  # type: ignore[union-attr]
+        assert [line for line in r.iter_lines() if line] == []  # it ends; no client needed
