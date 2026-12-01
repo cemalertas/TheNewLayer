@@ -73,3 +73,37 @@ Three directions that differ in layout, not in colour, each as two images (Inbox
 ## Round two (2026-12-01)
 
 The owner asked for the design work to continue on the stated requirements. Round two takes one direction, C (Workbench) with a one-line filter bar in place of the facet column, and shows it for all three screens: four images (`R2-1` Inbox dark, `R2-2` Trace dark, `R2-3` Sources dark, `R2-4` Inbox light), checked against the same six points, and a static page drawn from a candidate token file. The light theme has one image, to settle the light palette; all three screens are in both themes on the static page. The choice, the results and the open questions are in `spikes/working-screens/README.md`.
+
+## The owner's redirect (2026-12-01)
+
+Given after the owner reviewed the Inbox and Trace reference images. Where it differs from the text above, it replaces it.
+
+> I reviewed the new Inbox and Trace reference images.
+> They are an improvement over the previous overcrowded workspace concepts, but I am still not satisfied with their visual quality.
+> The current concepts feel like internal engineering tools rather than a premium, modern technology intelligence product.
+> The Trace timeline is a good functional idea and should be preserved. However, the double sidebar, flat information hierarchy, and excessive emphasis on technical metadata need improvement.
+> The Inbox feels too much like a traditional email client. Its mandatory split-view layout, compact rows, repetitive metadata, and oversized detail panel make it visually heavy.
+> I want the workspace design to explore:
+> - Progressive disclosure of technical information.
+> - Collapsible navigation.
+> - Optional and resizable detail panels.
+> - Adjustable information density.
+> - Refined typography and spacing.
+> - Better visual hierarchy and scanability.
+> - Global search and command palette interactions.
+> - Consistent design tokens and reusable components.
+> - A distinctive visual identity without unnecessary decoration.
+>
+> Avoid both overcrowded internal tools and generic card-heavy SaaS dashboards.
+> The product should feel modern, sophisticated, calm, distinctive, and comfortable to use for extended research sessions.
+> Research the design quality and interaction principles of products such as Linear, Raycast, Arc, and modern scientific research platforms. Do not simply copy their layouts.
+> Treat Daily Edition, Radar, Opportunities, Matches, Inbox, Trace, Sources, Discovery Lab, and Paper Review as parts of one coherent product.
+> The Paper Review interface must eventually use this same design system.
+> Explore the overall application shell and information architecture rather than repeatedly redesigning isolated screens.
+> The previously approved organic ink animation direction remains unchanged for the landing and editorial experience.
+> Do not interrupt the live run or block backend and Discovery Lab progress for visual design work.
+
+## Round three (2026-12-01)
+
+Round three answers the redirect: the research is in `product-research.md`, the proposal for the shell and the information architecture in `app-shell-and-ia.md`, and the five reference images, the working spike and the candidate design system in `spikes/working-screens/` (`ref/R3-*`, `shell.html`, `tokens.candidate.css`, `components.candidate.css`). The round-two files moved to `spikes/working-screens/round2/`. The six-point checklist above was written for single screens; round three is checked against the redirect's own list instead (the table "Where each requirement is met" in `app-shell-and-ia.md`).
+

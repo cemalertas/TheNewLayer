@@ -12,7 +12,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Seg
 main { max-width: 1500px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 64px; }
 h1 { margin: 0 0 4px; font-size: 1.5rem; }
 .lede { margin: 0 0 28px; color: var(--muted); max-width: 75ch; }
-.lede a { color: var(--text); }
+.lede a, .idea a { color: var(--text); }
 section { margin: 0 0 44px; padding-top: 18px; border-top: 1px solid var(--line); }
 h2 { margin: 0 0 2px; font-size: 1.25rem; }
 .idea { margin: 0 0 14px; color: var(--muted); max-width: 85ch; }
@@ -29,7 +29,24 @@ figcaption b { color: var(--text); font-weight: 600; }
 <body>
 <main>
   <h1>Working screens: reference images</h1>
-  <p class="lede">Round two (2026-12-01) refines one direction, Workbench with a one-line filter bar, for all three screens. The same design as a real page, in both themes, is <a href="screens.html">screens.html</a>; the reasons, the checks and the open questions are in <code>README.md</code>. Click an image to see it at full size. These are mock-ups; text and figures in them are invented.</p>
+  <p class="lede">Round three (2026-12-01) is the application shell and the information architecture of the whole product. The working spike is <a href="shell.html">shell.html</a>; the proposal is <code>docs/design/app-shell-and-ia.md</code>; the checks and the open questions are in <code>README.md</code>. Click an image to see it at full size. These are mock-ups; text and figures in them are invented.</p>
+
+  <section>
+    <h2>Round three: the shell</h2>
+    <p class="idea">One shell for nine parts: a sidebar that closes, a detail panel that opens only when asked, a row that carries a title and one sentence, and the technical record folded away. The third image is the alternative, a top line of four spaces.</p>
+    <div class="frames">
+      <figure><a href="ref/R3-1-shell-sidebar.jpg"><img src="ref/R3-1-shell-sidebar.jpg" alt="Dark shell with a sidebar of nine text entries in four groups, and the Inbox as a list of titles, each with one grey sentence, a source and an age, grouped by day" loading="lazy"></a><figcaption><b>A. The sidebar shown.</b> The Inbox as a calm list.</figcaption></figure>
+      <figure><a href="ref/R3-2-shell-focus-peek.jpg"><img src="ref/R3-2-shell-focus-peek.jpg" alt="The same shell with no sidebar: a breadcrumb, a search trigger, the list, and a detail panel with a serif title, a status line, an abstract and two closed lines for identifiers and history" loading="lazy"></a><figcaption><b>A, focused.</b> Sidebar closed, panel open on a row.</figcaption></figure>
+      <figure><a href="ref/R3-3-shell-topbar.jpg"><img src="ref/R3-3-shell-topbar.jpg" alt="A shell without a sidebar: one top line with four spaces and a command field, and the Inbox in a centred column under a serif title" loading="lazy"></a><figcaption><b>C. A top line of four spaces.</b> The alternative.</figcaption></figure>
+      <figure><a href="ref/R3-4-shell-trace.jpg"><img src="ref/R3-4-shell-trace.jpg" alt="The Trace page in shell A: a serif title, a status sentence with four stage marks, a timeline of six events, and a record column of seven closed lines of which Identifiers is open" loading="lazy"></a><figcaption><b>Trace.</b> The timeline kept; the record folded.</figcaption></figure>
+      <figure><a href="ref/R3-5-shell-review.jpg"><img src="ref/R3-5-shell-review.jpg" alt="Paper Review in the same system: a progress line, one paper with a serif title and its abstract, four decisions with key hints, three closed lines and a line of navigation" loading="lazy"></a><figcaption><b>Paper Review.</b> One paper, decided with keys.</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Round two: dense tables (superseded)</h2>
+    <p class="idea">One direction, Workbench with a one-line filter bar, for the Inbox, the Trace and the Sources. The same design as a page is <a href="round2/screens.html">round2/screens.html</a>.</p>
+  </section>
 
   <section>
     <h2>Round two: Workbench, refined</h2>
