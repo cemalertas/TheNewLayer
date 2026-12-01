@@ -26,8 +26,9 @@ the rows read in the window (counted across a resume by ``read``) meet its
 cursor where it was and no resume, so the next run reads the window again (final review,
 finding 3). A full page never ends the read: the next page is asked for, and only an empty one
 ends it, and only when its ``count`` is more than 0 and not more than the rows read before it.
-An empty page under any other count, a first page that counts documents and lists none, and
-more than ``MAX_PAGES`` pages are failures (P9).
+An empty page under any other count (after a page that was read, it first clears the resume,
+as the IETF connector does for a total that fell), a first page that counts documents and
+lists none, and more than ``MAX_PAGES`` pages are failures (P9).
 
 An answer for a window with no documents is ``{"description": ..., "count": 0}``, with no
 ``results``. It is believed when every closed day of the window (from its start to yesterday) is a
@@ -289,6 +290,10 @@ class FederalRegisterConnector:
                         f"{label}: the answer counts {answer.count} documents, no row"
                     )
                 if page > 1 and not 0 < answer.count <= read:
+                    # The rows read are not the window's count: a resume that points where the
+                    # listing has nothing now would fail every retry. A page with no record, no
+                    # cursor and no resume clears it, so the next run starts from the cursor.
+                    yield Page(available=answer.count, validators=validators, resume=None)
                     raise SourceError(
                         f"{label}: an empty page {page} under a count of {answer.count}"
                     )

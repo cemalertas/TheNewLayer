@@ -381,9 +381,10 @@ async def test_a_page_that_promises_more_and_lists_none_is_a_failure(small_pages
     fake = FakeFr(rows, extra={2: {"results": []}})
     result, error = await drained(fake)
     assert isinstance(error, SourceError) and "empty page" in str(error)
-    assert [len(p.records) for p in result] == [5]  # page one was yielded first, with its resume
+    # page one was yielded first, with its resume; then a page that clears the resume
+    assert [len(p.records) for p in result] == [5, 0]
     assert result[0].resume == {"from": day(-7).isoformat(), "page": 2, "read": 5}
-    assert all(p.cursor is None for p in result)
+    assert result[1].resume is None and all(p.cursor is None for p in result)
 
 
 async def test_a_later_page_that_counts_nothing_is_a_failure_not_the_end(small_pages: None) -> None:
@@ -392,7 +393,8 @@ async def test_a_later_page_that_counts_nothing_is_a_failure_not_the_end(small_p
     fake = FakeFr(rows, extra={2: {"count": 0, "results": [], "next_page_url": ""}})
     result, error = await drained(fake)
     assert isinstance(error, SourceError) and "empty page 2" in str(error)
-    assert [len(p.records) for p in result] == [5] and result[0].resume is not None
+    assert [len(p.records) for p in result] == [5, 0] and result[0].resume is not None
+    assert result[1].resume is None and all(p.cursor is None for p in result)
 
 
 async def test_a_short_last_page_that_leaves_the_count_unmet_moves_no_cursor() -> None:
@@ -442,6 +444,27 @@ async def test_a_resumed_window_checks_the_count_with_the_rows_it_read() -> None
     resumed, error = await drained(handler, cursor=cursor, resume=whole[0].resume)
     assert isinstance(error, SourceError) and "4 of 10" in str(error)
     assert all(p.cursor is None for p in resumed)
+
+
+async def test_a_resume_that_meets_a_repaginated_listing_clears_itself() -> None:
+    # Final review: {page 2, read 2} against an upstream that now serves all four rows on page 1
+    # and an empty page 2 stalled for good. The run fails, clears the resume and moves no cursor.
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.params["page"] == "1":
+            return httpx.Response(
+                200, content=envelope([document(n, YESTERDAY) for n in (1, 2, 3, 4)], count=4)
+            )
+        return httpx.Response(200, content=envelope([], count=4))
+
+    cursor = {"date": day(-3).isoformat()}
+    resume = {"from": day(-3).isoformat(), "page": 2, "read": 2}
+    stuck, error = await drained(handler, cursor=cursor, resume=resume)
+    assert isinstance(error, SourceError) and "empty page 2" in str(error)
+    assert len(stuck) == 1
+    assert list(stuck[0].records) == [] and stuck[0].cursor is None and stuck[0].resume is None
+    again = await pages(handler, cursor=cursor, resume=stuck[-1].resume)
+    assert [len(p.records) for p in again] == [4] and again[-1].resume is None
+    assert again[-1].cursor == {"date": YESTERDAY.isoformat()}
 
 
 async def test_a_server_that_applies_a_smaller_page_size_is_followed(small_pages: None) -> None:
@@ -548,13 +571,13 @@ async def test_a_resume_from_a_day_ago_goes_on_with_a_window_that_ends_today(
         {"from": day(-2).isoformat(), "page": 2},  # no read: the count could not be checked
         {"from": day(-2).isoformat(), "page": 2, "read": -1},
         {"from": day(-2).isoformat(), "page": 2, "read": "5"},
-        {"from": "soon", "page": 2},
-        {"from": day(1).isoformat(), "page": 2},
-        {"from": day(-400).isoformat(), "page": 2},
-        {"from": day(-2).isoformat(), "page": 0},
-        {"from": day(-2).isoformat(), "page": True},
-        {"from": day(-2).isoformat(), "page": "2"},
-        {"from": day(-2).isoformat(), "page": 100000},
+        {"from": "soon", "page": 2, "read": 5},
+        {"from": day(1).isoformat(), "page": 2, "read": 5},
+        {"from": day(-400).isoformat(), "page": 2, "read": 5},
+        {"from": day(-2).isoformat(), "page": 0, "read": 5},
+        {"from": day(-2).isoformat(), "page": True, "read": 5},
+        {"from": day(-2).isoformat(), "page": "2", "read": 5},
+        {"from": day(-2).isoformat(), "page": 100000, "read": 5},
         {"from": day(-2).isoformat()},
         {"page": 2},
         "page 2",
