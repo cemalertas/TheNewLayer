@@ -1,0 +1,114 @@
+/* PROVISIONAL (step 1): system fonts, neutral greys, one accent. Decides nothing about the final look; the design pass (Task 26 and after) replaces this file and the insides of design/ui/. */
+@import "tailwindcss";
+
+/* The only file that holds a colour, a font, a size or a spacing value. */
+
+:root,
+[data-theme="dark"] {
+  --tnl-bg: #141414;
+  --tnl-surface: #1c1c1c;
+  --tnl-surface-raised: #262626;
+  --tnl-border: #343434;
+  --tnl-text: #e8e8e8;
+  --tnl-text-muted: #9a9a9a;
+  --tnl-accent: #6aa0ff;
+  --tnl-accent-text: #0d0d0d;
+  --tnl-ok: #5fbf7f;
+  --tnl-warn: #d9a441;
+  --tnl-danger: #e5675f;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --tnl-bg: #f6f6f6;
+  --tnl-surface: #ffffff;
+  --tnl-surface-raised: #ececec;
+  --tnl-border: #d4d4d4;
+  --tnl-text: #1a1a1a;
+  --tnl-text-muted: #666666;
+  --tnl-accent: #1f5fd6;
+  --tnl-accent-text: #ffffff;
+  --tnl-ok: #1f8a46;
+  --tnl-warn: #9a6a00;
+  --tnl-danger: #c03a32;
+  color-scheme: light;
+}
+
+:root {
+  /* Spacing: a 4 px scale. */
+  --tnl-space-unit: 4px;
+
+  --tnl-radius-sm: 4px;
+  --tnl-radius-md: 8px;
+
+  --tnl-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --tnl-font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type scale. */
+  --tnl-text-xs: 12px;
+  --tnl-text-sm: 13px;
+  --tnl-text-base: 14px;
+  --tnl-text-lg: 16px;
+  --tnl-text-xl: 20px;
+  --tnl-line-height: 1.45;
+
+  --tnl-row-height: 32px;
+  --tnl-nav-width: 192px;
+  --tnl-control-height: 32px;
+  --tnl-focus-width: 2px;
+}
+
+/* Tailwind keeps none of its defaults for colour, font, size, radius or spacing: only the names below exist, so `bg-blue-500` does not and `bg-surface` does. */
+@theme inline {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --spacing: var(--tnl-space-unit);
+
+  --color-bg: var(--tnl-bg);
+  --color-surface: var(--tnl-surface);
+  --color-raised: var(--tnl-surface-raised);
+  --color-border: var(--tnl-border);
+  --color-text: var(--tnl-text);
+  --color-muted: var(--tnl-text-muted);
+  --color-accent: var(--tnl-accent);
+  --color-on-accent: var(--tnl-accent-text);
+  --color-ok: var(--tnl-ok);
+  --color-warn: var(--tnl-warn);
+  --color-danger: var(--tnl-danger);
+
+  --font-sans: var(--tnl-font-sans);
+  --font-mono: var(--tnl-font-mono);
+
+  --text-xs: var(--tnl-text-xs);
+  --text-sm: var(--tnl-text-sm);
+  --text-base: var(--tnl-text-base);
+  --text-lg: var(--tnl-text-lg);
+  --text-xl: var(--tnl-text-xl);
+
+  --radius-sm: var(--tnl-radius-sm);
+  --radius-md: var(--tnl-radius-md);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--tnl-bg);
+    color: var(--tnl-text);
+    font-family: var(--tnl-font-sans);
+    font-size: var(--tnl-text-base);
+    line-height: var(--tnl-line-height);
+  }
+
+  :focus-visible {
+    outline: var(--tnl-focus-width) solid var(--tnl-accent);
+    outline-offset: 0;
+  }
+}
