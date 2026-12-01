@@ -23,7 +23,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from tnl.connectors import CONNECTORS
@@ -258,13 +258,20 @@ def build_trace(s: Session, item_id: int) -> TraceView:
 
 
 def coverage_gaps(
-    s: Session, source_id: int, *, now: datetime, factor: float | None = None
+    s: Session,
+    source_id: int,
+    *,
+    now: datetime,
+    factor: float | None = None,
+    failed_part: str | None = None,
 ) -> list[tuple[datetime, datetime]]:
     """Intervals between complete runs (A11) longer than ``factor`` times the source's interval.
 
     The interval from the source's creation to its first success counts, and so does the one
     from the last success to ``now``. With ``factor=None`` a snapshot source uses 1.5 and a
     cursor source 3.0. A run counts at the time it finished (at its start if it has no end).
+    ``failed_part``: the warning prefix of one partition (``"repository a/b:"``); a run whose
+    error holds it did not cover that partition and does not count.
     """
     source = s.get(Source, source_id)
     if source is None:
@@ -275,14 +282,58 @@ def coverage_gaps(
     if factor <= 0:
         raise ValueError(f"factor must be positive, not {factor!r}")
     longest = timedelta(seconds=source.interval_s * factor)
-    runs = s.execute(
-        select(SourceRun.started_at, SourceRun.finished_at).where(
-            SourceRun.source_id == source_id, SourceRun.complete.is_(True)
-        )
-    ).all()
+    stmt = select(SourceRun.started_at, SourceRun.finished_at).where(
+        SourceRun.source_id == source_id, SourceRun.complete.is_(True)
+    )
+    if failed_part is not None:
+        stmt = stmt.where(or_(SourceRun.error.is_(None), ~_mentions(failed_part)))
+    runs = s.execute(stmt).all()
     successes = sorted(finished or started for started, finished in runs)
     points = [source.created_at, *successes, now]
     return [(a, b) for a, b in zip(points, points[1:], strict=False) if b - a > longest]
+
+
+def _mentions(failed_part: str) -> ColumnElement[bool]:
+    """The run's error holds the warning of a failed partition (case does not matter)."""
+    return func.lower(SourceRun.error).contains(failed_part.lower(), autoescape=True)
+
+
+def _partition(source: Source, parsed: Sequence[Id]) -> str | None:
+    """The partition of ``source`` a reference belongs to, as the start of its warning.
+
+    GitHub sources warn ``"repository <owner/name>: ..."`` and Stack Exchange ``"site <site>:
+    ..."`` for a partition that failed (P8); None when the reference names no partition.
+    """
+    for scheme, value in parsed:
+        if source.connector in ("github_releases", "github_issues"):
+            repo = {
+                "github": value,
+                "gh_release": value.split("@", 1)[0],
+                "gh_issue": value.split("#", 1)[0],
+            }.get(scheme)
+            if repo:
+                return f"repository {repo}:"
+        if source.connector == "stackexchange" and scheme == "se":
+            return f"site {value.split(':', 1)[0]}:"
+    return None
+
+
+def _partition_failures(s: Session, source_id: int, failed_part: str) -> list[SourceRun]:
+    """The runs of the source whose error says that partition failed, newest first."""
+    stmt = (
+        select(SourceRun)
+        .where(SourceRun.source_id == source_id, _mentions(failed_part))
+        .order_by(SourceRun.started_at.desc(), SourceRun.id.desc())
+    )
+    return list(s.scalars(stmt))
+
+
+def _warning_in(error: str, failed_part: str) -> str:
+    """The partition's own warning out of a run's joined error text."""
+    for part in error.split("; "):
+        if part.lower().startswith(failed_part.lower()):
+            return part[len(failed_part) :].strip()
+    return error
 
 
 def _lookback(source: Source) -> timedelta:
@@ -293,13 +344,13 @@ def _lookback(source: Source) -> timedelta:
         return timedelta(days=DEFAULT_LOOKBACK_DAYS)
 
 
-def _has_complete_run(s: Session, source_id: int) -> bool:
-    found = s.scalar(
-        select(SourceRun.id)
-        .where(SourceRun.source_id == source_id, SourceRun.complete.is_(True))
-        .limit(1)
+def _has_complete_run(s: Session, source_id: int, *, failed_part: str | None = None) -> bool:
+    stmt = select(SourceRun.id).where(
+        SourceRun.source_id == source_id, SourceRun.complete.is_(True)
     )
-    return found is not None
+    if failed_part is not None:
+        stmt = stmt.where(or_(SourceRun.error.is_(None), ~_mentions(failed_part)))
+    return s.scalar(stmt.limit(1)) is not None
 
 
 def _intake_start(s: Session, source: Source) -> datetime | None:
@@ -428,6 +479,29 @@ def _source_reasons(
             reasons.append(f"{name}: Submitted before intake began in {label}.")
             return reasons  # the id is older than anything the source was asked to read
     if not runnable:
+        return reasons
+    part = _partition(source, parsed)
+    failures = _partition_failures(s, source.id, part) if part else []
+    if part and failures:
+        # Final review, finding 19: the runs in which this partition failed do not cover it,
+        # however well its siblings were read.
+        label = part.rstrip(":")
+        last = failures[0]
+        reasons.append(
+            f"{name}: {label} failed in {len(failures)} runs, the last at "
+            f"{_stamp(last.started_at)}: {_warning_in(last.error or '', part)}"
+        )
+        gaps = coverage_gaps(s, source.id, now=now, failed_part=part)
+        if not _has_complete_run(s, source.id, failed_part=part):
+            gaps = [(source.created_at, now)]
+        shown = gaps[-MAX_GAP_REASONS:]
+        for start, end in shown:
+            reasons.append(
+                f"{name}: No successful run that read {label} between {_stamp(start)} "
+                f"and {_stamp(end)}."
+            )
+        if len(gaps) > len(shown):
+            reasons.append(f"{name}: {len(gaps) - len(shown)} earlier gaps are not listed.")
         return reasons
     if not _has_complete_run(s, source.id):
         # coverage_gaps keeps its length rule; a source that never finished a run is a gap

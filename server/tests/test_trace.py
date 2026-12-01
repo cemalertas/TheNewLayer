@@ -80,6 +80,7 @@ def _run(
     finished: datetime | None = None,
     complete: bool | None = True,
     window_from: str | None = None,
+    error: str | None = None,
 ) -> None:
     with db.write() as s:
         s.add(
@@ -98,7 +99,7 @@ def _run(
                 available=None,
                 window_from=window_from,
                 window_to=finished or started,
-                error=None,
+                error=error,
                 complete=complete,
             )
         )
@@ -680,3 +681,29 @@ def test_a_doi_org_url_of_another_doi_keeps_the_resolver_host(db: Database) -> N
     _resolver_world(db)
     reasons = _reasons(db, "https://doi.org/10.1145/3580305.3599999")
     assert reasons == ["Crossref is planned: connector not built."]
+
+
+def test_a_repository_that_fails_in_every_run_is_a_gap_of_its_own(db: Database) -> None:
+    # Final review finding 19: one repository failed every six hours while its siblings
+    # succeeded, and "Why not?" said the source was running.
+    hosts = ("api.github.com", "github.com")
+    sid = _source(
+        db, "github_issues", name="GitHub issues", hosts=hosts, role="problem",
+        interval_s=6 * 3600, created_at=T0 - 73 * HOUR,
+        config={"repos": ["acme/widgets", "acme/other"]},
+    )  # fmt: skip
+    for hours in range(72, 0, -6):
+        _run(db, sid, T0 - hours * HOUR, error="repository acme/widgets: HTTP 404")
+    reasons = _reasons(db, "https://github.com/acme/widgets/issues/5")
+    assert not any("was running" in r for r in reasons)
+    assert any(
+        "repository acme/widgets failed in 12 runs" in r and "HTTP 404" in r for r in reasons
+    )
+    assert (
+        "GitHub issues: No successful run that read repository acme/widgets between "
+        "2026-11-27 23:00 UTC and 2026-12-01 00:00 UTC." in reasons
+    )
+    # Its sibling was read in every run: nothing explains a miss there.
+    assert _reasons(db, "https://github.com/acme/other/issues/5") == [
+        "GitHub issues: The source was running. This may be a miss: record it."
+    ]
