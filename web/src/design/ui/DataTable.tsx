@@ -30,10 +30,18 @@ interface DataTableProps<T> {
   /** Called with the record when the user presses Enter on a row, or clicks it twice. */
   onRowAction?: (row: T) => void;
   /**
-   * Called once each time the user scrolls near the last row, for the current number of rows.
-   * Pass nothing when there is no more to load.
+   * Called once when the user scrolls near the last row of the current list. "The current
+   * list" is its first id, last id and length together, so a refetch or a filter change that
+   * ends with a list of the same length still calls it again. Pass nothing when there is no
+   * more to load.
    */
   onEndReached?: () => void;
+  /**
+   * Raise this number to let `onEndReached` be called again for the same list: a page fetch
+   * failed and the user asked to retry. Nothing retries by itself, so a failing server is not
+   * hit in a loop.
+   */
+  endRetry?: number;
   /** Shown instead of the table body when there are no rows. */
   empty?: ReactNode;
 }
@@ -74,6 +82,7 @@ export function DataTable<T>({
   getRowId,
   onRowAction,
   onEndReached,
+  endRetry = 0,
   empty,
 }: DataTableProps<T>) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -104,14 +113,23 @@ export function DataTable<T>({
   const bottomHeight = last ? virtualizer.getTotalSize() - last.end : 0;
   const lastIndex = last ? last.index : -1;
 
-  const firedFor = useRef(-1);
+  const firstRow = rows[0];
+  const lastRow = rows[rows.length - 1];
+  const listKey =
+    firstRow === undefined || lastRow === undefined
+      ? ""
+      : `${getRowId(firstRow)}|${getRowId(lastRow)}|${rows.length}|${endRetry}`;
+  const firedFor = useRef("");
   useEffect(() => {
-    if (!onEndReached || rows.length === 0) return;
-    if (lastIndex >= rows.length - 1 - END_MARGIN && firedFor.current !== rows.length) {
-      firedFor.current = rows.length;
+    if (!onEndReached || listKey === "") {
+      firedFor.current = "";
+      return;
+    }
+    if (lastIndex >= rows.length - 1 - END_MARGIN && firedFor.current !== listKey) {
+      firedFor.current = listKey;
       onEndReached();
     }
-  }, [onEndReached, rows.length, lastIndex]);
+  }, [onEndReached, listKey, rows.length, lastIndex]);
 
   const items: Item<T>[] = [];
   if (topHeight > 0) items.push({ kind: "spacer", id: TOP_SPACER, height: topHeight });

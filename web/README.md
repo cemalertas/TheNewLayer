@@ -20,7 +20,7 @@ After the server's API changes: `cd server && uv run tnl openapi` (writes `opena
 - `src/design/ui/`: the primitives (`AppShell`, `Panel`, `DataTable`, `Badge`, and so on). Typed components, no data fetching. They are the only code that uses `react-aria-components` and Tailwind.
 - `src/features/`, `src/routes/`: screens. They compose primitives and pass data and semantic props (`tone`, `density`, `gap`). No `className`, no `style`, no colour. `src/design/boundary.test.ts` enforces this.
 - `src/api/generated/`: Orval output, committed. Hooks are named after the operation ids (`useGetHealth`, `useListItems`, ...).
-- `src/api/events.ts`: `useEventStream(handlers)`, one `EventSource` on `/api/events`. On `reset` it invalidates every query.
+- `src/api/events.ts`: the root route renders `EventStreamProvider`, which owns the one `EventSource` on `/api/events`. Views call `useEventStream(handlers)` to register handlers; they never open a stream. On `reset` every query is invalidated once, then the handlers run.
 - `src/routeTree.gen.ts`: written by the TanStack Router plugin from `src/routes/`; committed.
 
 ## Versions

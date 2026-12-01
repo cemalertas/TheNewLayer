@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useEventStream } from "./events";
+import { EventStreamProvider, useEventStream } from "./events";
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
@@ -39,10 +39,41 @@ class FakeEventSource {
   }
 }
 
-function setup(handlers: Parameters<typeof useEventStream>[0] = {}) {
+function newClient() {
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client }, children);
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(EventStreamProvider, null, children),
+    );
+  return { client, wrapper };
+}
+
+/** A component that registers `handlers` and renders nothing. */
+function Probe({ handlers }: { name: string; handlers: Parameters<typeof useEventStream>[0] }) {
+  useEventStream(handlers);
+  return null;
+}
+
+function probe(name: string, handlers: Parameters<typeof useEventStream>[0]) {
+  return createElement(Probe, { key: name, name, handlers });
+}
+
+/** Renders `children` under one provider; `update` swaps the children. */
+function mount(client: QueryClient, children: ReactNode[]) {
+  const tree = (nodes: ReactNode[]) =>
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(EventStreamProvider, null, ...nodes),
+    );
+  const view = render(tree(children));
+  return { update: (nodes: ReactNode[]) => view.rerender(tree(nodes)), unmount: view.unmount };
+}
+
+function setup(handlers: Parameters<typeof useEventStream>[0] = {}) {
+  const { client, wrapper } = newClient();
   const hook = renderHook(() => useEventStream(handlers), { wrapper });
   const source = FakeEventSource.instances[0];
   if (!source) throw new Error("no EventSource was opened");
@@ -93,5 +124,54 @@ describe("useEventStream", () => {
 
     unmount();
     expect(source.closed).toBe(true);
+  });
+
+  it("shares one EventSource between hook users and invalidates once on reset", () => {
+    const { client } = newClient();
+    const first = vi.fn();
+    const second = vi.fn();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    mount(client, [probe("a", { reset: first }), probe("b", { reset: second })]);
+    expect(FakeEventSource.instances).toHaveLength(1);
+
+    act(() => FakeEventSource.instances[0]?.emit("reset", "{}"));
+
+    expect(invalidate).toHaveBeenCalledOnce();
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
+  });
+
+  it("does not open another stream when the handlers object changes", () => {
+    const client = new QueryClient();
+    const older = vi.fn();
+    const newer = vi.fn();
+    const view = mount(client, [probe("a", { "job.dead": older })]);
+    view.update([probe("a", { "job.dead": newer })]);
+
+    expect(FakeEventSource.instances).toHaveLength(1);
+    act(() => FakeEventSource.instances[0]?.emit("job.dead", "{}"));
+    expect(newer).toHaveBeenCalledOnce();
+    expect(older).not.toHaveBeenCalled();
+  });
+
+  it("keeps the stream open for the others when one user unmounts", () => {
+    const client = new QueryClient();
+    const stays = vi.fn();
+    const goes = vi.fn();
+    const view = mount(client, [
+      probe("stays", { "llm.paused": stays }),
+      probe("goes", { "llm.paused": goes }),
+    ]);
+    view.update([probe("stays", { "llm.paused": stays })]);
+
+    const source = FakeEventSource.instances[0];
+    expect(FakeEventSource.instances).toHaveLength(1);
+    expect(source?.closed).toBe(false);
+    act(() => source?.emit("llm.paused", "{}"));
+    expect(stays).toHaveBeenCalledOnce();
+    expect(goes).not.toHaveBeenCalled();
+
+    view.unmount();
+    expect(source?.closed).toBe(true);
   });
 });

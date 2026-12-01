@@ -1,8 +1,8 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router";
-import { useEventStream } from "../api/events";
+import { EventStreamProvider, useEventStream } from "../api/events";
 import { AppShell, NavLink, StatusDot } from "../design/ui";
 
-function Root() {
+function Frame() {
   const { connected } = useEventStream({});
   return (
     <AppShell
@@ -17,6 +17,15 @@ function Root() {
     >
       <Outlet />
     </AppShell>
+  );
+}
+
+/** The root owns the single event stream; views register handlers with `useEventStream`. */
+function Root() {
+  return (
+    <EventStreamProvider>
+      <Frame />
+    </EventStreamProvider>
   );
 }
 

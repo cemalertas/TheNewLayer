@@ -101,4 +101,48 @@ describe("DataTable", () => {
     );
     expect(onEndReached).toHaveBeenCalledTimes(2);
   });
+
+  it("calls onEndReached again for a different list of the same length", () => {
+    const onEndReached = vi.fn();
+    const view = (list: Row[], endRetry = 0) => (
+      <DataTable
+        label="Items"
+        columns={columns}
+        rows={list}
+        getRowId={(row) => row.id}
+        onEndReached={onEndReached}
+        endRetry={endRetry}
+      />
+    );
+    const { rerender } = render(view(rows));
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+
+    // A filter change or a reset refetch ends with other records, as many as before.
+    rerender(view(rows.map((row) => ({ ...row, id: row.id + 10 }))));
+    expect(onEndReached).toHaveBeenCalledTimes(2);
+
+    // Back to the first list: it is a different list from the current one, so it fires.
+    rerender(view(rows));
+    expect(onEndReached).toHaveBeenCalledTimes(3);
+  });
+
+  it("calls onEndReached again for the same list when endRetry is raised", () => {
+    const onEndReached = vi.fn();
+    const view = (endRetry: number) => (
+      <DataTable
+        label="Items"
+        columns={columns}
+        rows={rows}
+        getRowId={(row) => row.id}
+        onEndReached={onEndReached}
+        endRetry={endRetry}
+      />
+    );
+    const { rerender } = render(view(0));
+    rerender(view(0));
+    expect(onEndReached).toHaveBeenCalledTimes(1);
+
+    rerender(view(1));
+    expect(onEndReached).toHaveBeenCalledTimes(2);
+  });
 });
