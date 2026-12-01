@@ -20,23 +20,22 @@ names a repository the config no longer has, whose link does not point at that r
 listing on ``api.github.com``, or whose other fields do not read, is ignored and the run
 starts from the cursor (P3).
 
-A repository ends when a page has no ``next`` link, or when the listing has reached entries
-older than the window's start (inclusive: an entry at exactly that time is read). Both listings
-are newest first. Issues are ordered by the time they are compared by, so the first older issue
-ends the repository. Releases are ordered by ``created_at`` (the date of the commit), but they
-are compared by ``published_at``, and a release made from an old commit and published today sits
-below newer commits. So a releases repository ends only on a page on which every release has a
-``created_at`` older than the window's start by more than ``release_margin_days`` (config,
-default 30). Only the entries at or after the window's start are yielded. A page that is empty
-or holds no readable time ends nothing, whatever it claims; a ``next`` link that leaves the
-repository's listing, or that repeats, is a failure of the repository, and so are more than
-``MAX_REPO_PAGES`` pages.
+A repository ends when a page has no ``next`` link; an issues repository also ends when the
+listing has reached entries older than the window's start (inclusive: an entry at exactly that
+time is read). Both listings are newest first. Issues are ordered by the time they are compared
+by, so the first older issue ends the repository. Releases are ordered by ``created_at`` (the
+date of the commit), but they are compared by ``published_at``, and a release made from a commit
+of any age and published today can sit anywhere below newer commits. So a releases repository
+is read to the end of its listing in every run (final review, finding 6: the earlier end on a
+page older than the window by a 30-day margin missed such a release for good); the cost is the
+listing's pages per repository and run. Only the entries at or after the window's start are
+yielded. A page that is empty or holds no readable time ends nothing, whatever it claims; a
+``next`` link that leaves the repository's listing, or that repeats, is a failure of the
+repository, and so are more than ``MAX_REPO_PAGES`` pages.
 
 No request is conditional. A 304 on the first page of a releases listing would hide a release
 that is published below it, and the fetcher counts a 304 against its hourly budget like any
-other answer, so it would save nothing. The remaining limit: a release whose commit is older
-than its publication by more than the margin, and that sits below a page which is wholly older
-than the window's start by the margin, is not seen.
+other answer, so it would save nothing.
 
 A repository that fails (404, 410 or any other error answer, an answer that is not a list, a bad
 ``next`` link) is a warning on a page of its own, and the other repositories go on. When every
@@ -71,7 +70,6 @@ from tnl.ingest import Evidence, Obs, Page, RawRecord, Rejected
 API = "https://api.github.com"
 PER_PAGE = 100
 DEFAULT_LOOKBACK_DAYS = 7
-DEFAULT_MARGIN_DAYS = 30
 MAX_REPO_PAGES = 300  # 30,000 entries of one repository in one window: a link that never ends
 MAX_WARNING_CHARS = 300
 MAX_BODY_CHARS = 20_000
@@ -230,8 +228,7 @@ class _Kind:
     skip: Callable[[Mapping[str, Any]], bool]  # rows that are never records
     convert: Callable[[Mapping[str, Any]], RawRecord]
     order_key: str  # the field the listing is ordered by
-    margin_days: float | None  # default of config ``release_margin_days``; None: no margin
-    any_older_ends: bool  # False: only a page of which every row is older ends the repository
+    older_ends: bool  # True: the first row older than the window ends the repository
 
     def params(self, since: datetime) -> dict[str, str]:
         out = {"per_page": str(PER_PAGE)}
@@ -246,10 +243,9 @@ class _Kind:
         return out
 
 
-_RELEASES = _Kind(
-    "releases", "published_at", _is_draft, release_record, "created_at", DEFAULT_MARGIN_DAYS, False
-)
-_ISSUES = _Kind("issues", "created_at", _is_pull_request, issue_record, "created_at", None, True)
+# Releases: read to the end of the listing, which is not ordered by the time compared.
+_RELEASES = _Kind("releases", "published_at", _is_draft, release_record, "created_at", False)
+_ISSUES = _Kind("issues", "created_at", _is_pull_request, issue_record, "created_at", True)
 
 
 # --- config, links, cursor and resume -------------------------------------------------------
@@ -375,11 +371,6 @@ async def _pages(
 ) -> AsyncIterator[Page]:
     repos = repos_of(config)
     lookback = _days(config, "first_lookback_days", DEFAULT_LOOKBACK_DAYS)
-    margin = (
-        timedelta(0)
-        if kind.margin_days is None
-        else _days(config, "release_margin_days", kind.margin_days)
-    )
     entries = _cursor_entries(cursor)  # the whole cursor: every repository, unchanged
     where = _position(resume, repos, kind.endpoint)
     attempted: list[str] = []
@@ -439,8 +430,7 @@ async def _pages(
                     ordered.append(position)
                 if not kind.skip(row) and (moment is None or moment >= since):
                     wanted.append(row)  # a row with no time is converted, and so rejected
-            older = [position < since - margin for position in ordered]
-            reached = bool(ordered) and (any(older) if kind.any_older_ends else all(older))
+            reached = kind.older_ends and any(position < since for position in ordered)
             fresh = [moment for moment in times if moment >= since]
             if fresh:  # a time in the future must not move the cursor past now
                 newest = max([min(max(fresh), now), *([newest] if newest else [])])

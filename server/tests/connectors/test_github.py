@@ -556,18 +556,19 @@ async def test_next_link_is_followed_until_the_end_of_the_list(flavor: Flavor) -
     assert fake.requests[1].url.path == f"/repositories/{fake.ids[A]}/{flavor.endpoint}"
 
 
-async def test_releases_end_on_a_page_wholly_older_than_the_margin_issues_on_the_first_older_row(
+async def test_releases_read_to_the_end_of_the_listing_issues_end_on_the_first_older_row(
     small_pages: None,
 ) -> None:
+    # The Task 11 ruling "releases end by commit date with a 30-day margin" was withdrawn by the
+    # final review (finding 6): a releases repository is read to the end of its listing.
     new, old = 7, 13
-    for flavor, requests in ((RELEASES, 3), (ISSUES, 2)):
+    for flavor, requests in ((RELEASES, 4), (ISSUES, 2)):
         listing = rows(flavor, A, new, top=108) + rows(flavor, A, old, newest=timedelta(days=40))
         fake = FakeGitHub(flavor, {A: listing})
         pages = await pages_of(flavor, fake, repos=[A])
-        # 7 new and 13 old rows, 5 to a page, and a link behind the last page read. Releases:
-        # page 2 holds 2 new and 3 old rows, page 3 is wholly older than the window's start
-        # (7 days) and the margin (30 days) and ends the repository. Issues: page 2 holds the
-        # first older row, and the listing is ordered by the time that is compared.
+        # 7 new and 13 old rows, 5 to a page. Releases: all four pages, to the end of the
+        # listing. Issues: page 2 holds the first older row, and the listing is ordered by the
+        # time that is compared.
         assert len(fake.requests) == requests, flavor.name
         assert sum(len(p.records) for p in pages) == new
         assert pages[-1].cursor is not None and pages[-1].resume is None
@@ -605,23 +606,31 @@ async def test_a_release_published_today_from_an_old_commit_is_found_below_page_
     assert pages[1].records[0].published_at == ago(hours=1)
 
 
-async def test_the_margin_is_a_config_value_and_must_be_positive(small_pages: None) -> None:
-    listing = rows(RELEASES, A, 12, newest=timedelta(days=15))  # 8 days older than the window
+async def test_a_release_from_a_commit_older_than_any_margin_is_found_at_the_end(
+    small_pages: None,
+) -> None:
+    # Final review finding 6: page 2 is wholly older than the window by more than 30 days by
+    # commit date; page 3 holds X, published an hour ago from a commit of 90 days ago. Only a
+    # read to the end of the listing reaches it.
+    page_one = [release_row(A, 200 - n, ago(days=10, hours=n)) for n in range(5)]
+    page_two = [release_row(A, 150 - n, ago(days=50, hours=n)) for n in range(5)]
+    x = release_row(A, 100, ago(hours=1), created=ago(days=90))
+    page_three = [x] + [release_row(A, 90 - n, ago(days=95, hours=n)) for n in range(2)]
+    fake = FakeGitHub(RELEASES, {A: page_one + page_two + page_three})
+    pages = await pages_of(RELEASES, fake, repos=[A])
+    assert [r.external_id for p in pages for r in p.records] == [f"{A}@v100"]
+    assert pages[-1].cursor == {"repos": {A: ago(hours=1).isoformat()}}
+
+
+async def test_a_releases_listing_wholly_older_than_the_window_is_still_read_to_its_end(
+    small_pages: None,
+) -> None:
+    # Finding 6 replaced the release margin (config release_margin_days): no page ends a
+    # releases repository but the last one.
+    listing = rows(RELEASES, A, 12, newest=timedelta(days=50))
     fake = FakeGitHub(RELEASES, {A: listing})
-    await pages_of(RELEASES, fake, repos=[A])
-    assert len(fake.requests) == 3  # inside the default margin of 30 days: to the end
-    fake = FakeGitHub(RELEASES, {A: listing})
-    await pages_of(RELEASES, fake, repos=[A], extra={"release_margin_days": 5})
-    assert len(fake.requests) == 1  # page 1 is older than the window by more than 5 days
-    for bad in (0, -1, True, "30"):
-        pages, error = await drain(
-            RELEASES, make_fetcher(fake), repos=[A], extra={"release_margin_days": bad}
-        )
-        assert isinstance(error, SourceError) and "release_margin_days" in str(error)
-        assert pages == []
-    # Issues have no margin: the key means nothing to them.
-    fake = FakeGitHub(ISSUES, {A: rows(ISSUES, A, 2)})
-    await pages_of(ISSUES, fake, repos=[A], extra={"release_margin_days": 0})
+    pages = await pages_of(RELEASES, fake, repos=[A])
+    assert len(fake.requests) == 3 and all(not p.records for p in pages)
 
 
 async def test_a_release_page_of_drafts_does_not_end_the_repository(small_pages: None) -> None:
